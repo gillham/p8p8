@@ -36,6 +36,8 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   banks (256 KB in all), switched by the thunks as on the GameTank.
   `nes.prg_bank(n)` brings a bank in as data.  `make nescmpmmc1` runs the
   test programs and five of the overlays' in nes_py.
+- The library has guides for writing a game: `lib/docs/nes_sdk.md` and
+  `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
 - Target files: `image_header` (bytes before a cartridge's image: an iNES
   header), and `image_bank_size` with `image_bank_tail` (the image's last
   bytes at the end of every bank).

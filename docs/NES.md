@@ -4,6 +4,10 @@ What a program built with `p8c -target nes` is, what the machine does not
 let a Prog8 program do, and how p8p8's tests run such programs without a
 window.
 
+For writing a game, the library's `docs/nes_sdk.md` (`lib/docs/nes_sdk.md`
+here) is the reference: every routine, with examples.  This file is about
+what is underneath.
+
 **This target is a beginning.**  Text, a draw queue for the background, the
 sprites, simple sound, the controllers and the clock are there; the
 library's routines may still change.  A program has 32 KB: there is no
