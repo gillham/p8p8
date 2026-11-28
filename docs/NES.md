@@ -50,9 +50,15 @@ tables mirrored vertically.
   of the vertical blank writes.  Printing waits for the next frame when
   the queue is full, so text appears at up to 960 characters a second.
 - **No keyboard.**  `txt.input_chars` gives an empty line.
-  `nes.pad(0)` and `nes.pad(1)` are the controllers' buttons (`nes.PAD_A`,
-  `PAD_B`, `PAD_SELECT`, `PAD_START`, `PAD_UP`, `PAD_DOWN`, `PAD_LEFT`,
-  `PAD_RIGHT`); `txt.waitkey()` waits for one of the first controller.
+  `nes.update_inputs()`, called once a frame, reads both controllers:
+  `nes.player1_buttons` and `nes.player2_buttons` are the buttons that are
+  down, `nes.player1_new_buttons` and `nes.player2_new_buttons` the ones
+  that went down since the call before.  They are tested with `nes.PAD_A`,
+  `PAD_B`, `PAD_SELECT`, `PAD_START`, `PAD_UP`, `PAD_DOWN`, `PAD_LEFT` and
+  `PAD_RIGHT`.  `nes.pad(0)` and `nes.pad(1)` read one controller now.
+  The reading takes a Famicom's controllers at the expansion port too, and
+  is repeated until two are the same (the sample channel can spoil one).
+  `txt.waitkey()` waits for a button of the first controller.
 - **The clock** is the count of vertical blanks (60 a second): `sys.wait`,
   `sys.waitvsync`, `cbm.RDTIM16()`.  `sys.entropy()` is made from it: call
   it after the player has pressed something.
@@ -157,7 +163,9 @@ $NES_PYTHON tests/nesrun.py build/prog.nes --screen shot.ppm --frames 600
 ```
 
 `NES_PYTHON` is a Python that has the package (`pip install nes-py`).
-`--screen` writes a picture of the screen at the end, `--frames` is the
+`--screen` writes a picture of the screen at the end,
+`--pad 30:a,40:a+left,50:` holds buttons of the first controller from those
+frames on, `--frames` is the
 limit (3600, a minute of the machine's time; the exit status is 124 when it
 is reached, the program's exit code otherwise).
 
@@ -180,6 +188,6 @@ has values in the source prints something else on the NES (see above):
 programs that are built and compared today, 46 print the same and 17 are in
 the list (each has such data; that it is what makes the difference was not
 looked at one by one).  The programs of `tests/nes` are the machine's own
-(the draw queue, the sprites, a tone; scrolling text): what they print is
+(the draw queue, the sprites, a tone; scrolling text; the controllers, with buttons that the runner holds): what they print is
 compared with a file beside them, what they draw is not checked by the
 suite.

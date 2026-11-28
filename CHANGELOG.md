@@ -23,8 +23,9 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   `nes.queue_tile`, `queue_fill`, `queue_tiles`, `queue_text`,
   `queue_attribute`, `queue_palette`, `queue_patterns` and
   `await_draw_queue`.  Sprites (`nes.sprite_tile`, `sprite_position`),
-  `nes.scroll`, `nes.tone`, `noise` and `sound_off`; `nes.pad()` reads the
-  controllers; the clock is the count of vertical blanks.  No floats, no keyboard, and what has
+  `nes.scroll`, `nes.tone`, `noise` and `sound_off`;
+  `nes.update_inputs()` reads the controllers (the buttons that are down
+  and the ones that went down since the last call), `nes.pad()` one of them; the clock is the count of vertical blanks.  No floats, no keyboard, and what has
   values in the source (arrays, strings, structs) is in the ROM.
   `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
   compares with the host: 46 print the same, 17 write to such data.
