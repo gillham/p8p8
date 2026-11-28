@@ -43,6 +43,10 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   The build stops where a program writes into itself (an array or string
   with values, `math.rnd()`), where it built before and the write did
   nothing.  A program that has the option is built as before.
+- GameTank: the target file's `memtop` is `$fd00`, where the startup code
+  is, so a program need not say `%memtop $fd00`.  One that did not and was
+  longer was built over the startup code without a message; it is refused
+  now ("Program too long").
 - Target files: `image_header` (bytes before a cartridge's image: an iNES
   header), and `image_bank_size` with `image_bank_tail` (the image's last
   bytes at the end of every bank).
