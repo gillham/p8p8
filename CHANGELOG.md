@@ -30,6 +30,15 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
   compares with the host: 46 print the same, 17 write to such data.
   `docs/NES.md` has the rest.
+- `-target nesmmc1`: the NES with a cartridge that has the MMC1 chip.  The
+  variables are in the cartridge's 8 KB of RAM, the main program is the
+  last bank of 16 KB, and blocks with `%overlay 1` to `15` are the other
+  banks (256 KB in all), switched by the thunks as on the GameTank.
+  `nes.prg_bank(n)` brings a bank in as data.  `make nescmpmmc1` runs the
+  test programs and five of the overlays' in nes_py.
+- Target files: `image_header` (bytes before a cartridge's image: an iNES
+  header), and `image_bank_size` with `image_bank_tail` (the image's last
+  bytes at the end of every bank).
 - A 6502 target file's `output_extension` names a `RAW` program's file
   (`.nes`).
 

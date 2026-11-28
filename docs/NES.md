@@ -66,6 +66,46 @@ tables mirrored vertically.
 - **At the program's end** the screen stays as it is: a cartridge has
   nothing to return to.
 
+## A larger cartridge: `-target nesmmc1`
+
+```
+p8c -target nesmmc1 prog.p8          # writes prog.nes, 262160 bytes
+```
+
+The same library and the same program, for a cartridge with the MMC1 chip
+(256 KB of program in 16 banks of 16 KB, 8 KB of RAM, CHR RAM).  What is
+different:
+
+- **The variables are in the cartridge's RAM**, `$6000`-`$7ffe`: 8 KB
+  instead of 1216 bytes.  The machine's own `$0340`-`$07ff` is free then
+  (`-varshigh` puts the variables there instead).  The RAM has no battery
+  in this description of the cartridge: nothing is kept when the machine
+  is switched off.
+- **The main program is the last bank**, at `$c000`-`$ffff`: 16 KB, where
+  the other target has 32.  The library is part of it.
+- **The other fifteen banks are overlays**: a block with `%overlay 1` to
+  `%overlay 15` has its code, strings and arrays in that bank, which is at
+  `$8000`-`$bfff` while its code runs.  Calls into an overlay, between
+  overlays and back go through a few bytes in the main program that switch
+  the bank; nothing in the program's text is different.
+  [OVERLAYS.md](OVERLAYS.md) is the guide; what it says of the GameTank
+  holds here, with other numbers.
+- **Data in a bank**: `nes.prg_bank(n)` brings overlay n's bank into the
+  window for the main program to read (a block of pictures or music
+  that has `%overlay n`).  It stays there while the main program
+  runs, also across calls into overlays.
+- **The draw queue reads its data in the vertical blank.**  What
+  `queue_tiles`, `queue_text`, `queue_palettes` and `queue_patterns` are
+  given from an overlay's strings and arrays is only in memory while that
+  bank is in the window: call `nes.await_draw_queue()` before the
+  subroutine returns, or keep such data in the main program.
+- A MMC1 need not have the last bank at `$c000` when the machine is
+  switched on.  The last 16 bytes of every bank are the vectors and a few
+  instructions that make it so, and each overlay has 16 bytes less.
+
+`make nescmpmmc1` is `make nescmp` for this target, with the overlays'
+test programs.
+
 ## The draw queue
 
 The routines of the block `nes` whose names begin with `queue_` put an

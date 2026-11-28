@@ -2478,6 +2478,73 @@ main {
     ; overlay, the window being below the main program.
     ; The same file for a program without overlays: the image filled with $ff and the
     ; program at its end.  The assembler's file is not kept.  Returns the extension.
+    ^^ubyte image_whole = 0         ; the image's file in memory: the header, then the image
+    long image_head = 0             ; the bytes of the header (the target's "image_header")
+
+    ; The memory of a cartridge's image, filled with $ff, behind the bytes that the
+    ; target's "image_header" names (pairs of hex digits; an iNES file's 16).  Returns
+    ; where the image itself begins.
+    sub image_new(long image_size) -> ^^ubyte {
+        image_whole = mem.alloc(image_size + 64)
+        image_head = 0
+        ^^ubyte hex = target.text("image_header")
+        if hex != 0 {
+            long i = 0
+            bool half = false
+            ubyte value = 0
+            while hex[i] != 0 and image_head < 64 {
+                ubyte c = hex[i]
+                ubyte digit = 255
+                if c >= '0' and c <= '9'
+                    digit = c - '0'
+                else if c >= 'a' and c <= 'f'
+                    digit = c - 'a' + 10
+                else if c >= 'A' and c <= 'F'
+                    digit = c - 'A' + 10
+                if digit != 255 {
+                    if half {
+                        image_whole[image_head] = value * 16 + digit
+                        image_head++
+                    }
+                    else
+                        value = digit
+                    half = not half
+                }
+                i++
+            }
+        }
+        ^^ubyte image = image_whole + image_head
+        long k
+        for k in 0 to image_size - 1
+            image[k] = $ff
+        return image
+    }
+
+    ; "image_bank_tail" bytes at the image's end (the fixed bank's: the vectors, and what
+    ; the reset goes through) are put at the end of every bank of "image_bank_size" too:
+    ; for a cartridge that can start with any of its banks where the fixed one belongs.
+    sub image_tails(^^ubyte image, long image_size) {
+        long tail = target.number("image_bank_tail", 0)
+        long bank = target.number("image_bank_size", 0)
+        if tail <= 0 or bank <= 0
+            return
+        long end = bank
+        while end < image_size {
+            ; (what the assembler left empty in an overlay's bank is 0, the rest of the image $ff)
+            long k
+            for k in 1 to tail {
+                if image[end - k] != $ff and image[end - k] != 0 {
+                    out.err()
+                    out.puts("a bank of the cartridge is full: there is no room for the bytes that every bank ends in")
+                    out.nl()
+                    out.exit(1)
+                }
+            }
+            mem.copy(image + image_size - tail, image + end - tail, tail)
+            end += bank
+        }
+    }
+
     sub plain_image(^^ubyte name, ^^ubyte built) -> ^^ubyte {
         long image_size = target.image_size()
         long header = 2
@@ -2493,10 +2560,7 @@ main {
             out.nl()
             out.exit(1)
         }
-        ^^ubyte image = mem.alloc(image_size)
-        long k
-        for k in 0 to image_size - 1
-            image[k] = $ff
+        ^^ubyte image = image_new(image_size)
         mem.copy(data + header, image + image_size - main_size, main_size)
         ^^ubyte extension = target.image_ext()
         if extension == 0
@@ -2504,7 +2568,8 @@ main {
         bool same = strings.compare(extension, built) == 0
         if not same
             io_platform.delete_file(ov_path.data)
-        if not io_platform.write_file(ov_output(name, extension), image, image_size) {
+        image_tails(image, image_size)
+        if not io_platform.write_file(ov_output(name, extension), image_whole, image_size + image_head) {
             out.err()
             out.puts("cannot write ")
             out.puts(ov_path.data)
@@ -2527,10 +2592,7 @@ main {
             out.nl()
             out.exit(1)
         }
-        ^^ubyte image = mem.alloc(image_size)
-        long k
-        for k in 0 to image_size - 1
-            image[k] = $ff
+        ^^ubyte image = image_new(image_size)
         ^^ubyte data
         long size
         data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
@@ -2574,12 +2636,21 @@ main {
                 ov_sizes[n] = label_value(labels, labels_size, ov_ext.data)
                 if ov_sizes[n] < 0
                     ov_sizes[n] = length
+                if ov_sizes[n] > bank_size - target.number("image_bank_tail", 0) {
+                    out.err()
+                    out.puts("overlay ")
+                    out.puts(ov_ext.data + 10)
+                    out.puts(" does not fit in its bank")
+                    out.nl()
+                    out.exit(1)
+                }
             }
         }
         ^^ubyte extension = target.image_ext()
         if extension == 0
             extension = ".bin"
-        if not io_platform.write_file(ov_output(name, extension), image, image_size) {
+        image_tails(image, image_size)
+        if not io_platform.write_file(ov_output(name, extension), image_whole, image_size + image_head) {
             out.err()
             out.puts("cannot write ")
             out.puts(ov_path.data)
@@ -2587,7 +2658,7 @@ main {
             out.exit(1)
         }
         ov_loader_size = 0
-        ov_file_size = image_size
+        ov_file_size = image_size + image_head
         for n in 0 to gen6502.overlay_max {
             if n == 0 or gen6502.overlay_used(n)
                 io_platform.delete_file(ov_output(name, ov_extension(".ov", n)))

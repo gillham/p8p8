@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	nescmp entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -653,6 +653,12 @@ z80cmp:	$(P8P8)
 # A program that writes to an array with values differs there: the program is ROM.
 nescmp:	$(P8P8)
 	@tests/nescmp.sh $(P8P8) tests/hello.p8 $(wildcard tests/programs/*.p8 tests/conformance/*.p8)
+
+# make nescmpmmc1: the same for the nesmmc1 target (a cartridge with the MMC1: the
+# variables in its RAM, overlays in its banks), with the overlays' test programs.
+nescmpmmc1:	$(P8P8)
+	@NES_TARGET=nesmmc1 tests/nescmp.sh $(P8P8) tests/hello.p8 $(wildcard tests/programs/*.p8 tests/conformance/*.p8) \
+		tests/overlay/words.p8 tests/overlay/subs.p8 tests/overlay/listed.p8 tests/overlay/data.p8 tests/overlay/named.p8
 
 # make doscmp: the 8086 code generator against the host: the programs built for the dos
 # target (.COM files) and run in DOSBox-X, without a window (needs nasm and dosbox-x).

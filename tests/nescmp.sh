@@ -11,6 +11,7 @@
 p8c=$1
 shift
 lib=${P8P8_LIB:-lib}
+target=${NES_TARGET:-nes}           # (nesmmc1: the cartridge with the MMC1)
 here=$(cd "$(dirname "$0")" && pwd)
 if [ -z "$NES_PYTHON" ]; then
     echo "NES comparison: not run (NES_PYTHON names no Python with nes_py)"
@@ -26,7 +27,7 @@ for f in "$@"; do
         skipped=$((skipped + 1))
         continue
     fi
-    "$p8c" -lib "$lib" -target nes -out "$work/nes" "$f" > "$work/nes.err" 2>&1
+    "$p8c" -lib "$lib" -target "$target" -out "$work/nes" "$f" > "$work/nes.err" 2>&1
     if [ $? -ne 0 ] || [ ! -f "$work/nes/$name.nes" ]; then
         unbuilt=$((unbuilt + 1))
         echo "not built: $f: $(grep -v warning "$work/nes.err" | head -1 | cut -c1-110)"
@@ -58,7 +59,7 @@ done
 # is compared with what is kept beside them.  What they draw is not looked at.
 for f in "$here"/nes/*.p8; do
     name=$(basename "$f" .p8)
-    "$p8c" -lib "$lib" -target nes -out "$work/nes" "$f" > "$work/nes.err" 2>&1
+    "$p8c" -lib "$lib" -target "$target" -out "$work/nes" "$f" > "$work/nes.err" 2>&1
     pad=
     [ -f "$here/nes/$name.pad" ] && pad=$(cat "$here/nes/$name.pad")    # (the buttons that are held, by frame)
     "$NES_PYTHON" "$here/nesrun.py" "$work/nes/$name.nes" --frames ${NES_FRAMES:-7200} --pad "$pad" > "$work/nes/$name.out" 2> "$work/nes/$name.err"
@@ -72,5 +73,5 @@ for f in "$here"/nes/*.p8; do
         diff "$here/nes/$name.out" "$work/nes/$name.out" | head -4
     fi
 done
-echo "NES comparison (nes_py, against the host): $same the same, $differ different, $romdata that write to data in the ROM, $unbuilt not built, $skipped not for the host"
+echo "NES comparison ($target in nes_py, against the host): $same the same, $differ different, $romdata that write to data in the ROM, $unbuilt not built, $skipped not for the host"
 [ "$differ" -eq 0 ] && [ "$stale" -eq 0 ]
