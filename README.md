@@ -242,8 +242,9 @@ has to be put on a disk that an emulator starts from; `tests/macrun.sh`
 does that for MAME).  [docs/MACPLUS.md](docs/MACPLUS.md) has what a Mac
 program of p8p8's is and how to run one in MAME without a window.
 `-target nes` writes `name.nes`: an iNES file for a cartridge without a
-mapper, 32 KB of program and CHR RAM.  It is a beginning: text, the
-controllers and the clock.  [docs/NES.md](docs/NES.md) has what such a
+mapper, 32 KB of program and CHR RAM.  It is a beginning: text, a draw
+queue for the background that the vertical blank writes, sprites, simple
+sound, the controllers and the clock.  [docs/NES.md](docs/NES.md) has what such a
 program is, what the machine does not allow, and how to run one in nes_py
 without a window.
 

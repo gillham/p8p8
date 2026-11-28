@@ -54,5 +54,21 @@ for f in "$@"; do
         diff "$work/host/$name.out" "$work/nes/$name.out" | head -4
     fi
 done
+# the machine's own programs (the draw queue, the sprites, the sound): what they print
+# is compared with what is kept beside them.  What they draw is not looked at.
+for f in "$here"/nes/*.p8; do
+    name=$(basename "$f" .p8)
+    "$p8c" -lib "$lib" -target nes -out "$work/nes" "$f" > "$work/nes.err" 2>&1
+    "$NES_PYTHON" "$here/nesrun.py" "$work/nes/$name.nes" --frames ${NES_FRAMES:-7200} > "$work/nes/$name.out" 2> "$work/nes/$name.err"
+    if cmp -s "$here/nes/$name.out" "$work/nes/$name.out"; then
+        same=$((same + 1))
+        echo "ok: tests/nes/$name.p8"
+    else
+        differ=$((differ + 1))
+        echo "DIFFERENT: tests/nes/$name.p8"
+        head -3 "$work/nes.err"
+        diff "$here/nes/$name.out" "$work/nes/$name.out" | head -4
+    fi
+done
 echo "NES comparison (nes_py, against the host): $same the same, $differ different, $romdata that write to data in the ROM, $unbuilt not built, $skipped not for the host"
 [ "$differ" -eq 0 ] && [ "$stale" -eq 0 ]

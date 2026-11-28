@@ -4,9 +4,10 @@ What a program built with `p8c -target nes` is, what the machine does not
 let a Prog8 program do, and how p8p8's tests run such programs without a
 window.
 
-**This target is a beginning.**  Text, the controllers and the clock work;
-what the library should offer for sprites, colours and sound is not decided
-yet, and what is here may change.
+**This target is a beginning.**  Text, a draw queue for the background, the
+sprites, simple sound, the controllers and the clock are there; the
+library's routines may still change.  A program has 32 KB: there is no
+banking yet.
 
 Tried with nes_py 9.0.1 and with FCEUmm.
 
@@ -35,17 +36,19 @@ tables mirrored vertically.
   `$0200`-`$02ff` the list of the sprites, `$0300`-`$033f` the library's,
   and `$0340`-`$07ff` (1216 bytes) is for the variables.  The assembler
   stops with "too many variables/data for BSS section" when they do not fit.
-- **Text** (`textio`): 32 columns and 30 rows, white on black, in the
-  library's small font (capitals only).  A television of the time does not
-  show the outermost rows and columns.  `'\n'` starts a new line, the
-  screen scrolls (by the PPU's scroll register: nothing is copied),
-  `txt.cls()` empties it, `txt.plot(column, row)` places the cursor.
+- **Text** (`textio`): 28 columns and 26 rows, white on black, in the
+  OSCII font (the C64's lowercase set with the rest of ASCII).  The PPU's
+  screen is 32 by 30 tiles, but a television of the time does not show its
+  edges: the text keeps two tiles away from each.  `'\n'` starts a new
+  line, the screen scrolls (by the PPU's scroll register: nothing is
+  copied), `txt.cls()` empties it, `txt.plot(column, row)` places the
+  cursor, `txt.setchr(column, row, character)` puts one character, and
+  `txt.rvs_on()` and `txt.rvs_off()` switch reversed text.
 - **Nothing is written to the PPU by the program itself.**  The PPU takes
   data only while it draws nothing, in the vertical blank.  What changes on
-  the screen goes into a list (`nes.put(high, low, value)`) that the
-  library's routine of the vertical blank writes, 16 entries a frame at
-  most: printing waits for the next frame when the list is full, so text
-  appears at up to 960 characters a second.
+  the screen goes into the draw queue (below), which the library's routine
+  of the vertical blank writes.  Printing waits for the next frame when
+  the queue is full, so text appears at up to 960 characters a second.
 - **No keyboard.**  `txt.input_chars` gives an empty line.
   `nes.pad(0)` and `nes.pad(1)` are the controllers' buttons (`nes.PAD_A`,
   `PAD_B`, `PAD_SELECT`, `PAD_START`, `PAD_UP`, `PAD_DOWN`, `PAD_LEFT`,
@@ -53,10 +56,80 @@ tables mirrored vertically.
 - **The clock** is the count of vertical blanks (60 a second): `sys.wait`,
   `sys.waitvsync`, `cbm.RDTIM16()`.  `sys.entropy()` is made from it: call
   it after the player has pressed something.
-- **No floats**, no files, no sound routines yet.  The registers have their
-  names in the block `nes` (`nes.SQ1_VOL` and so on).
+- **No floats**, no files.
 - **At the program's end** the screen stays as it is: a cartridge has
   nothing to return to.
+
+## The draw queue
+
+The routines of the block `nes` whose names begin with `queue_` put an
+entry into a list of 48 bytes; the vertical blank writes what is there and
+empties it.  A blank has the time for some 1300 processor cycles of this
+(about 16 single tiles, or 130 tiles of one kind, or 64 bytes from
+memory), and the queue counts it: a routine waits for the next frame when
+the bytes or the time are used up.  So a program just queues, and
+`nes.await_draw_queue()` waits until all of it is on the screen.
+
+Columns and rows are those of the PPU's table, 0 to 31 and 0 to 29, not
+the text's: the text's first character is at column 2 of row 2 (until the
+text has scrolled).  Columns 32 to 63 are the second table, to the right
+of the first.
+
+| Routine | What |
+|---|---|
+| `queue_tile(column, row, tile)` | one tile of the background |
+| `queue_fill(column, row, tile, count)`, `queue_fill_down(...)` | the same tile 1 to 127 times, to the right or downwards |
+| `queue_tiles(column, row, data, count)`, `queue_tiles_down(...)` | up to 64 tiles from memory |
+| `queue_text(column, row, text)` | a string's characters (the font's tiles are the character codes) |
+| `queue_attribute(column, row, value)` | the colour sets of a square of 4 by 4 tiles (column and row 0 to 7), two bits for each quarter |
+| `queue_palette(index, colour)` | one of the 32 colours: 0 to 15 are the background's four sets, 16 to 31 the sprites' |
+| `queue_palettes(data)` | all 32 from memory |
+| `queue_patterns(tile, table, data, count)` | the pictures of tiles, 16 bytes each (table 0: the background's, with the font; 1: the sprites'); four tiles a frame |
+| `await_draw_queue()` | waits until the queue is empty |
+
+What comes from memory (`data`, `text`) is read when it is drawn, not when
+it is queued: it must still be there then.  A string or an array in the
+ROM always is.
+
+The routines are assembly and take their arguments in registers, so they
+cost no RAM beyond the library's 64 bytes and six bytes of variables.
+`nes.queue_add` is what they all end in, for an entry of any address of
+the PPU (see `syslib.p8`).
+
+**Much at once**: `nes.screen_off()` switches the picture off and makes the
+vertical blank leave the PPU alone; then `nes.vram_address(address)` and
+`nes.vram_copy(data, count)` write as much as wanted (a whole table of
+pictures is 4096 bytes), and `nes.screen_on()` brings the picture back.
+
+**Scrolling**: `nes.scroll(x, y)` sets the place of the two tables (512 by
+240 pixels) that is the screen's upper left corner.  The text screen sets
+y itself when it scrolls: a program does one or the other.
+
+## Sprites
+
+The 64 sprites are a list in memory (`nes.oam`, the page at `$0200`: y,
+tile, attributes and x for each) that goes to the PPU in every vertical
+blank, so nothing is queued.
+
+| Routine | What |
+|---|---|
+| `sprite_tile(number, tile, attributes)` | its picture (a tile of table 1) and its colour set (0 to 3), with `nes.SPRITE_FLIP_H`, `SPRITE_FLIP_V` and `SPRITE_BEHIND` added |
+| `sprite_position(number, x, y)` | where it is; it is drawn one line below y, and from y 239 on it is not on the screen |
+| `sprite_hide(number)`, `hide_sprites()` | off the screen |
+
+The PPU shows eight sprites on a line at most.  The sprites' table of
+pictures is empty when a program starts: `queue_patterns` (or `vram_copy`)
+fills it.
+
+## Sound
+
+`nes.tone(channel, period, volume)` starts a tone that stays until it is
+changed: channels 0 and 1 are the square waves (volume 0 to 15), 2 is the
+triangle (on or off).  The frequency is 111860.8 / (period + 1) Hz for the
+square waves and half of that for the triangle; 253 is the A of 440 Hz.
+`nes.noise(period, volume)` is the noise channel (period 0 to 15), and
+`nes.sound_off()` makes all of them silent.  The APU's registers have
+their names for everything else (`nes.SQ1_VOL` and so on).
 
 ## Running unattended
 
@@ -106,4 +179,7 @@ has values in the source prints something else on the NES (see above):
 `tests/nes/romdata.txt` lists those, and they are counted apart.  Of the 63
 programs that are built and compared today, 46 print the same and 17 are in
 the list (each has such data; that it is what makes the difference was not
-looked at one by one).
+looked at one by one).  The programs of `tests/nes` are the machine's own
+(the draw queue, the sprites, a tone; scrolling text): what they print is
+compared with a file beside them, what they draw is not checked by the
+suite.

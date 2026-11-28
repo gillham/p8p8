@@ -16,8 +16,15 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
 - A target for the NES, a beginning: `-target nes` builds an iNES file
   (`name.nes`) for a cartridge without a mapper, 32 KB of program and CHR
   RAM.  `textio` writes through the PPU in the vertical blank and scrolls
-  with its scroll register; `nes.pad()` reads the controllers; the clock is
-  the count of vertical blanks.  No floats, no keyboard, and what has
+  with its scroll register: 28 by 26 characters, inside what a television
+  shows, in the OSCII font (the C64's lowercase set with the rest of
+  ASCII; reversed text too).  A draw queue takes what is to change on the
+  screen and the vertical blank writes it, as much as it has the time for:
+  `nes.queue_tile`, `queue_fill`, `queue_tiles`, `queue_text`,
+  `queue_attribute`, `queue_palette`, `queue_patterns` and
+  `await_draw_queue`.  Sprites (`nes.sprite_tile`, `sprite_position`),
+  `nes.scroll`, `nes.tone`, `noise` and `sound_off`; `nes.pad()` reads the
+  controllers; the clock is the count of vertical blanks.  No floats, no keyboard, and what has
   values in the source (arrays, strings, structs) is in the ROM.
   `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
   compares with the host: 46 print the same, 17 write to such data.
