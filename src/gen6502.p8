@@ -3812,8 +3812,9 @@ gen6502 {
                 return false
             j = j.next
         }
-        ubyte n
-        for n in 0 to wseen_count - 1 {
+        ubyte n = 0
+        ; (a run may name no register at all: not a for loop, whose end would be 255 then)
+        while n < wseen_count {
             uword r = wseen[n]
             bool foreign = whome[r] != here
             if wseen_written[n] and (foreign or wlast[r] > last) {
@@ -3828,6 +3829,7 @@ gen6502 {
                 if wseen_written[n]
                     wlast[r] = last + 1
             }
+            n++
         }
         ; where the values that come in are: the one the first instruction works on in the
         ; accumulator, the others in the scratch words
