@@ -3788,7 +3788,11 @@ gen68k {
         ins("jsr  p8_sys_startup.init_system_phase2")
         ins("jsr  p8b_main.p8s_start")
         ins("moveq  #0,d0")
-        ins("jmp  p8_sys_startup.cleanup_at_exit")
+        ; (qemu68k: the library's routine that halts the machine, as upstream has it)
+        if not amiga and not tos and not mac
+            ins("jmp  p8_sys_startup.terminate")
+        else
+            ins("jmp  p8_sys_startup.cleanup_at_exit")
         nl()
         raw("run_global_inits:")
         if prog.initglobals != 0 {

@@ -3216,6 +3216,10 @@ irgen {
         when target.kind {
             ast.N_IDENT -> {
                 if target.op == resolver.R_FIELDREF {
+                    if field_direct(target) {
+                        void ir.emit_rm(chunk, ir.OP_STOREM, tt, r, direct_sym, direct_off)
+                        return
+                    }
                     uword pr
                     long off
                     pr, off = field_address(target)
@@ -3376,6 +3380,60 @@ irgen {
     ; The pointer register and field displacement of a dotted field reference
     ; like p.next.value: the variable's pointer value, then each intermediate
     ; field loaded through it.
+    ; Is the field reference one field of a struct variable (p.x: no pointer on the way,
+    ; and not an array in the struct)?  Then it is memory at a known place, direct_sym
+    ; (or 0 for a fixed address) and direct_off, as upstream has it.
+    ^^ubyte direct_sym = 0
+    long direct_off = 0
+
+    sub field_direct(^^ast.Node node) -> bool {
+        if node.type == 0 or types.is_array(node.type) or node.type == types.T_STR or is_struct(node.type)
+            return false
+        ^^ubyte name = node.name
+        long i = 0
+        long start = 0
+        ^^symtab.Sym cur = 0
+        while true {
+            ubyte c = name[i]
+            if c == '.' or c == 0 {
+                ^^ubyte part = strtab.intern(name + start, (i - start) as uword)
+                ^^symtab.Sym s = lookup_part(cur, part)
+                if s == 0
+                    return false
+                cur = s
+                if s.kind == symtab.K_VAR or s.kind == symtab.K_PARAM or s.kind == symtab.K_MEMVAR {
+                    if c == 0 or not is_struct(s.type) or s.kind == symtab.K_PARAM
+                        return false
+                    ; what follows must be one field's name
+                    long j = i + 1
+                    while name[j] != 0 {
+                        if name[j] == '.'
+                            return false
+                        j++
+                    }
+                    ^^types.Type direct = types.get(s.type)
+                    if direct.strct == 0
+                        return false
+                    ^^symtab.Sym ds = direct.strct
+                    ^^symtab.Sym f = symtab.find_in(ds.inner, strtab.intern(name + i + 1, (j - i - 1) as uword))
+                    if f == 0
+                        return false
+                    ^^ubyte vs
+                    long va
+                    vs, va = var_ref(s)
+                    direct_sym = vs
+                    direct_off = va + field_offset(f)
+                    return true
+                }
+                start = i + 1
+            }
+            if c == 0
+                break
+            i++
+        }
+        return false
+    }
+
     sub field_address(^^ast.Node node) -> uword, long {
         ; split the dotted name
         ^^ubyte name = node.name
@@ -3733,6 +3791,10 @@ irgen {
     }
 
     sub swapstmt(^^ast.Node n) {
+        if is_struct(n.a.type) and is_struct(n.b.type) {
+            struct_swap(n)
+            return
+        }
         uword r1
         ubyte t1
         uword r2
@@ -5244,6 +5306,11 @@ irgen {
 
     ; Evaluates an expression; returns its register and IR type.
     sub expression(^^ast.Node e) -> uword, ubyte {
+        if e == swap_temp {
+            uword swr = ir.new_reg(ir.T_POINTER)
+            void ir.emit_rsym(chunk, ir.OP_LOAD, ir.T_POINTER, swr, swap_temp_name, 0)
+            return swr, ir.T_POINTER
+        }
         bool ok
         quad cv
         uword rr
@@ -5430,6 +5497,11 @@ irgen {
     sub identifier(^^ast.Node e) -> uword, ubyte {
         ubyte t = irt(e.type)
         if e.op == resolver.R_FIELDREF {
+            if field_direct(e) {
+                uword dr = ir.new_reg(t)
+                void ir.emit_rm(chunk, ir.OP_LOADM, t, dr, direct_sym, direct_off)
+                return dr, t
+            }
             uword pr
             long off
             pr, off = field_address(e)
@@ -5700,11 +5772,52 @@ irgen {
     ; target = value for whole struct instances: a memory copy, as a call of sys.memcopy
     ; like upstream makes of it.  A struct valued expression is its address here.
     sub struct_copy(^^ast.Node target, ^^ast.Node value) {
+        if not is_struct(value.type) {
+            unsupported(target, "struct assignment")
+            return
+        }
+        memory_copy(struct_operand(target), struct_operand(value), target, types.size_of(target.type))
+    }
+
+    ; swap(a, b) of whole struct instances: three copies through an instance of its own,
+    ; as upstream does it
+    ^^ast.Node swap_temp = 0        ; the node that stands for that instance's address
+    ^^ubyte swap_temp_name = 0
+
+    sub struct_swap(^^ast.Node n) {
+        ^^types.Type st = types.get(n.a.type)
+        if st.strct == 0 or n.a.type != n.b.type {
+            unsupported(n, "swap of these struct values")
+            return
+        }
+        long size = types.size_of(n.a.type)
+        ^^ubyte name = named_instance(0, 0, st.strct)
+        ^^ast.Node temp = mem.alloc(sizeof(ast.Node))
+        temp.kind = ast.N_INT
+        temp.line = n.line
+        temp.col = n.col
+        temp.file = n.file
+        temp.type = n.a.type
+        ^^ast.Node temp2 = mem.alloc(sizeof(ast.Node))
+        mem.copy(temp, temp2, sizeof(ast.Node))
+        swap_temp_name = name
+        swap_temp = temp
+        memory_copy(temp, struct_operand(n.a), n, size)
+        swap_temp = 0
+        memory_copy(struct_operand(n.a), struct_operand(n.b), n, size)
+        swap_temp_name = name
+        swap_temp = temp2
+        memory_copy(struct_operand(n.b), temp2, n, size)
+        swap_temp = 0
+    }
+
+    ; size bytes from what src is the address of to dst, as a call of sys.memcopy
+    sub memory_copy(^^ast.Node dst, ^^ast.Node src, ^^ast.Node target, long size) {
         ^^symtab.Sym sysblock = symtab.find_in(symtab.global, strtab.intern_cstr("sys"))
         ^^symtab.Sym copier = 0
         if sysblock != 0 and sysblock.inner != 0
             copier = symtab.find_in(sysblock.inner, strtab.intern_cstr("memcopy"))
-        if copier == 0 or not is_struct(value.type) {
+        if copier == 0 {
             unsupported(target, "struct assignment")
             return
         }
@@ -5715,14 +5828,12 @@ irgen {
         callee.file = target.file
         callee.name = strtab.intern_cstr("sys.memcopy")
         callee.extra = copier
-        ^^ast.Node src = struct_operand(value)
-        ^^ast.Node dst = struct_operand(target)
         ^^ast.Node count = mem.alloc(sizeof(ast.Node))
         count.kind = ast.N_INT
         count.line = target.line
         count.col = target.col
         count.file = target.file
-        count.value = types.size_of(target.type)
+        count.value = size
         count.type = types.T_UWORD
         src.next = dst
         dst.next = count
