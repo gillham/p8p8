@@ -331,6 +331,9 @@ overlap; one block stays inside a 64 KB bank.
   an option (`vars_golden`; the GameTank's does), where `prog8c` wants
   `-varsgolden`.  With that key no variable with an initial value is in the
   program either, as in every program of `prog8c`'s.
+- A target file can say that all its programs are ROM (`romable = true`;
+  the NES's and the GameTank's do), where `prog8c` wants `%option romable`
+  in each program.
 - A target file can have blocks at an address placed out of line
   (`fixed_blocks_apart`; the GameTank's does), where `prog8c` has the rest
   of the program follow such a block.

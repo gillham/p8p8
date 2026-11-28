@@ -433,6 +433,8 @@ gen6502 {
             zp_safe = true
         v = option("romable")
         romable = v != 0 and strings.compare(v, "true") == 0
+        if target.is("romable", "true")
+            romable = true          ; (a machine whose programs are always ROM says it for all of them)
         v = target.text("vars_golden")
         rom_target = v != 0 and strings.compare(v, "true") == 0
         output_type = "PRG"

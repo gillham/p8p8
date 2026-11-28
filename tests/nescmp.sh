@@ -3,8 +3,9 @@
 # the first run as it is and the second in nes_py by tests/nesrun.py, and what they
 # print is compared.  The machine has 2 KB of RAM and no floats: a program that does
 # not fit or cannot be built is counted, with the first thing that is said, and is not
-# a failure.  Neither is a program of tests/nes/romdata.txt that prints something else:
-# those write to data that is ROM on this machine.
+# a failure.  Neither is a program of tests/nes/romdata.txt that the build refuses (it
+# writes to data that is ROM on this machine) or that prints something else (it does
+# so through a pointer, which the build cannot see, or it prints addresses).
 #
 # Usage: tests/nescmp.sh <p8c> <program.p8>...
 #        (needs clang, 64tass, and NES_PYTHON: a Python that has the nes_py package)
@@ -20,7 +21,7 @@ fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_nescmp.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/host" "$work/nes"
-same=0; differ=0; unbuilt=0; skipped=0; romdata=0; stale=0
+same=0; differ=0; refused=0; unbuilt=0; skipped=0; romdata=0; stale=0
 for f in "$@"; do
     name=$(basename "$f" .p8)
     if ! "$p8c" -lib "$lib" -target llvm64 -o "$work/host/$name" "$f" > "$work/host.err" 2>&1; then
@@ -29,6 +30,12 @@ for f in "$@"; do
     fi
     "$p8c" -lib "$lib" -target "$target" -out "$work/nes" "$f" > "$work/nes.err" 2>&1
     if [ $? -ne 0 ] || [ ! -f "$work/nes/$name.nes" ]; then
+        if grep -q "ROMable code: this writes into the program" "$work/nes.err"; then
+            # (every program for this machine is ROM, and the build says where it writes to itself)
+            refused=$((refused + 1))
+            grep -qx "$f" "$here/nes/romdata.txt" || { differ=$((differ + 1)); echo "REFUSED, and not in tests/nes/romdata.txt: $f"; }
+            continue
+        fi
         unbuilt=$((unbuilt + 1))
         echo "not built: $f: $(grep -v warning "$work/nes.err" | head -1 | cut -c1-110)"
         continue
@@ -73,5 +80,5 @@ for f in "$here"/nes/*.p8; do
         diff "$here/nes/$name.out" "$work/nes/$name.out" | head -4
     fi
 done
-echo "NES comparison ($target in nes_py, against the host): $same the same, $differ different, $romdata that write to data in the ROM, $unbuilt not built, $skipped not for the host"
+echo "NES comparison ($target in nes_py, against the host): $same the same, $differ different, $refused refused for writing into the ROM, $romdata more that differ as listed, $unbuilt not built, $skipped not for the host"
 [ "$differ" -eq 0 ] && [ "$stale" -eq 0 ]

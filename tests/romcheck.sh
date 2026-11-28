@@ -39,4 +39,10 @@ if [ $((0x$(at run_global_inits))) -gt $((0x$(at p8b_main:p8s_start))) ]; then
 else
     echo "the code for the initial values is at $(at run_global_inits): in the way"
 fi
+# machines whose programs are always ROM (the target file's "romable = true"): the same
+# write is refused in a program that does not say %option romable
+for machine in nes nesmmc1 gametank; do
+    echo "-- a write to an array with values, $machine, without the option"
+    "$p8c" -lib "$lib" -target $machine -out "$out" tests/romable/romdefault.p8 2>&1 | grep 'error:' | first
+done
 exit 0

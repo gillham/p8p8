@@ -111,6 +111,7 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | `virtual_registers_zp` | (optional) the zero page address R0-R15 are moved to when the program has the zero page to itself (`%zeropage kernalsafe` or `full`) |
 | `bss_goldenram_start`, `bss_goldenram_end` | the memory `-varsgolden` puts the variables without an initial value in |
 | `bss_highram_start`, `bss_highram_end` | the same for `-varshigh N` (N: the RAM bank, for the library's startup code) |
+| `romable` | (optional) `true`: for a machine whose programs are always ROM (the NES, the GameTank).  Every program is built as if it said `%option romable`: the assembler stops at an instruction that writes into the program.  p8p8's own |
 | `vars_golden` | (optional) `true`: for a machine whose program is ROM.  The variables go to the golden ram (`bss_goldenram_start`, `bss_goldenram_end`) when no option (`-varsgolden`, `-varshigh`, `-varsaddress`) and no `%varsaddress` says where, and a variable with an initial value is with them wherever they go and gets its value from code at the start (an array or string with values stays in the program).  A program with `%option romable` then needs no option either. |
 | `vars_address` | where those variables go when no option says so (`-varsaddress` on the command line) |
 | `library` | the directory of the machine's own library modules (syslib and so on).  Without it: `<lib>/<name>`.  The modules all machines share come from `-lib` |

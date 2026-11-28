@@ -35,7 +35,11 @@ tables mirrored vertically.
   the ROM.  What a program wants to change, it declares without values
   (`ubyte[10] table`) and fills when it runs.  A plain variable with a
   value (`ubyte lives = 3`) is in RAM and gets its value when the program
-  starts.
+  starts.  Every program for this machine is built as with
+  `%option romable`: the build stops, with the instruction, where the
+  program writes to such data by its name or changes its own code
+  (`math.rnd()` does: the `_rom` routines are the ones for here).  A write
+  through a pointer is not seen, and does nothing.
 - **2 KB of RAM.**  The zero page is the program's (R0-R15 are at `$02`).  `$0100`-`$01ff` is the stack,
   `$0200`-`$02ff` the list of the sprites, `$0300`-`$033f` the library's,
   and `$0340`-`$07ff` (1216 bytes) is for the variables.  The assembler
@@ -228,10 +232,10 @@ Things to know:
 second with `tests/nesrun.py` and compares what they print.  It needs
 `NES_PYTHON`.  A program that changes an array, a string or a struct that
 has values in the source prints something else on the NES (see above):
-`tests/nes/romdata.txt` lists those, and they are counted apart.  Of the 63
-programs that are built and compared today, 46 print the same and 17 are in
-the list (each has such data; that it is what makes the difference was not
-looked at one by one).  The programs of `tests/nes` are the machine's own
+`tests/nes/romdata.txt` lists those, and they are counted apart: the build
+refuses 7 of them (they write to the data by its name), and 10 are built
+and print something else (they write through a pointer, or print addresses
+or the screen's width).  46 of the general test programs print the same.  The programs of `tests/nes` are the machine's own
 (the draw queue, the sprites, a tone; scrolling text; the controllers, with buttons that the runner holds): what they print is
 compared with a file beside them, what they draw is not checked by the
 suite.

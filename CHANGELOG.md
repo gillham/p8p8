@@ -38,6 +38,11 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   test programs and five of the overlays' in nes_py.
 - The library has guides for writing a game: `lib/docs/nes_sdk.md` and
   `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
+- Programs for the NES and the GameTank are built as with
+  `%option romable` without saying so: the target file's `romable = true`.
+  The build stops where a program writes into itself (an array or string
+  with values, `math.rnd()`), where it built before and the write did
+  nothing.  A program that has the option is built as before.
 - Target files: `image_header` (bytes before a cartridge's image: an iNES
   header), and `image_bank_size` with `image_bank_tail` (the image's last
   bytes at the end of every bank).

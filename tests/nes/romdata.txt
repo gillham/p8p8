@@ -1,7 +1,10 @@
-# Test programs that print something else on the NES than on the host, because they
-# change an array, a string or a struct that has values in the source: those are in
-# the cartridge's ROM.  make nescmp counts them apart; one that prints the same
-# after all is reported, so that this list stays true.
+# Test programs that are not for the NES as they are, where every program is ROM.
+# Most change an array, a string or a struct that has values in the source.  The build
+# refuses the ones that do so by name ("ROMable code: this writes into the program");
+# the ones that do it through a pointer build and print something else, and a few
+# print what depends on the machine (addresses, the screen's width).
+# make nescmp counts both kinds apart; a program of this list that prints the same
+# after all is reported, so that the list stays true.
 tests/programs/convedge.p8
 tests/programs/fromdocs_builtins.p8
 tests/programs/fromdocs_structs.p8

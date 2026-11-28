@@ -12,3 +12,9 @@ ROMable code: this writes into the program: inc x1
 -- a cartridge
 startup code 8009, payload 804c to 8054, main.start 8017
 the code for the initial values comes after the main block
+-- a write to an array with values, nes, without the option
+ROMable code: this writes into the program: sta p8b_main.p8v_table
+-- a write to an array with values, nesmmc1, without the option
+ROMable code: this writes into the program: sta p8b_main.p8v_table
+-- a write to an array with values, gametank, without the option
+ROMable code: this writes into the program: sta p8b_main.p8v_table
