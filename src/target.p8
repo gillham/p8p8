@@ -59,6 +59,24 @@ target {
         return c == ' ' or c == '\t' or c == '\r'
     }
 
+    ; What p8p8 builds for a machine that it knows without a configuration file, or 0
+    ; when the name is not one of those.
+    sub builtin(^^ubyte name) -> ^^ubyte {
+        if strings.compare(name, "llvm64") == 0
+            return "llvm (the machine p8c runs on, and others with 64 bits)"
+        if strings.compare(name, "llvm32") == 0
+            return "llvm (32 bits, WebAssembly)"
+        if strings.compare(name, "llvm16") == 0
+            return "llvm (16 bits: llvm-mos, llvm-z80, llvm-mc6809)"
+        if strings.compare(name, "virtual") == 0
+            return "the virtual machine (a .p8ir file)"
+        if strings.compare(name, "amiga500") == 0 or strings.compare(name, "atarist") == 0 or strings.compare(name, "macplus") == 0
+            return "68000"
+        if strings.compare(name, "amiga1200") == 0 or strings.compare(name, "qemu68k") == 0
+            return "68020"
+        return 0
+    }
+
     ; Finds the configuration for what -target names; gives the target's name (the
     ; file's name without directory and ".properties", or the name as it is).
     ; A file that is named but cannot be read is an error: 0, with error_text set.

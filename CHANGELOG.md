@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
+(2026-11-28).
+
+### Added
+
+- `swap()` of struct variables and of elements of struct arrays, as
+  upstream has it now: three copies through a struct instance of its own.
+  (Before, p8c accepted it and exchanged the wrong bytes.)
+- `p8c -target list` prints the targets that the library has, each with
+  its processor.  The message for an unknown target points to it.  p8p8's
+  own.
+
+### Changed
+
+- A field of a struct variable (`p.x`) is read and written at its address,
+  not through a pointer, as upstream does it now.  On a 6502 that is
+  absolute addressing: a small test program went from 593 to 559 bytes on
+  the X16 (upstream's compiler: 597).
+- The library is upstream's of 2026-11-28.  `arena` on the 68000 machines
+  (and the virtual machine) takes the arena it works on as its first
+  argument, an `arena.Arena` of the caller's: `arena.init(&&a, base,
+  size)`, `arena.alloc(&&a, size)`, `arena.reset(&&a)`.  The llvm32 and
+  llvm64 one too.  The 6502 arena is as it was.
+- `qemu68k`: a program ends through the library's new
+  `p8_sys_startup.terminate`, as upstream's do.
+
 ## 0.7.0
 
 ### Added

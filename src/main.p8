@@ -453,6 +453,10 @@ main {
             out.nl()
             out.exit(0)
         }
+        if opt_target != 0 and strings.compare(opt_target, "list") == 0 {
+            list_targets()
+            out.exit(0)
+        }
         for i in 0 to file_count - 1 {
             if i < file_count {
                 compile_file(files[i])
@@ -539,6 +543,67 @@ main {
         }
     }
     ^^ubyte program_found = 0
+
+    ; -target list: the machines in the library that would be used, with the processor of
+    ; each.  (Not in upstream's compiler, whose machines are built in.)
+    sub list_targets() {
+        prepare_library()
+        ^^buf.Buf dir = buf.new(256)
+        buf.add_str(dir, lib_root)
+        buf.add_str(dir, "/targets")
+        buf.add_byte(dir, 0)
+        const long SIZE = 16384
+        ^^ubyte names = mem.alloc(SIZE)
+        if not io_platform.list_directory(dir.data, names, SIZE) {
+            out.err()
+            out.puts("error: cannot list the directory ")
+            out.puts(dir.data)
+            out.nl()
+            out.exit(1)
+        }
+        out.puts("targets in ")
+        out.puts(dir.data)
+        out.puts(":")
+        out.nl()
+        long at = 0
+        while names[at] != 0 {
+            long start = at
+            while names[at] != 0 and names[at] != '\n' and names[at] != '\r'
+                at++
+            ^^ubyte name = strtab.intern(names + start, (at - start) as uword)
+            while names[at] == '\n' or names[at] == '\r'
+                at++
+            if name[0] == 0
+                continue
+            ^^ubyte what = 0
+            void target.resolve(name, lib_root)
+            if target.loaded {
+                what = target.get("cpu")
+                if what == 0
+                    what = "6502"
+            }
+            else
+                what = target.builtin(name)
+            if what == 0
+                continue                ; (modules that machines share, not a machine)
+            out.puts("  ")
+            out.puts(name)
+            long pad = 14 - buf.cstr_len(name)
+            while pad > 0 {
+                out.putc(' ')
+                pad--
+            }
+            long k = 0
+            while what[k] != 0 {
+                ubyte c = what[k]
+                if target.loaded and c >= 'A' and c <= 'Z'
+                    c += 32
+                out.putc(c)
+                k++
+            }
+            out.nl()
+        }
+    }
 
     sub prepare_library() {
         if lib_ready
@@ -731,6 +796,8 @@ main {
         out.puts("                 or .prog8-reference/compiler/res/prog8lib);  -libpath: print which one it is")
         out.nl()
         out.puts("  -target name   the compilation target, which selects the library subdirectory (default llvm64)")
+        out.nl()
+        out.puts("                 -target list shows the targets that the library has (p8p8)")
         out.nl()
         out.puts("  -triple name   the platform of an llvm target: mos-c64 (Commodore 64) with llvm16; with llvm64 (default: this machine)")
         out.nl()
@@ -975,6 +1042,7 @@ main {
                 out.puts(tname)
                 out.puts("/target.properties in the library ")
                 out.puts(lib_root)
+                out.puts(" (p8c -target list shows what it has)")
                 out.nl()
                 out.exit(1)
             }

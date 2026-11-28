@@ -256,6 +256,10 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -parse -ast tests/lexsample.p8 | diff -u tests/expected/$(TARGET)_ast_lexsample.txt -
 	@echo "test build and run hello"
 	@$(P8P8) -out $(OUT) -run tests/hello.p8 | diff -u tests/expected/$(TARGET)_run_hello.txt -
+	@echo "test target list"
+	@$(P8P8) -lib lib -target list | grep -q "^  cx16  *65c02$$"
+	@$(P8P8) -lib lib -target list | grep -q "^  macplus  *68000$$"
+	@if $(P8P8) -lib lib -target list | grep -q "^  z80 "; then echo "z80 is not a target"; exit 1; fi
 	@echo "test modules hello"
 	@$(P8P8) -lib lib -modules tests/hello.p8 | diff -u tests/expected/$(TARGET)_modules_hello.txt -
 	@echo "test target file"

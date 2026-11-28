@@ -62,6 +62,11 @@ library from `../appleii` and has a `diskio.p8` of its own.
 The compiler's own place is found in `PATH` when it was started by name, and
 symbolic links to it are followed.  `p8c -libpath` prints the library
 directory that is used.
+`p8c -target list` prints the targets in it: every directory of
+`targets/` with a `target.properties`, and the machines that p8p8 knows
+without one (the llvm targets, `virtual`, the Amigas, `qemu68k`, `atarist`,
+`macplus`), each with its processor.  A file of your own that is given as
+`-target path/name.properties` is not in the list.
 
 ## The file
 

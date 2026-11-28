@@ -24,6 +24,11 @@ io_platform {
     }
 
     ; Gives a file another name, in place of a file of that name if there is one.
+    ; Removes a file; one that is not there is no error.
+    sub delete_file(str path) {
+        void remove(path)
+    }
+
     sub move_file(str oldname, str newname) -> bool {
         void remove(newname)
         return rename(oldname, newname) == 0
@@ -42,6 +47,11 @@ io_platform {
     ; There is no machine to ask: programs for the host need -triple.
     sub host_triple() -> ^^ubyte {
         return 0
+    }
+
+    ; The names in a directory: not here, where no command can be run.
+    sub list_directory(str path, ^^ubyte text, long size) -> bool {
+        return false
     }
 
     ; No command can be run here: 255, "could not be run".

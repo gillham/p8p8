@@ -192,6 +192,7 @@ Options are upstream's where both have them, with one dash or two.
 - `-O`, `-clang` and `-Xlink` apply to the programs clang builds for
   llvm64 and llvm32; llvm16 keeps its own level.
 - **p8p8's own:** `-asm`, `-codegen own|upstream`, `-encoding`, `-lib`, `-libpath`,
+  `-target list` (the targets that the library has),
   `-verbose`, `-ir`, `-llvm`, `-build`, `-run`, `-report` and
   `-reportnosource` (everything about one run in a directory, to attach to
   a report of a problem), and options that print the compiler's internal

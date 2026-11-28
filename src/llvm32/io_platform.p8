@@ -85,6 +85,53 @@ io_platform {
         return 0
     }
 
+    ; The names in a directory, one to a line and in order, into text (size bytes, ended
+    ; by a zero); false when the system does not give them.  (Asked of the system's own
+    ; command: there is no call for it that is the same everywhere.)
+    sub list_directory(str path, ^^ubyte text, long size) -> bool {
+        ubyte[600] command
+        ubyte n = 0
+        ^^ubyte lead = "ls -1 \""
+        ^^ubyte tail = "\" 2>/dev/null"
+        bool windows = is_windows()
+        if windows {
+            lead = "dir /b /on \""
+            tail = "\" 2>nul"
+        }
+        uword k = 0
+        while lead[k] != 0 {
+            command[k] = lead[k]
+            k++
+        }
+        uword p = 0
+        while path[p] != 0 and k < 560 {
+            command[k] = path[p]
+            if windows and path[p] == '/'
+                command[k] = '\\'
+            k++
+            p++
+        }
+        p = 0
+        while tail[p] != 0 {
+            command[k] = tail[p]
+            k++
+            p++
+        }
+        command[k] = 0
+        pointer stream = popen(&command, "r")
+        if stream == 0
+            return false
+        long used = 0
+        text[0] = 0
+        while used < size - 300 {
+            if fgets(text + used, 256, stream) == 0
+                break
+            while text[used] != 0
+                used++
+        }
+        return pclose(stream) == 0 and used != 0
+    }
+
     ; Runs a shell command and waits for it.  Gives its exit status (0 for success),
     ; or 255 when it could not be run or was stopped by a signal.
     sub run_command(str command) -> ubyte {
