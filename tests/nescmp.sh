@@ -1,0 +1,50 @@
+#!/bin/sh
+# The NES target: each program is built for the host (llvm64) and for the nes target,
+# the first run as it is and the second in nes_py by tests/nesrun.py, and what they
+# print is compared.  The machine has 2 KB of RAM and no floats: a program that does
+# not fit or cannot be built is counted, with the first thing that is said, and is not
+# a failure.
+#
+# Usage: tests/nescmp.sh <p8c> <program.p8>...
+#        (needs clang, 64tass, and NES_PYTHON: a Python that has the nes_py package)
+p8c=$1
+shift
+lib=${P8P8_LIB:-lib}
+here=$(cd "$(dirname "$0")" && pwd)
+if [ -z "$NES_PYTHON" ]; then
+    echo "NES comparison: not run (NES_PYTHON names no Python with nes_py)"
+    exit 0
+fi
+work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_nescmp.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/host" "$work/nes"
+same=0; differ=0; unbuilt=0; skipped=0
+for f in "$@"; do
+    name=$(basename "$f" .p8)
+    if ! "$p8c" -lib "$lib" -target llvm64 -o "$work/host/$name" "$f" > "$work/host.err" 2>&1; then
+        skipped=$((skipped + 1))
+        continue
+    fi
+    "$p8c" -lib "$lib" -target nes -out "$work/nes" "$f" > "$work/nes.err" 2>&1
+    if [ $? -ne 0 ] || [ ! -f "$work/nes/$name.nes" ]; then
+        unbuilt=$((unbuilt + 1))
+        echo "not built: $f: $(grep -v warning "$work/nes.err" | head -1 | cut -c1-110)"
+        continue
+    fi
+    (cd "$work/host" && timeout 10 "./$name" < /dev/null > "$name.out" 2>&1)
+    if [ $? -ge 124 ]; then
+        skipped=$((skipped + 1))    # (it does not end on the host, or it is for a machine's memory)
+        continue
+    fi
+    "$NES_PYTHON" "$here/nesrun.py" "$work/nes/$name.nes" --frames ${NES_FRAMES:-7200} > "$work/nes/$name.out" 2> "$work/nes/$name.err"
+    if cmp -s "$work/host/$name.out" "$work/nes/$name.out"; then
+        same=$((same + 1))
+        echo "ok: $f"
+    else
+        differ=$((differ + 1))
+        echo "DIFFERENT: $f"
+        diff "$work/host/$name.out" "$work/nes/$name.out" | head -4
+    fi
+done
+echo "NES comparison (nes_py, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host"
+[ "$differ" -eq 0 ]

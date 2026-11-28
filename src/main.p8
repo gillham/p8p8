@@ -2990,6 +2990,9 @@ main {
             else if strings.compare(gen6502.output_type, "RAW") == 0 {
                 buf.add_str(cmd, " --nostart")
                 extension = ".bin"
+                ; (a machine whose file has a name of its own: .nes)
+                if target.text("output_extension") != 0
+                    extension = target.text("output_extension")
             }
             else if strings.compare(gen6502.output_type, "LIBRARY") == 0 {
                 buf.add_str(cmd, " --ascii")

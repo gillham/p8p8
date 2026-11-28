@@ -13,6 +13,17 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
 - `p8c -target list` prints the targets that the library has, each with
   its processor.  The message for an unknown target points to it.  p8p8's
   own.
+- A target for the NES, a beginning: `-target nes` builds an iNES file
+  (`name.nes`) for a cartridge without a mapper, 32 KB of program and CHR
+  RAM.  `textio` writes through the PPU in the vertical blank and scrolls
+  with its scroll register; `nes.pad()` reads the controllers; the clock is
+  the count of vertical blanks.  No floats, no keyboard, and what has
+  values in the source (arrays, strings, structs) is in the ROM.
+  `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
+  compares with the host: 46 print the same, 17 write to such data.
+  `docs/NES.md` has the rest.
+- A 6502 target file's `output_extension` names a `RAW` program's file
+  (`.nes`).
 
 ### Changed
 
