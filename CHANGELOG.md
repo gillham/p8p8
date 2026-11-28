@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.7.0
 
 ### Added
 
@@ -92,6 +92,10 @@
 
 ### Fixed
 
+- 65816: a run of 16-bit code that named no register made the code
+  generator write into memory that was not its own; in one of upstream's
+  test programs (`testforloops.p8`) a variable's name in the assembly was
+  damaged by it and the program did not assemble.
 - GameTank: the startup code makes the three pins that switch the
   cartridge's bank outputs (the VIA's data direction register).  Without
   it banking did not work on the machine itself; the emulators did not
@@ -118,6 +122,11 @@
   (`"D2:OLD.TMP"` to `"D2:NEW.TXT"`) made a file named after the device
   (`D2`): the DOS takes the new name without one, and read it up to the
   colon.  The library leaves the device off the new name now.
+
+### Known problems
+
+- The `c64os` target builds no program: its modules are older than the
+  standard library they sit on (`cx16.r0r1sl` and others are not there).
 
 ## 0.6.0
 
