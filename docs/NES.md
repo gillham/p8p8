@@ -102,6 +102,8 @@ Things to know:
 `make nescmp` builds each test program for the host and for `nes`, runs the
 second with `tests/nesrun.py` and compares what they print.  It needs
 `NES_PYTHON`.  A program that changes an array, a string or a struct that
-has values in the source prints something else on the NES (see above): of
-the 73 programs without floats that are built today, 46 print the same and
-17 are of that kind.
+has values in the source prints something else on the NES (see above):
+`tests/nes/romdata.txt` lists those, and they are counted apart.  Of the 63
+programs that are built and compared today, 46 print the same and 17 are in
+the list (each has such data; that it is what makes the difference was not
+looked at one by one).

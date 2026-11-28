@@ -1,0 +1,21 @@
+# Test programs that print something else on the NES than on the host, because they
+# change an array, a string or a struct that has values in the source: those are in
+# the cartridge's ROM.  make nescmp counts them apart; one that prints the same
+# after all is reported, so that this list stays true.
+tests/programs/convedge.p8
+tests/programs/fromdocs_builtins.p8
+tests/programs/fromdocs_structs.p8
+tests/programs/fromtests.p8
+tests/programs/ownlocals.p8
+tests/programs/regargs.p8
+tests/programs/signedptrindex.p8
+tests/programs/strparamcompare.p8
+tests/programs/structarray.p8
+tests/programs/structcopy.p8
+tests/programs/structswap.p8
+tests/programs/structvars.p8
+tests/programs/tracking.p8
+tests/programs/vartags.p8
+tests/conformance/arrays.p8
+tests/conformance/assign.p8
+tests/conformance/strlib.p8

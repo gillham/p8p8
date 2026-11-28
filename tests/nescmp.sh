@@ -3,7 +3,8 @@
 # the first run as it is and the second in nes_py by tests/nesrun.py, and what they
 # print is compared.  The machine has 2 KB of RAM and no floats: a program that does
 # not fit or cannot be built is counted, with the first thing that is said, and is not
-# a failure.
+# a failure.  Neither is a program of tests/nes/romdata.txt that prints something else:
+# those write to data that is ROM on this machine.
 #
 # Usage: tests/nescmp.sh <p8c> <program.p8>...
 #        (needs clang, 64tass, and NES_PYTHON: a Python that has the nes_py package)
@@ -18,7 +19,7 @@ fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_nescmp.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/host" "$work/nes"
-same=0; differ=0; unbuilt=0; skipped=0
+same=0; differ=0; unbuilt=0; skipped=0; romdata=0; stale=0
 for f in "$@"; do
     name=$(basename "$f" .p8)
     if ! "$p8c" -lib "$lib" -target llvm64 -o "$work/host/$name" "$f" > "$work/host.err" 2>&1; then
@@ -40,11 +41,18 @@ for f in "$@"; do
     if cmp -s "$work/host/$name.out" "$work/nes/$name.out"; then
         same=$((same + 1))
         echo "ok: $f"
+        if grep -qx "$f" "$here/nes/romdata.txt"; then
+            stale=$((stale + 1))
+            echo "  (it is in tests/nes/romdata.txt, and prints the same: take it out)"
+        fi
+    elif grep -qx "$f" "$here/nes/romdata.txt"; then
+        # (it writes to data that is in the ROM: see the list)
+        romdata=$((romdata + 1))
     else
         differ=$((differ + 1))
         echo "DIFFERENT: $f"
         diff "$work/host/$name.out" "$work/nes/$name.out" | head -4
     fi
 done
-echo "NES comparison (nes_py, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host"
-[ "$differ" -eq 0 ]
+echo "NES comparison (nes_py, against the host): $same the same, $differ different, $romdata that write to data in the ROM, $unbuilt not built, $skipped not for the host"
+[ "$differ" -eq 0 ] && [ "$stale" -eq 0 ]
