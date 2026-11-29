@@ -662,9 +662,11 @@ nescmpmmc1:	$(P8P8)
 
 # make snescmp: the snes target against the host: the test programs built for both, the
 # second run in MAME (SNES_ROMS names a directory with its ROM for the snes machine),
-# their output compared.  The code is the 65816's, in native mode.
+# their output compared.  The code is the 65816's, in native mode.  The overlays' test
+# programs are built with their code in the cartridge's other banks.
 snescmp:	$(P8P8)
-	@tests/snescmp.sh $(P8P8) tests/hello.p8 $(wildcard tests/programs/*.p8 tests/conformance/*.p8)
+	@tests/snescmp.sh $(P8P8) tests/hello.p8 $(wildcard tests/programs/*.p8 tests/conformance/*.p8) \
+		tests/overlay/words.p8 tests/overlay/subs.p8 tests/overlay/listed.p8 tests/overlay/data.p8 tests/overlay/named.p8
 
 # make snessound: what the SNES's sound chip plays for tests/snes/sound.p8, from MAME's
 # recording (SNES_ROMS as for snescmp; python3)

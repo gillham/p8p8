@@ -785,6 +785,32 @@ same file, from `plain_image`; `-noimage` leaves the assembler's file); an overl
 begins with the overlay, the window being below the program.  The assembler
 is only run for the overlays that exist (there are 127 numbers).
 
+The SNES's overlays are banks too, but nothing chooses them: the 65816 has
+all of them in its 16 MB at once, and what it cannot do is leave a bank with
+a `jsr`.  So the target says `overlay_calls = far`, and the generator does
+not decide which calls leave an overlay: `far_calls` rewrites every `jsr`,
+`jmp` and `bra` of the overlays' text that names something as a macro
+(`#p8far_jsr name`), and the target's macro asks the assembler whether the
+name is in the bank that is being written (`(name >> 16) == (* >> 16)`).  The
+overlays are assembled at `$018000`, so their labels are bank 1's and the
+main program's are bank 0's, whichever bank an overlay is in at the end; a
+thunk's `jml` has the real bank from the overlay's number.  A call out of a
+bank is `phk`, `pea` of the place to come back to, `pea` of `$7fff`, `jml`:
+the callee's `rts` goes to the `rtl` that is the first byte of every bank
+(`overlay_head`, and the first byte of the main program), and that returns
+across banks.  No register and no flag is touched.  That covers the
+library's assembly and what is written in line with the generated code; what
+it does not cover is data: the data bank stays 0, so `overlay_data_homes`
+leaves everything in the main program on such a target, and assembly in an
+overlay that reads a table of its own gets the assembler's long address for
+bank 1, which is wrong in any other bank (`,y` and `(zp),y` forms are
+refused by the assembler, `,x` forms are not).  A call through a pointer in
+an overlay is `jsr prog8_far_through`, a `jmp (P8ZP_SCRATCH_W1)` in the main
+bank (the name's prefix is what tells the peephole that the scratch pointer
+is read).  The image has the main program first (`image_main = first`), and
+the assembler needs `--long-address` to write a file with a bank beyond the
+first.
+
 A target file with `fixed_blocks_apart = true` (the GameTank's) has a block
 at an address placed out of line: the generator notes the program counter
 before `* = address` and sets it back after the block, so the variables with

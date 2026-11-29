@@ -200,11 +200,31 @@ An overlay that does not fit is an error from the assembler that names it:
 | MEGA65 (`-target mega65`) | memory from $40000 on (banks 4 and 5) | $a000-$bfff, copied in by DMA | 8 KB |
 | GameTank (`-target gametank`) | bank n of the cartridge, 128 to 254 | $8000-$bfff, by choosing the bank | 16 KB |
 | NES with the MMC1 (`-target nesmmc1`) | bank n-1 of the cartridge, n from 1 to 15 | $8000-$bfff, by choosing the bank | 16 KB less 16 bytes |
+| SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
 
 On every other machine `%overlay` is ignored and the program is built in one
 piece, if it fits.  That is also a way to try a program on the host
 (`-target llvm64`) or to compare.  `-nooverlays` does the same on a machine
 that has overlays: one source, built with them and without.
+
+**SNES.**  Nothing is switched or copied: the 65816 sees every bank of the
+cartridge all the time, the main program in bank 0 and overlay n in bank n,
+each at `$8000-$ffff` of its bank.  A `jsr` stays inside its bank, so a call
+into another bank is a long jump with two return addresses (about 35 cycles
+more than a plain call, and 12 bytes where it is written); the assembler
+writes a plain `jsr` wherever caller and callee are in the same bank.  Three
+things are different from the other machines:
+
+- An overlay is code only.  The processor's data bank stays the main
+  program's, so the strings and arrays of an overlay's block are in the main
+  bank with all the others, and `%option overlay_data` says nothing.  That
+  also means none of the rules about data in a bank: any code can hand any
+  address to any other.
+- Assembly in an overlay must not read data that it defines itself (a table
+  after an `rts`): put the table in the main program.  The assembler
+  refuses most such lines ("not a data bank address").
+- A program with overlays is a file of 256 KB, the main bank first; one
+  without is 32 KB.
 
 **Commander X16.**  Overlay n is RAM bank n, so the numbers choose the
 banks: `%overlay 10` and `%overlay 11` leave banks 1 to 9 alone.  A program

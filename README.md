@@ -249,7 +249,7 @@ of RAM for the variables (its last page kept by a battery, for saved games), and
 [docs/NES.md](docs/NES.md) has what such a
 program is, what the machine does not allow, and how to run one in nes_py
 without a window.
-`-target snes` writes `name.sfc`: a 32 KB cartridge for the SNES, 65816 code
+`-target snes` writes `name.sfc`: a 32 KB cartridge for the SNES (256 KB with overlays), 65816 code
 in native mode.  It is a beginning too: text on a layer of its own (kept in
 RAM, so it can be read back), two layers of tiles with a draw queue,
 sprites, simple sound, the controllers, the clock, and the machine's 128 KB

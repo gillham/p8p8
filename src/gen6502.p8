@@ -1386,8 +1386,61 @@ gen6502 {
             rom_requirements()
             rom_guard(output)
         }
-        if overlay_max != 0
+        if overlay_max != 0 {
+            if overlay_far
+                far_calls(ovlbuf)
             buf.add_bytes(o, ovlbuf.data, ovlbuf.len)
+        }
+    }
+
+    ; A machine whose overlays are banks that a jsr does not leave (the 65816: the SNES;
+    ; the target's "overlay_calls = far").  Every jsr and jmp in an overlay's text that
+    ; names something (and bra, which the peephole makes of a jmp) becomes a macro of the
+    ; target's (p8far_jsr, p8far_jmp, p8far_bra), and the
+    ; assembler, which knows where everything is, writes a plain jsr or jmp within the
+    ; bank and a long one out of it.  So the library's assembly and what is written in
+    ; line are covered with the generated code.  Left as they are: a jump through a
+    ; pointer, to a local or an anonymous label, to a label of the generator's own.
+    bool overlay_far = false
+    ^^buf.Buf farbuf = 0
+
+    sub far_calls(^^buf.Buf text) {
+        if farbuf == 0
+            farbuf = buf.new(text.len + text.len / 8 + 1024)
+        buf.clear(farbuf)
+        long at = 0
+        while at < text.len {
+            long stop = at
+            while stop < text.len and text.data[stop] != '\n'
+                stop++
+            long k = at
+            while k < stop and (text.data[k] == ' ' or text.data[k] == '\t')
+                k++
+            bool outward = false
+            if k > at and k + 4 < stop and (text.data[k] == 'j' or text.data[k] == 'b') and (text.data[k + 3] == ' ' or text.data[k + 3] == '\t') {
+                bool branch = k + 4 < stop and text.data[k] == 'b' and text.data[k + 1] == 'r' and text.data[k + 2] == 'a'
+                if branch or (text.data[k] == 'j' and ((text.data[k + 1] == 's' and text.data[k + 2] == 'r') or (text.data[k + 1] == 'm' and text.data[k + 2] == 'p'))) {
+                    long first = k + 3
+                    while first < stop and (text.data[first] == ' ' or text.data[first] == '\t')
+                        first++
+                    ubyte c = text.data[first]
+                    outward = first < stop and c != '(' and c != '[' and c != '+' and c != '-' and c != '_' and c != '*'
+                    if outward and first + 8 < stop and buf.bytes_equal(text.data + first, "p8_label", 8)
+                        outward = false
+                }
+            }
+            if outward {
+                buf.add_bytes(farbuf, text.data + at, k - at)
+                buf.add_str(farbuf, "#p8far_")
+                buf.add_bytes(farbuf, text.data + k, stop - k)
+            }
+            else
+                buf.add_bytes(farbuf, text.data + at, stop - at)
+            buf.add_byte(farbuf, '\n')
+            at = stop + 1
+        }
+        buf.clear(text)
+        buf.add_bytes(text, farbuf.data, farbuf.len)
     }
 
     sub fixed_longs_in(^^ir.Chunk c) {
@@ -1913,6 +1966,7 @@ gen6502 {
         overlay_end = target.number("overlay_window_end", 0)
         bool possible = overlay_start != 0 and target.text("overlay_thunk") != 0 and not overlays_off
         overlay_returns = possible and target.text("overlay_return") != 0
+        overlay_far = possible and target.is("overlay_calls", "far")
         ^^ir.Block bl = prog.blocks
         while bl != 0 {
             if not possible
@@ -2273,6 +2327,10 @@ gen6502 {
             v = v.next
         }
         if overlay_max == 0
+            return
+        ; (where an overlay is another bank of the program and the data bank stays the
+        ; main program's, data is not in an overlay: "%option overlay_data" says nothing)
+        if overlay_far
             return
         bool any = false
         ^^ir.Block bl = prog.blocks
@@ -2857,6 +2915,10 @@ gen6502 {
                 putn(n)
                 raw("  .segment")
                 cur_overlay = n
+                ; (what every overlay begins with: the SNES's two instructions that a
+                ; call from another bank returns through)
+                if target.text("overlay_head") != 0
+                    put_template(target.text("overlay_head"), 0, n)
                 bl = prog.blocks
                 while bl != 0 {
                     block_code(bl)
@@ -7572,7 +7634,10 @@ gen6502 {
             ir.OP_JUMP -> jump_always(i.sym)
             ir.OP_JUMPI -> {
                 pointer_to_scratch(i.r1)
-                ins("jmp", "(P8ZP_SCRATCH_W1)")
+                if cur_overlay != 0 and overlay_far
+                    ins("jmp", "prog8_far_through")
+                else
+                    ins("jmp", "(P8ZP_SCRATCH_W1)")
             }
             ir.OP_RETURN -> return_uses(0)
             ir.OP_RETURNR -> {
@@ -7614,6 +7679,8 @@ gen6502 {
                 pointer_to_scratch(i.r1)
                 if cur_overlay != 0 and overlay_returns
                     ins("jsr", overlay_out(0))          ; (out of the overlay and back into it)
+                else if cur_overlay != 0 and overlay_far
+                    ins("jsr", "prog8_far_through")        ; (the pointer is an address of the main bank; the name's prefix tells the peephole that the scratch pointer is read)
                 else {
                     ins("lda", "#>((+)-1)")
                     ins("pha", 0)

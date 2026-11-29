@@ -6,7 +6,7 @@ far, and how p8p8's tests run such programs without a window.
 **This target is a beginning.**  Text on a layer of its own, two layers
 of tiles with a draw queue, sprites, palettes, simple sound, the
 controllers, the clock and the RAM beyond the first 8 KB are there; the
-library's routines may still change.  A program has 32 KB.
+library's routines may still change.  A program has 32 KB, or eight banks of that with overlays.
 
 For writing a game, the library's `docs/snes_sdk.md` (`lib/docs/snes_sdk.md`
 here) is the reference: every routine, with examples.  This file is about
@@ -26,6 +26,7 @@ It needs `64tass` in the PATH.  `prog.sfc` is the ROM as it is, 32768
 bytes: a "LoROM" cartridge without a header in front, with nothing but the
 ROM in it.  The header inside the ROM (`$ffc0`) says so; its checksum is
 not computed, which neither an emulator nor the machine minds.
+A program with overlays is 262144 bytes: eight banks.
 
 ## What the program is
 
@@ -141,6 +142,20 @@ for a sprite that comes in from the left), `snes.sprite_large(n, true)`
 for 16 by 16 pixels instead of 8 by 8, `snes.sprite_hide(n)` and
 `snes.hide_sprites()`.
 
+## More than 32 KB: overlays
+
+A block with `%overlay 1` to `%overlay 7` has its code in that bank of the
+cartridge ([OVERLAYS.md](OVERLAYS.md) is the guide).  All banks are in the
+processor's memory at once, so nothing is switched: a call into another
+bank is a long jump, written by the assembler where it is needed.  The
+program is then a file of 256 KB.  What is in an overlay is code only; its
+strings, arrays and variables are where all the others are, and can be
+handed to anything.  The main bank still holds the main program, the
+library and all data with values.
+
+The routine that `snes.on_vblank` names has to be in the main program (the
+vertical blank's routine is, and calls it with a `jsr`).
+
 ## A routine of the program's in the vertical blank
 
 `snes.on_vblank(&routine)` has the blank's routine call one of the
@@ -210,9 +225,9 @@ change the widths and use `mvn` and `mvp`.
   `snes.tone` from its frame loop.  Samples of a program's own, the
   chip's envelopes and its echo have no routines (`snes.dsp` writes any
   register).
-- **More than 32 KB.**  The cartridge's other banks are not written yet:
-  neither as far data nor as overlays (code in another bank is called with
-  `jsl`, which the overlays' thunks do not do yet).
+- **Data in the other banks.**  Overlays are code; a program's strings and
+  arrays all have to fit the main bank, with the main program and the
+  library.
 - Maps of more than 32 by 32, sprites of other sizes than 8 and 16 (the
   registers are there for a program to set), the chip's windows, colour
   arithmetic and its mode 7; a save RAM in the cartridge; the header's

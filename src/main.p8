@@ -2586,7 +2586,11 @@ main {
         long header = 2
         if strings.compare(gen6502.output_type, "RAW") == 0
             header = 0
-        if gen6502.load_address < gen6502.overlay_end {
+        ; (a machine whose main program is the image's first bank, the overlays after it:
+        ; the target's "image_main = first".  In an overlay's run the assembler's file
+        ; begins with the main program there, and the overlay is where the window is.)
+        bool main_first = target.is("image_main", "first")
+        if gen6502.load_address < gen6502.overlay_end and not main_first {
             out.err()
             out.puts("a program with overlays has to be above the window they run in (in the fixed bank), not at its load address")
             out.nl()
@@ -2603,7 +2607,10 @@ main {
             out.nl()
             out.exit(1)
         }
-        mem.copy(data + header, image + image_size - main_size, main_size)
+        if main_first
+            mem.copy(data + header, image, main_size)
+        else
+            mem.copy(data + header, image + image_size - main_size, main_size)
         ; (the sizes, for -meminfo: the assembler's list of labels has them)
         ^^ubyte labels
         long labels_size
@@ -2614,7 +2621,13 @@ main {
             if gen6502.overlay_used(n) and io_platform.file_size(ov_output(name, ov_extension(".ov", n))) > header {
                 data, size = ov_read(ov_path.data)
                 long place = (n as long - first) * bank_size
-                if n < first or place + bank_size > image_size - main_size {
+                long skip = 0
+                bool fits = place + bank_size <= image_size - main_size
+                if main_first {
+                    skip = gen6502.overlay_start - gen6502.load_address
+                    fits = place + bank_size <= image_size and place >= main_size and size > header + skip
+                }
+                if n < first or not fits {
                     out.err()
                     out.puts("overlay ")
                     buf.clear(ov_ext)
@@ -2625,10 +2638,10 @@ main {
                     out.nl()
                     out.exit(1)
                 }
-                long length = size - header
+                long length = size - header - skip
                 if length > bank_size
                     length = bank_size
-                mem.copy(data + header, image + place, length)
+                mem.copy(data + header + skip, image + place, length)
                 buf.clear(ov_ext)
                 buf.add_str(ov_ext, "p8ov_size_")
                 buf.add_long(ov_ext, n)
@@ -3229,6 +3242,7 @@ main {
         built_ext = extension
         if opt_own and not is_llvm and not opt_noimage and target.image_size() != 0
                 and strings.compare(gen6502.output_type, "LIBRARY") != 0
+                and not target.is("image_plain", "false")
             built_ext = plain_image(name, extension)
         if opt_own and not is_llvm and (opt_meminfo or opt_verbose)
             memory_report(name)
