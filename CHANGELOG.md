@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.8.0
 
 Level with upstream's master at e42f04c72 (2026-11-29) and the LLVM branch
 at 3ddf18aec (2026-11-28).
@@ -122,6 +122,13 @@ at 3ddf18aec (2026-11-28).
   `&ubyte[2000] map = $7f0000`) lost its bank where it was an argument of
   a call or part of an expression: it was taken as a pointer of 16 bits and
   widened.  It is a long constant now, as in an assignment.
+
+### Known problems
+
+- The `c64os` target builds no program: its modules are older than the
+  standard library they sit on (`cx16.r0r1sl` and others are not there).
+- The NES and SNES targets are new: the library's routines and memory
+  layout may still change.
 
 ## 0.7.0
 
