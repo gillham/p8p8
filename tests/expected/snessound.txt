@@ -1,0 +1,4 @@
+tone 440 Hz
+tone 880 Hz
+noise
+silence

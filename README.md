@@ -252,8 +252,8 @@ without a window.
 `-target snes` writes `name.sfc`: a 32 KB cartridge for the SNES, 65816 code
 in native mode.  It is a beginning too: text on a layer of its own (kept in
 RAM, so it can be read back), two layers of tiles with a draw queue,
-sprites, the controllers, the clock, and the machine's 128 KB of RAM as far
-memory; no sound yet.  [docs/SNES.md](docs/SNES.md)
+sprites, simple sound, the controllers, the clock, and the machine's 128 KB
+of RAM as far memory.  [docs/SNES.md](docs/SNES.md)
 has what is there, what is missing, and how to run one in MAME without a
 window.
 

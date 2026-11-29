@@ -48,10 +48,12 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   `snes.vram_copy`, `vram_fill`, `vram_read` and `palette` for when
   nothing is shown, scrolling (`snes.scroll1_x` ...), and 128 sprites
   (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
+  Sound: a driver of 29 bytes for the sound processor and four waves
+  (`snes.tone`, `wave`, `noise`, `sound_off`, `dsp`).
   `snes.pad()` and `snes.update_inputs()` for the
   controllers; the clock is the count of vertical blanks.  The 128 KB of
   RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).
-  No sound yet, and no more than 32 KB of program.  `make snescmp` runs
+  No more than 32 KB of program yet.  `make snescmp` runs
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
   host: 46 print the same.  `docs/SNES.md` has the rest, and
   `lib/docs/snes_sdk.md` is the guide for writing a game.

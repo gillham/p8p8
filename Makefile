@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	snescmp nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -665,6 +665,12 @@ nescmpmmc1:	$(P8P8)
 # their output compared.  The code is the 65816's, in native mode.
 snescmp:	$(P8P8)
 	@tests/snescmp.sh $(P8P8) tests/hello.p8 $(wildcard tests/programs/*.p8 tests/conformance/*.p8)
+
+# make snessound: what the SNES's sound chip plays for tests/snes/sound.p8, from MAME's
+# recording (SNES_ROMS as for snescmp; python3)
+snessound:	$(P8P8)
+	@if [ -z "$$SNES_ROMS" ]; then echo "SNES sound: not run (SNES_ROMS names no directory with MAME's ROM for snes)"; \
+	else tests/snessound.sh $(P8P8) | diff -u tests/expected/snessound.txt - && echo "SNES sound: as expected"; fi
 
 # make doscmp: the 8086 code generator against the host: the programs built for the dos
 # target (.COM files) and run in DOSBox-X, without a window (needs nasm and dosbox-x).

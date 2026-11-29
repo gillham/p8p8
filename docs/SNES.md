@@ -4,9 +4,9 @@ What a program built with `p8c -target snes` is, what the library has so
 far, and how p8p8's tests run such programs without a window.
 
 **This target is a beginning.**  Text on a layer of its own, two layers
-of tiles with a draw queue, sprites, palettes, the controllers, the clock
-and the RAM beyond the first 8 KB are there; the library's routines may
-still change.  There is no sound at all, and a program has 32 KB.
+of tiles with a draw queue, sprites, palettes, simple sound, the
+controllers, the clock and the RAM beyond the first 8 KB are there; the
+library's routines may still change.  A program has 32 KB.
 
 For writing a game, the library's `docs/snes_sdk.md` (`lib/docs/snes_sdk.md`
 here) is the reference: every routine, with examples.  This file is about
@@ -154,6 +154,35 @@ The routine may write to the chip's memory and use DMA; it returns with
 variables).  What it sends counts against the blank's 6000 bytes or so,
 of which the library uses up to 5000.
 
+## Sound
+
+The sound chip is a processor of its own (an SPC700 with 64 KB and a DSP
+of eight voices that play samples) which runs nothing until it is sent a
+program.  64tass has no SPC700, so the library carries one as a file:
+`apu.bin`, 93 bytes, made by the library's `tools/snesapu.py`, where the
+driver's 29 bytes are written out as numbers.  `snes.sound_start`, which
+the library calls at the start, sends it with the loader that is in the
+chip's ROM, and it has:
+
+- four waves of 16 steps, looped: square, a pulse of a quarter, triangle,
+  sawtooth;
+- the driver, a loop: when port 0 (`$2140`) changes, the value of port 2
+  goes to the DSP register whose number is in port 1, and port 0 is
+  answered.  `snes.dsp(register, value)` is the other end.
+
+All eight voices are started then, with the square wave and volume 0, and
+play for ever: `snes.tone(voice, pitch, volume)` only sets a voice's
+volume and pitch, so nothing clicks.  The pitch is 2.048 times the
+frequency in Hz (the DSP plays 32000 steps a second at pitch `$1000`, and
+a wave is 16).  `snes.wave(voice, n)` chooses a voice's wave,
+`snes.noise(voice, rate, volume)` gives it the DSP's noise, and
+`snes.sound_off()` silences all.  When the chip does not answer at the
+start, `snes.sound_ready` stays 0 and the routines do nothing.
+
+`make snessound` builds `tests/snes/sound.p8`, has MAME record what it
+plays, and compares what `tests/snessound.py` hears in the recording
+(a tone of 440 Hz, one of 880 Hz, noise, silence).
+
 ## The controllers and the clock
 
 The machine reads the controllers itself, once a frame.  `snes.pad(0)` and
@@ -177,9 +206,10 @@ change the widths and use `mvn` and `mvp`.
 
 ## What is missing
 
-- **Sound.**  The sound chip is a processor of its own (an SPC700) that
-  needs a program before it makes a noise, and 64tass does not write code
-  for it.  A driver would be a binary that the library carries.
+- **Music.**  There is no player: a program plays notes by calling
+  `snes.tone` from its frame loop.  Samples of a program's own, the
+  chip's envelopes and its echo have no routines (`snes.dsp` writes any
+  register).
 - **More than 32 KB.**  The cartridge's other banks are not written yet:
   neither as far data nor as overlays (code in another bank is called with
   `jsl`, which the overlays' thunks do not do yet).
