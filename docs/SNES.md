@@ -214,9 +214,13 @@ of which the library uses up to 5000.
 
 ## Saved games
 
-The cartridge has 2 KB of RAM at `$700000` that is kept when the machine
-is off (an emulator keeps it in a file beside the ROM): `snes.save` is its
-first 256 bytes as an array, `snes.SAVE_RAM` its address for the rest.
+A program that imports `snessave` is a cartridge with 2 KB of RAM at
+`$700000` that is kept when the machine is off (an emulator keeps it in a
+file beside the ROM): `snessave.ram` is its first 256 bytes as an array,
+`snessave.ADDRESS` its address for the rest.  The module sets the header's
+cartridge type and RAM size (its block takes the place of a weak block of
+that name in the startup code, with `p8_snes_cart_type` and
+`p8_snes_ram_size`); without it the header says "ROM only".
 Nothing clears it, not the first start either, so a program keeps a mark
 and a checksum with what it saves.
 
@@ -302,7 +306,7 @@ screen at the end, `SNES_TIME` is the limit in seconds of the machine's
 time.  A run takes a little over a second.
 
 `make snescmp` builds the test programs for the host and for the SNES and
-compares what they print (46 the same; the programs that write to data
+compares what they print (65 the same; the programs that write to data
 with values differ or are refused, as on the NES: `tests/snes/romdata.txt`),
 and then runs the machine's own (`tests/snes/*.p8`: the screen, the
 controllers, far memory, and tiles and sprites, which reads the chip's

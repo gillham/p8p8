@@ -28,7 +28,7 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   and the ones that went down since the last call), `nes.pad()` one of them; the clock is the count of vertical blanks.  No floats, no keyboard, and what has
   values in the source (arrays, strings, structs) is in the ROM.
   `make nescmp` runs the test programs in nes_py (`tests/nesrun.py`) and
-  compares with the host: 46 print the same, 17 write to such data.
+  compares with the host: 50 print the same, 17 write to such data.
   `docs/NES.md` has the rest.
 - `-target nesmmc1`: the NES with a cartridge that has the MMC1 chip.  The
   variables are in the cartridge's 8 KB of RAM, the main program is the
@@ -53,7 +53,8 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
   Sound: a driver of 29 bytes for the sound processor and four waves
   (`snes.tone`, `wave`, `noise`, `sound_off`, `dsp`).
-  2 KB of battery RAM for saved games (`snes.save`), and the header's
+  2 KB of battery RAM for saved games in a program that imports
+  `snessave` (`snessave.ram`), and the header's
   checksum is filled in.
   `snes.pad()` and `snes.update_inputs()` for the
   controllers; the clock is the count of vertical blanks.  The 128 KB of
@@ -64,7 +65,7 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   Bytes behind a label in such a block are data in that bank
   (`snes.source_bank`, far addresses).  `make snescmp` runs
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
-  host: 46 print the same.  `docs/SNES.md` has the rest, and
+  host: 65 print the same.  `docs/SNES.md` has the rest, and
   `lib/docs/snes_sdk.md` is the guide for writing a game.
 - `nes.on_vblank(&routine)` and `snes.on_vblank(&routine)`: a routine of
   the program's that the vertical blank calls, for a game that writes to
