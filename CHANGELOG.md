@@ -50,11 +50,11 @@
 
 ### Known problems
 
-- `prog8c-llvm` (the LLVM branch at 3ddf18aec) cannot build p8p8 from its
-  sources any more: it has 98999 virtual registers for a whole program
-  and the sources need more ("register pool depleted").  p8p8 builds
-  itself from the seed as before; `make seedcheck` fails until that
-  compiler steps over the numbers it reserves at 99000.
+- Building p8p8 from its sources with `prog8c-llvm` needs one whose
+  virtual registers do not stop at 99000 (the LLVM branch after
+  2026-11-29): the sources need more than the 98999 that the compiler had
+  for a whole program before ("register pool depleted").  Building from
+  the seed is not affected.
 
 ## 0.8.0
 
