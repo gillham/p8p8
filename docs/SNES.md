@@ -191,8 +191,8 @@ pictures {
 
 `&pictures.tiles` is its address inside its bank.  The picture chip takes
 it from there by DMA when `snes.source_bank` says which bank
-(`snes.source_bank = 3`, then `snes.vram_copy` or a `queue_` routine, then
-0 again); `mklong2(3, &pictures.tiles)` is its far address for `@()`,
+(`snes.source_bank = 3`, then `snes.vram_copy`, `snes.palette` or a `queue_`
+routine, then 0 again); `mklong2(3, &pictures.tiles)` is its far address for `@()`,
 `peek` and `farmem.copy`.  It cannot be read as a Prog8 array.
 `tests/snes/bankdata.p8` does all three.
 

@@ -14,7 +14,12 @@ main {
         snes.screen_off()
         snes.source_bank = 3
         snes.vram_copy(snes.VRAM_TILES + 16, &pictures.tile, 32)
+        snes.palette(50, &pictures.colours, 2)
         snes.source_bank = 0
+        snes.CGADD = 50
+        ubyte first = @($213b)
+        txt.print_uwhex(mkword(@($213b) & $7f, first), false)
+        txt.spc()
         txt.print_uwhex(snes.vram_read(snes.VRAM_TILES + 16), false)
         txt.spc()
         txt.print_uwhex(snes.vram_read(snes.VRAM_TILES + 16 + 15), false)
