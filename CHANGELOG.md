@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
-(2026-11-28).
+Level with upstream's master at e42f04c72 (2026-11-29) and the LLVM branch
+at 3ddf18aec (2026-11-28).
 
 ### Added
 
