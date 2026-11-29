@@ -249,6 +249,12 @@ of RAM for the variables, and fifteen banks of 16 KB for overlays.
 [docs/NES.md](docs/NES.md) has what such a
 program is, what the machine does not allow, and how to run one in nes_py
 without a window.
+`-target snes` writes `name.sfc`: a 32 KB cartridge for the SNES, 65816 code
+in native mode.  It is a beginning too: text on a layer of its own (kept in
+RAM, so it can be read back), the controllers, the clock, and the machine's
+128 KB of RAM as far memory; no sound yet.  [docs/SNES.md](docs/SNES.md)
+has what is there, what is missing, and how to run one in MAME without a
+window.
 
 Without an option that says what to do, `p8c` compiles, as `prog8c` does:
 a program for a 6502 or 68000 machine, the LLVM IR (`.ll`) for an llvm

@@ -41,7 +41,7 @@ else
 fi
 # machines whose programs are always ROM (the target file's "romable = true"): the same
 # write is refused in a program that does not say %option romable
-for machine in nes nesmmc1 gametank; do
+for machine in nes nesmmc1 gametank snes; do
     echo "-- a write to an array with values, $machine, without the option"
     "$p8c" -lib "$lib" -target $machine -out "$out" tests/romable/romdefault.p8 2>&1 | grep 'error:' | first
 done

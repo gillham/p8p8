@@ -1,0 +1,24 @@
+# Test programs that are not for the SNES as they are, where every program is ROM.
+# Most change an array, a string or a struct that has values in the source.  The build
+# refuses the ones that do so by name ("ROMable code: this writes into the program");
+# the ones that do it through a pointer build and print something else, and a few
+# print what depends on the machine (addresses, the screen's width).
+# make snescmp counts both kinds apart; a program of this list that prints the same
+# after all is reported, so that the list stays true.
+tests/programs/convedge.p8
+tests/programs/fromdocs_builtins.p8
+tests/programs/fromdocs_structs.p8
+tests/programs/fromtests.p8
+tests/programs/ownlocals.p8
+tests/programs/regargs.p8
+tests/programs/signedptrindex.p8
+tests/programs/strparamcompare.p8
+tests/programs/structarray.p8
+tests/programs/structcopy.p8
+tests/programs/structswap.p8
+tests/programs/structvars.p8
+tests/programs/tracking.p8
+tests/programs/vartags.p8
+tests/conformance/arrays.p8
+tests/conformance/assign.p8
+tests/conformance/strlib.p8

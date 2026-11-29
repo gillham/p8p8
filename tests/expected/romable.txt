@@ -18,3 +18,5 @@ ROMable code: this writes into the program: sta p8b_main.p8v_table
 ROMable code: this writes into the program: sta p8b_main.p8v_table
 -- a write to an array with values, gametank, without the option
 ROMable code: this writes into the program: sta p8b_main.p8v_table
+-- a write to an array with values, snes, without the option
+ROMable code: this writes into the program: sta p8b_main.p8v_table

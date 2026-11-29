@@ -1,0 +1,10 @@
+held $0080 new $0080 second $0000
+held $0280 new $0200 second $0000
+held $0200 new $0000 second $0000
+held $0000 new $0000 second $0000
+held $8840 new $8840 second $0000
+held $2130 new $2130 second $0000
+held $4400 new $4400 second $0000
+held $0000 new $0000 second $0000
+held $1000 new $1000 second $0000
+done

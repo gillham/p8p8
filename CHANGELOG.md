@@ -36,6 +36,18 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   banks (256 KB in all), switched by the thunks as on the GameTank.
   `nes.prg_bank(n)` brings a bank in as data.  `make nescmpmmc1` runs the
   test programs and five of the overlays' in nes_py.
+- A target for the SNES, a beginning: `-target snes` builds a 32 KB
+  cartridge (`name.sfc`) of 65816 code that runs in native mode.  `textio`
+  prints on the picture chip's layer 3, in front of the two layers that are
+  the program's: 28 by 26 characters in the OSCII font, in eight colours,
+  reversed too.  The screen is kept in RAM and sent to the chip by DMA in
+  the vertical blank after a change, so it can be read back (`txt.getchr`,
+  `txt.getclr`).  `snes.pad()` and `snes.update_inputs()` for the
+  controllers; the clock is the count of vertical blanks.  The 128 KB of
+  RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).
+  No sound yet, and no more than 32 KB of program.  `make snescmp` runs
+  the test programs in MAME (`tests/snesrun.sh`) and compares with the
+  host: 46 print the same.  `docs/SNES.md` has the rest.
 - The library has guides for writing a game: `lib/docs/nes_sdk.md` and
   `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
 - Programs for the NES and the GameTank are built as with
@@ -66,6 +78,14 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   llvm64 one too.  The 6502 arena is as it was.
 - `qemu68k`: a program ends through the library's new
   `p8_sys_startup.terminate`, as upstream's do.
+
+### Fixed
+
+- NES: `txt.rvs_on()` and `txt.rvs_off()` did nothing (they print the
+  codes 18 and 146, which `txt.chrout` did not know).
+- A ROM program (`%option romable`, or a target that is always ROM) that
+  writes through a far address on the 65816 did not assemble: the check
+  for writes into the program took `[pointer]` for an address.
 
 ## 0.7.0
 

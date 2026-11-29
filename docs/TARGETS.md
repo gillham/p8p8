@@ -80,10 +80,10 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | Key | Meaning |
 |-----|---------|
 | `cpu` | `6502`, `65c02`, `65816` or `45gs02` (the MEGA65; `-cpu` on the command line chooses another) |
-| `native65816` | `rest`: with a 65816 the program runs in native mode from start to end, because the machine's ROM allows it.  Without the key it stays in emulation mode, and the 16-bit runs of the code switch to native mode and back |
+| `native65816` | `rest`: with a 65816 the program runs in native mode from start to end, because the machine's ROM allows it (the Commander X16) or the machine has none (the SNES).  Without the key it stays in emulation mode, and the 16-bit runs of the code switch to native mode and back |
 | `encoding` | the default text encoding: `petscii`, `iso`, `atascii`, ... |
 | `output_type` | `PRG`, `RAW`, `XEX` or `LIBRARY`: the default of `%output`, and what the assembler is asked to write |
-| `output_extension` | (optional) of a `RAW` program's file instead of `.bin` (the `nes` target: `.nes`) |
+| `output_extension` | (optional) of a `RAW` program's file instead of `.bin` (the `nes` target: `.nes`; `snes`: `.sfc`) |
 | `launcher` | `BASIC` or `NONE`: the default of `%launcher` |
 | `load_address` | the default of `%address` |
 | `memtop` | the default of `%memtop`: the program must end below it |
@@ -111,7 +111,7 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | `virtual_registers_zp` | (optional) the zero page address R0-R15 are moved to when the program has the zero page to itself (`%zeropage kernalsafe` or `full`) |
 | `bss_goldenram_start`, `bss_goldenram_end` | the memory `-varsgolden` puts the variables without an initial value in |
 | `bss_highram_start`, `bss_highram_end` | the same for `-varshigh N` (N: the RAM bank, for the library's startup code) |
-| `romable` | (optional) `true`: for a machine whose programs are always ROM (the NES, the GameTank).  Every program is built as if it said `%option romable`: the assembler stops at an instruction that writes into the program.  p8p8's own |
+| `romable` | (optional) `true`: for a machine whose programs are always ROM (the NES, the SNES, the GameTank).  Every program is built as if it said `%option romable`: the assembler stops at an instruction that writes into the program.  p8p8's own |
 | `vars_golden` | (optional) `true`: for a machine whose program is ROM.  The variables go to the golden ram (`bss_goldenram_start`, `bss_goldenram_end`) when no option (`-varsgolden`, `-varshigh`, `-varsaddress`) and no `%varsaddress` says where, and a variable with an initial value is with them wherever they go and gets its value from code at the start (an array or string with values stays in the program).  A program with `%option romable` then needs no option either. |
 | `vars_address` | where those variables go when no option says so (`-varsaddress` on the command line) |
 | `library` | the directory of the machine's own library modules (syslib and so on).  Without it: `<lib>/<name>`.  The modules all machines share come from `-lib` |
