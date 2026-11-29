@@ -138,7 +138,10 @@ A blank has the time for two such blocks, the text screen being the third
 of them, and for one when the draw queue holds 512 bytes or more; they
 take turns, so with all three changing in every frame each arrives two
 frames out of three.  A layer is written one way or the other: its copy
-overwrites what the queue put into its map.
+overwrites what the queue put into its map.  `snes.map_hold(layer)` keeps a
+copy from being sent while a picture is made over several frames, and
+`snes.map_changed(layer)` sends it (also what a program calls that wrote
+into a copy itself).
 
 `snes.vram_copy`, `vram_fill`, `vram_read` and `snes.palette` write and
 read at once, for when nothing is shown (`snes.screen_off()`).

@@ -71,6 +71,10 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   the picture chip itself.  A frame that takes too long then costs its
   own time, not a whole frame more.  On the NES the library sets the
   scroll position and the PPU's registers after it.
+- `snes.map_hold(layer)` and `snes.map_changed(layer)`: a layer's copy in
+  RAM is kept back until the picture in it is whole, and a program that
+  writes into the copy itself has a way to say so.  `snes.font()` and
+  `nes.font()` give the address of the library's font.
 - `nesmmc1`: the last page of the cartridge's RAM is `nes.save`, for saved
   games; the header says "battery" and the variables have 7936 bytes.
 - The library has guides for writing a game: `lib/docs/nes_sdk.md` and
