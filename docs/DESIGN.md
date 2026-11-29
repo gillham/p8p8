@@ -412,6 +412,22 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   `p8_label_gen_N`) is made a branch to where the jump goes, and then the
   labels that nothing names, a jump right behind a jump and a jump to the
   label that follows it are left out.
+- All 68000 targets, the registers of a subroutine (`gen68k.allocate`):
+  a mention of a variable inside a loop counts eight times when the data
+  registers are given out (`loop_marks`: the chunks between a branch and
+  the earlier label it goes to), so an argument that a loop compares with
+  is in a register and not in the frame.  The arrays that a loop indexes
+  get their addresses into the address registers that are left (a2 to a4),
+  once, at the subroutine's start, and an indexed access names that
+  register and needs no `lea`.  A byte variable's data register is kept
+  "clean", zeros above the byte (cleared at entry; every write to it is a
+  byte's), so the variable made wider for an index is the same register
+  and costs no instruction (`share_wide`, `share_wide_load`).  The last is
+  an assumption about every instruction the generator writes, so it is
+  checked: `clean_check` looks at each line that is written, and a
+  subroutine in which one writes more than a byte to such a register is
+  written again without it (`P8P8_CLEANLOG` in the environment reports
+  those; none in the test programs so far).
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses

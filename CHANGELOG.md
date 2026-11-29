@@ -25,8 +25,13 @@
 - The 68000 code generator straightens a branch to a label where only a
   jump is (the end of every loop that is left with `break` or by a
   condition), on all 68000 machines.  On the Genesis the variables are
-  where an address of 16 bits reaches them.  Together: 236 frames become
-  220 for a loop over game objects in byte arrays.
+  where an address of 16 bits reaches them.
+- The 68000 code generator and loops over arrays: the address of an array
+  that a loop indexes is loaded into an address register once in the
+  subroutine, a variable or argument that a loop uses gets a data register
+  before one that is only used outside, and a byte variable in a register
+  is an index as it is.  A loop over game objects in byte arrays that took
+  236 frames on the Genesis takes 150 with all of the above.
 
 ## 0.8.0
 

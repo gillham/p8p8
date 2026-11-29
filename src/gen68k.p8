@@ -114,9 +114,66 @@ gen68k {
     long prev_line = -1             ; where the line before this one starts in the output, or -1
     long this_line = 0
 
+    ; "Clean" registers: a data register that holds a byte variable of the subroutine
+    ; has zeros in its upper 24 bits from the subroutine's start to its end, so that
+    ; it is its own value made wider (share_wide).  That holds as long as every
+    ; instruction that writes the register writes a byte.  Every line that is written
+    ; is looked at: one that writes more to such a register is counted, and
+    ; subroutine() then writes the subroutine again without the assumption.
+    uword clean_mask = 0            ; of the subroutine being written: bit n for dn
+    bool clean_on = true
+    long clean_broken = 0
+
+    sub clean_check(^^ubyte line, long length) {
+        ; the destination: what follows the last comma, or the only operand
+        if length < 8 or line[0] != ' ' or line[4] == ' '
+            return
+        long e = length
+        if line[e - 1] == '\n'
+            e--
+        if e < 3 or line[e - 2] != 'd' or line[e - 1] < '2' or line[e - 1] > '7'
+            return
+        if line[e - 3] != ',' and line[e - 3] != ' '
+            return
+        if clean_mask & mask_bit(line[e - 1] - '0') == 0
+            return
+        ; the mnemonic
+        long m = 4
+        long me = m
+        while me < e and line[me] != ' '
+            me++
+        if me - m >= 2 and line[me - 2] == '.' and line[me - 1] == 'b'
+            return                      ; a byte is written: the rest stays
+        if buf.bytes_equal(line + m, "cmp", 3) or buf.bytes_equal(line + m, "tst", 3) or buf.bytes_equal(line + m, "btst", 4)
+            return                      ; nothing is written
+        if buf.bytes_equal(line + m, "movem", 5)
+            return                      ; (the registers come back when the subroutine is left)
+        if buf.bytes_equal(line + m, "moveq", 5) {
+            ; a number from 0 to 127 has zeros above
+            long q = me
+            while q < e and line[q] == ' '
+                q++
+            if line[q] == '#' and line[q + 1] >= '0' and line[q + 1] <= '9' {
+                long value = 0
+                q++
+                while line[q] >= '0' and line[q] <= '9' {
+                    value = value * 10 + (line[q] - '0')
+                    q++
+                }
+                if line[q] == ',' and value < 128
+                    return
+            }
+        }
+        if line[m] == 's' and line[e - 3] == ' ' and me - m <= 3 and not buf.bytes_equal(line + m, "sub", 3)
+            return                      ; seq, sne and the others set a byte
+        clean_broken++
+    }
+
     sub line_done() {
         long cur = this_line
         long clen = o.len - cur
+        if clean_mask != 0
+            clean_check(o.data + cur, clen)
         if prev_line >= 0 {
             long plen = cur - prev_line
             ^^ubyte pl = o.data + prev_line
@@ -405,13 +462,31 @@ gen68k {
     ; for loadx, storex, storezx: the address in a0 and the scaled index in d1
     str index_operand = "(a0,d1.l)    "
 
+    ; the arrays whose addresses are in address registers all through the subroutine
+    ; that is being written (see allocate)
+    pointer[3] hoist_var
+    ubyte[3] hoist_reg
+    ubyte hoist_count = 0
+
     sub index_setup(^^ir.Instr i) {
         indexed = false
-        put("    lea  ")
-        memop(i)
-        raw(",a0")
+        ubyte base = 0
+        if hoist_count != 0 and framed and i.sym != 0 and i.offset == 0 {
+            ^^ir.Var hv = var_of(i.sym)
+            ubyte hk
+            for hk in 0 to hoist_count - 1 {
+                if hoist_var[hk] == hv
+                    base = hoist_reg[hk] - 8
+            }
+        }
+        if base == 0 {
+            put("    lea  ")
+            memop(i)
+            raw(",a0")
+        }
         ubyte it = ir.reg_type(i.r2)
         void strings.copy("(a0,d1.l)", index_operand)
+        index_operand[2] = '0' + base
         if in_reg(i.r2) and it != ir.T_BYTE and (i.scale <= 1 or (not cpu68000 and (i.scale == 2 or i.scale == 4 or i.scale == 8))) {
             ; the index is in a data register already (a word reaches every element: an
             ; array has no more than 32768); a 68020 scales it too
@@ -2327,6 +2402,11 @@ gen68k {
             }
             ir.OP_LOADMZ -> {
                 ; a byte from memory into a word register
+                if in_reg(i.r1) and use_home[i.r1] == -2 and root_var[i.r1] != 0 and mem_in_reg(i) {
+                    ^^ir.Var zv = root_var[i.r1]
+                    if zv.hwreg == reg_of[i.r1]
+                        return          ; the variable's register, which has the zeros (share_wide_load)
+                }
                 op("clr", ir.T_WORD)
                 rg(i.r1, ir.T_WORD)
                 nl()
@@ -2654,6 +2734,8 @@ gen68k {
             }
             ir.OP_EXT, ir.OP_EXTL -> {
                 ; r1 (wider) = r2, zeros above
+                if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and use_home[i.r1] == -2 and root_var[i.r1] != 0
+                    return              ; a byte variable's register, which has the zeros (share_wide)
                 if in_reg(i.r1) and reg_of[i.r1] != reg_of[i.r2] {
                     ; straight into its data register
                     put("    moveq  #0,")
@@ -2817,6 +2899,8 @@ gen68k {
         framed = with_frame
         frame_size = 0
         used_mask = 0
+        hoist_count = 0
+        clean_mask = 0
         if framed and cursub != 0 and io_platform.env("P8P8_NOREGS") == 0
             allocate(cursub)
         place_chunks(chunks)
@@ -2840,8 +2924,35 @@ gen68k {
                 put_mask(used_mask)
                 raw(",-(sp)")
             }
-            if cursub != 0
+            if cursub != 0 {
+                ; a byte variable's register starts with zeros above the byte
+                clean_mask = 0
+                ^^ir.Var cv = prog.vars
+                while cv != 0 {
+                    if clean_on and cv.owner == cursub and cv.stacklocal and cv.hwreg >= 2 and cv.hwreg <= 7 and element_size(cv.typestr) == 1 {
+                        put("    moveq  #0,d")
+                        putn(cv.hwreg)
+                        nl()
+                        clean_mask |= mask_bit(cv.hwreg)
+                    }
+                    cv = cv.next
+                }
                 take_parameters(cursub)
+            }
+            ubyte hk = 0
+            while hk < hoist_count {
+                ^^ir.Var hv = hoist_var[hk]
+                put("    lea  ")
+                if near
+                    putc('(')
+                put(hv.name)
+                if near
+                    put(").w")
+                put(",a")
+                putn(hoist_reg[hk] - 8)
+                nl()
+                hk++
+            }
         }
     }
 
@@ -3104,6 +3215,69 @@ gen68k {
                 left--
             }
         }
+        ; the arrays that a loop of the subroutine indexes: the address of each, which
+        ; never changes, into one of a2-a4 that is left, once, when the subroutine is
+        ; entered (index_setup then names that register and writes no lea)
+        hoist_count = 0
+        if available & $1c00 != 0 {
+            loop_marks(s)
+            ; (an array is never in a frame: its count of uses is free for this)
+            long pass
+            for pass in 0 to 1 {
+                long cn = 0
+                c = s.chunks
+                while c != 0 {
+                    i = c.first
+                    while i != 0 {
+                        if i.sym != 0 and i.offset == 0 and (i.op == ir.OP_LOADX or i.op == ir.OP_STOREX or i.op == ir.OP_STOREZX) and i.type != ir.T_FLOAT {
+                            v = var_of(i.sym)
+                            if v != 0 and v.kind == ir.V_VAR and not v.stacklocal and not v.split {
+                                if pass == 0
+                                    v.uses = 0
+                                else if loop_of[cn] != 0
+                                    v.uses += LOOP_WEIGHT
+                                else
+                                    v.uses++
+                            }
+                        }
+                        i = i.next
+                    }
+                    cn++
+                    c = c.next
+                }
+            }
+            while hoist_count < 3 and available & $1c00 != 0 {
+                ^^ir.Var most = 0
+                c = s.chunks
+                while c != 0 {
+                    i = c.first
+                    while i != 0 {
+                        if i.sym != 0 and i.offset == 0 and (i.op == ir.OP_LOADX or i.op == ir.OP_STOREX or i.op == ir.OP_STOREZX) and i.type != ir.T_FLOAT {
+                            v = var_of(i.sym)
+                            if v != 0 and v.kind == ir.V_VAR and not v.stacklocal and not v.split and v.uses >= LOOP_WEIGHT {
+                                if most == 0 or v.uses > most.uses
+                                    most = v
+                            }
+                        }
+                        i = i.next
+                    }
+                    c = c.next
+                }
+                if most == 0
+                    break
+                for k in 12 downto 10 {
+                    if available & mask_bit(k) != 0 {
+                        available &= mask_bit(k) ^ $ffff
+                        used_mask |= mask_bit(k)
+                        hoist_var[hoist_count] = most
+                        hoist_reg[hoist_count] = k
+                        hoist_count++
+                        break
+                    }
+                }
+                most.uses = 0
+            }
+        }
         ; the virtual registers, chunk by chunk
         chunk_number = 0
         c = s.chunks
@@ -3117,6 +3291,8 @@ gen68k {
                     ir.OP_LOADM -> share_register(i, s, chunk_number, index)
                     ir.OP_LOAD -> constant_register(i, chunk_number, index)
                     ir.OP_LSIGB, ir.OP_LSIGW -> share_copy(i, chunk_number, index)
+                    ir.OP_EXT, ir.OP_EXTL -> share_wide(i, chunk_number, index)
+                    ir.OP_LOADMZ -> share_wide_load(i, s, chunk_number, index)
                     ir.OP_LOADR -> {
                         if not sum_register(i, chunk_number, index)
                             share_copy(i, chunk_number, index)
@@ -3431,6 +3607,43 @@ gen68k {
         use_home[r] = -2
     }
 
+    ; A byte variable in a data register has zeros above it there (see "clean" at
+    ; line_done), so the same value made wider, with zeros above, is that register
+    ; too, while the variable does not change: an index needs no instruction.
+    sub share_wide(^^ir.Instr i, long chunk_number, long index) {
+        uword r = i.r1
+        uword src = i.r2
+        if not clean_on or i.type != ir.T_BYTE
+            return
+        if not starts_here(r, chunk_number, index) or src == 0 or src >= cell_cap or reg_of[src] < 2 or reg_of[src] > 7
+            return
+        if use_home[src] != -2
+            return
+        ^^ir.Var v = root_var[src]
+        if v == 0 or v.hwreg != reg_of[src] or element_size(v.typestr) != 1 or not stays(i, index, r, v, 0, false, false)
+            return
+        root_var[r] = v
+        shared_until(v, chunk_number, use_last[r])
+        reg_of[r] = reg_of[src]
+        use_home[r] = -2
+    }
+
+    ; (the same for "a byte variable into a word register, zeros above")
+    sub share_wide_load(^^ir.Instr i, ^^ir.Sub s, long chunk_number, long index) {
+        uword r = i.r1
+        if not clean_on or not starts_here(r, chunk_number, index) or i.sym == 0 or i.offset != 0
+            return
+        ^^ir.Var v = var_of(i.sym)
+        if v == 0 or not v.stacklocal or v.owner != s or v.hwreg < 2 or v.hwreg > 7 or element_size(v.typestr) != 1
+            return
+        if not stays(i, index, r, v, 0, false, false)
+            return
+        reg_of[r] = v.hwreg
+        root_var[r] = v
+        use_home[r] = -2
+        shared_until(v, chunk_number, use_last[r])
+    }
+
     sub whole_chunk(uword r, long chunk_number, long length) {
         if r == 0 or r >= cell_cap or use_home[r] != chunk_number
             return
@@ -3502,7 +3715,56 @@ gen68k {
         }
     }
 
-    sub static_use(^^ir.Instr i, ^^ir.Sub s) {
+    ; Which chunks of a subroutine are inside a loop: those from the chunk that a
+    ; branch goes back to, to the chunk with the branch.  A mention there counts for
+    ; LOOP_WEIGHT mentions when the registers are given out.
+    ^^ubyte loop_of = 0             ; per chunk of the subroutine (from 0): 1 inside a loop
+    long loop_cap = 0
+    const long LOOP_WEIGHT = 8
+
+    sub loop_marks(^^ir.Sub s) {
+        long n = 0
+        ^^ir.Chunk c = s.chunks
+        while c != 0 {
+            n++
+            c = c.next
+        }
+        if n + 1 > loop_cap {
+            loop_of = mem.grow(loop_of, loop_cap, n + 64)
+            loop_cap = n + 64
+        }
+        long k
+        for k in 0 to n
+            loop_of[k] = 0
+        long j = 0
+        c = s.chunks
+        while c != 0 {
+            ^^ir.Instr i = c.first
+            while i != 0 {
+                if i.sym != 0 and (i.mode == ir.M_T or i.mode == ir.M_RIT or i.mode == ir.M_RRT) {
+                    ; a branch: back to a chunk before this one, or to this one?
+                    ^^ir.Chunk b = s.chunks
+                    k = 0
+                    while b != 0 and k <= j {
+                        if b.label != 0 and strings.compare(b.label, i.sym) == 0 {
+                            while k <= j {
+                                loop_of[k] = 1
+                                k++
+                            }
+                            break
+                        }
+                        k++
+                        b = b.next
+                    }
+                }
+                i = i.next
+            }
+            j++
+            c = c.next
+        }
+    }
+
+    sub static_use(^^ir.Instr i, ^^ir.Sub s, long weight) {
         if i.sym == 0
             return
         ^^ir.Var v = var_of(i.sym)
@@ -3512,7 +3774,7 @@ gen68k {
         if i.mode == ir.M_RI or i.mode == ir.M_I or i.mode == ir.M_RRI or v.owner != s
             v.stacklocal = false
         ; for a CPU register: only ever used whole, and not a float
-        v.uses++
+        v.uses += weight
         if i.offset != 0 or i.type == ir.T_FLOAT or type_size(i.type) != element_size(v.typestr)
                 or i.op == ir.OP_LOADX or i.op == ir.OP_STOREX or i.op == ir.OP_STOREZX
             v.plain = false
@@ -3598,15 +3860,21 @@ gen68k {
             s = bl.subs
             while s != 0 {
                 names_in_assembly(s.asmtext, s.asmlen)
+                loop_marks(s)
+                long cn = 0
                 c = s.chunks
                 while c != 0 {
                     if c.kind == ir.C_ASM
                         names_in_assembly(c.text, c.textlen)
+                    long weight = 1
+                    if loop_of[cn] != 0
+                        weight = LOOP_WEIGHT
                     i = c.first
                     while i != 0 {
-                        static_use(i, s)
+                        static_use(i, s, weight)
                         i = i.next
                     }
+                    cn++
                     c = c.next
                 }
                 s = s.next
@@ -3616,7 +3884,7 @@ gen68k {
         if prog.initglobals != 0 {
             i = prog.initglobals.first
             while i != 0 {
-                static_use(i, 0)
+                static_use(i, 0, 1)
                 i = i.next
             }
         }
@@ -3731,17 +3999,44 @@ gen68k {
         label(s.name)
         if strings.compare(s.name, "p8b_main.p8s_start") == 0
             ins("jsr  run_global_inits")
-        enter(s.chunks, not has_assembly(s.chunks))
-        ^^ir.Chunk c = s.chunks
-        while c != 0 {
-            if c.label != 0 and strings.compare(c.label, s.name) != 0
-                label(c.label)
-            if c.kind == ir.C_ASM
-                asm_text(c.text, c.textlen)
-            else
-                chunk_code(c)
-            c = c.next
+        long body = o.len
+        long errors_before = errors
+        repeat {
+            clean_broken = 0
+            enter(s.chunks, not has_assembly(s.chunks))
+            ^^ir.Chunk c = s.chunks
+            while c != 0 {
+                if c.label != 0 and strings.compare(c.label, s.name) != 0
+                    label(c.label)
+                if c.kind == ir.C_ASM
+                    asm_text(c.text, c.textlen)
+                else
+                    chunk_code(c)
+                c = c.next
+            }
+            if clean_broken == 0 or not clean_on
+                break
+            ; an instruction wrote more than a byte to a register that share_wide counted
+            ; on: the subroutine again, without that
+            if io_platform.env("P8P8_CLEANLOG") != 0 {
+                out.err()
+                out.puts("68000: written again without clean byte registers: ")
+                out.puts(s.name)
+                out.nl()
+            }
+            o.len = body
+            line_reset()
+            errors = errors_before
+            ^^ir.Var rv = prog.vars
+            while rv != 0 {
+                if rv.owner == s and rv.stacklocal
+                    rv.hwreg = 0
+                rv = rv.next
+            }
+            clean_on = false
         }
+        clean_on = true
+        clean_mask = 0
         cursub = 0
     }
 

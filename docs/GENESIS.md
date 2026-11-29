@@ -116,7 +116,7 @@ with a plain instrument that the library sets up at the first call;
 
 A 68000 instruction takes 8 to 20 of the processor's cycles, so code that
 works on bytes in arrays is not faster here than on the SNES.  A loop over
-game objects in byte arrays (the benchmark of `docs/SNES.md`) takes 220
+game objects in byte arrays (the benchmark of `docs/SNES.md`) takes 150
 frames here, 288 on the NES and 152 on the SNES.  A game's stand-in with
 its busiest routines in 68000 assembly, as its 6502 versions have them in
 6502 assembly, needs about as much of a frame as on the SNES; with those
