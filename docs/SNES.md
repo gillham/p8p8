@@ -3,11 +3,14 @@
 What a program built with `p8c -target snes` is, what the library has so
 far, and how p8p8's tests run such programs without a window.
 
-**This target is a beginning.**  Text on a layer of its own, the
-controllers, the clock and the RAM beyond the first 8 KB are there.  There
-are no routines yet for the other layers, the sprites or the palettes
-(their registers are named, and a program can write to them), no sound at
-all, and a program has 32 KB.
+**This target is a beginning.**  Text on a layer of its own, two layers
+of tiles with a draw queue, sprites, palettes, the controllers, the clock
+and the RAM beyond the first 8 KB are there; the library's routines may
+still change.  There is no sound at all, and a program has 32 KB.
+
+For writing a game, the library's `docs/snes_sdk.md` (`lib/docs/snes_sdk.md`
+here) is the reference: every routine, with examples.  This file is about
+what is underneath.
 
 Tried with MAME 0.289's `snes` machine.
 
@@ -47,7 +50,8 @@ not computed, which neither an emulator nor the machine minds.
   `&ubyte[2000] map = $7e3000`, `@(address)`, `peek` and `poke` reach all
   of it, and `farmem.copy` and `farmem.fill` move blocks there.  RAM is
   `$7e0000-$7fffff`; its first 8 KB are the variables' memory again, the
-  library has `$7e2000-$7e27ff` (the text screen) and the last two bytes
+  library has `$7e2000-$7e2cff` (the text screen, the sprites' list, the
+  draw queue) and the last two bytes
   (`$7ffffe`, `$7fffff`: the tests' runner watches them).  **Not** the
   addresses below `$7e0000` that the far tests of other machines use:
   bank 4's `$0400` is the first 8 KB of RAM once more.
@@ -57,9 +61,21 @@ not computed, which neither an emulator nor the machine minds.
 
 The library sets the picture chip to mode 1: layers 1 and 2 with 16 colours
 a tile, which are the program's, and layer 3 with 4, which is the text,
-in front of the others.  Of the chip's memory the library uses the last
-4096 words (`snes.VRAM_FONT` at `$7000`: the font, `snes.VRAM_TEXT` at
-`$7800`: the text's map); the 28672 words before them are free.
+in front of the others.  The chip's 32768 words of memory are emptied at
+the start and laid out so:
+
+| Words | Name | What |
+|---|---|---|
+| `$0000-$3fff` | `snes.VRAM_TILES` | the tiles of layers 1 and 2: 1024 of 16 words |
+| `$4000-$5fff` | `snes.VRAM_SPRITES` | the sprites' tiles: 512 |
+| `$6000-$63ff` | `snes.VRAM_MAP1` | layer 1's map, 32 by 32 words |
+| `$6400-$67ff` | `snes.VRAM_MAP2` | layer 2's map |
+| `$6800-$6fff` | | free |
+| `$7000-$77ff` | `snes.VRAM_FONT` | the font: 256 tiles of 8 words |
+| `$7800-$7bff` | `snes.VRAM_TEXT` | the text's map |
+
+The registers that say so are named in the `snes` block, for a program
+that wants another layout.
 
 `textio` prints in the OSCII font (the C64's lowercase set with the rest of
 ASCII, as on the NES): 28 columns and 26 rows, two tiles in from the left
@@ -80,6 +96,50 @@ reversed (the font's tiles 128 to 255).
 `snes.screen_off()` and `snes.screen_on()` blank the picture and show it
 again; while it is blank a program may write to the chip's memory at any
 time, otherwise only in the vertical blank.
+
+## Tiles and the draw queue
+
+While the picture is shown, the chip's memory can only be written in the
+vertical blank.  The `snes.queue_` routines note what is to be written in
+a queue of 32 entries (in RAM at `$7e2c00`), and the routine of the
+vertical blank sends each by DMA: `queue_tiles` (words from the program
+to a row of a map, or tiles to the tiles' memory), `queue_tiles_down` (to
+a column), `queue_fill` and `queue_fill_down` (one word many times),
+`queue_tile` (one word), `queue_palette` (colours).  A blank has the time
+for some 6000 bytes; the sprites' list takes 544 in every blank and the
+text screen 2048 when it changed, so the queue sends at most 2400
+(`snes.QUEUE_BYTES`).  When the entries or the bytes are used up, a
+`queue_` routine waits for the next blank before it goes on, so a program
+can queue more than one blank's worth and it arrives in parts.  The data
+an entry points to is read in the blank, not at the call:
+`snes.await_draw_queue()` waits until all is sent.
+
+Data that goes to the chip as words (a row of a map, colours) must be an
+array whose words are whole: `uword[] @nosplit`.  Prog8 keeps a word
+array as two byte arrays otherwise.
+
+`snes.vram_copy`, `vram_fill`, `vram_read` and `snes.palette` write and
+read at once, for when nothing is shown (`snes.screen_off()`).
+`snes.source_bank` is the bank that the data of a copy is in (0: the
+program and the variables).
+
+`snes.scroll1_x`, `scroll1_y`, `scroll2_x` and `scroll2_y` say where the
+two layers' pictures begin in their maps; the blank's routine gives them
+to the chip in every frame.  `snes.layers()` chooses what is shown.
+
+The colours: 0 to 127 are the layers', in eight palettes of 16
+(`snes.TILE_PALETTE * n` in a map's word), and 128 to 255 the sprites'.
+The text's eight colours are colours 1, 5, 9 ... 29, inside the layers'
+palettes 0 and 1: a program that keeps the text uses palettes 2 to 7.
+
+## Sprites
+
+128 sprites, kept as a list in RAM (`snes.OAM`, 544 bytes at `$7e2800`)
+that goes to the chip in every vertical blank.  `snes.sprite_tile(n, tile,
+attributes)`, `snes.sprite_position(n, x, y)` (x is a word: -255 to -1
+for a sprite that comes in from the left), `snes.sprite_large(n, true)`
+for 16 by 16 pixels instead of 8 by 8, `snes.sprite_hide(n)` and
+`snes.hide_sprites()`.
 
 ## The controllers and the clock
 
@@ -110,8 +170,10 @@ change the widths and use `mvn` and `mvp`.
 - **More than 32 KB.**  The cartridge's other banks are not written yet:
   neither as far data nor as overlays (code in another bank is called with
   `jsl`, which the overlays' thunks do not do yet).
-- Routines for the other layers, the sprites and the palettes; a save RAM
-  in the cartridge; the header's checksum; a 50 Hz machine's header.
+- Maps of more than 32 by 32, sprites of other sizes than 8 and 16 (the
+  registers are there for a program to set), the chip's windows, colour
+  arithmetic and its mode 7; a save RAM in the cartridge; the header's
+  checksum; a 50 Hz machine's header.
 
 ## Running unattended
 
@@ -135,4 +197,5 @@ time.  A run takes a little over a second.
 compares what they print (46 the same; the programs that write to data
 with values differ or are refused, as on the NES: `tests/snes/romdata.txt`),
 and then runs the machine's own (`tests/snes/*.p8`: the screen, the
-controllers, far memory) against the output kept beside them.
+controllers, far memory, and tiles and sprites, which reads the chip's
+memory back) against the output kept beside them.

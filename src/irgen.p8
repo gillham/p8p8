@@ -5399,6 +5399,13 @@ irgen {
                 return rr, rt
             }
             ast.N_ADDROF -> {
+                if t == ir.T_LONG {
+                    ; the address of a variable in far memory is a number of more than
+                    ; 16 bits, not a pointer
+                    ok, cv = typer.const_eval(e)
+                    if ok
+                        return load_immediate(cv, t), t
+                }
                 rr, rt = addressof(e)
                 return rr, rt
             }

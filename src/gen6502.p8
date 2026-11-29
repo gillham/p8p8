@@ -1461,7 +1461,7 @@ gen6502 {
                 long last = first
                 bool plain = true
                 while last < stop and text.data[last] != ';' {
-                    if text.data[last] == '"' or text.data[last] == '\\' or text.data[last] == '(' or text.data[last] == '[' or text.data[last] == '#'
+                    if text.data[last] == '"' or text.data[last] == '\\' or text.data[last] == '(' or text.data[last] == '[' or text.data[last] == '@' or text.data[last] == '#'
                         plain = false
                     last++
                 }

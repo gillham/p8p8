@@ -42,12 +42,19 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   the program's: 28 by 26 characters in the OSCII font, in eight colours,
   reversed too.  The screen is kept in RAM and sent to the chip by DMA in
   the vertical blank after a change, so it can be read back (`txt.getchr`,
-  `txt.getclr`).  `snes.pad()` and `snes.update_inputs()` for the
+  `txt.getclr`).  Two layers of tiles with a draw queue that the vertical
+  blank sends by DMA (`snes.queue_tiles`, `queue_tiles_down`, `queue_fill`,
+  `queue_fill_down`, `queue_tile`, `queue_palette`, `await_draw_queue`),
+  `snes.vram_copy`, `vram_fill`, `vram_read` and `palette` for when
+  nothing is shown, scrolling (`snes.scroll1_x` ...), and 128 sprites
+  (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
+  `snes.pad()` and `snes.update_inputs()` for the
   controllers; the clock is the count of vertical blanks.  The 128 KB of
   RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).
   No sound yet, and no more than 32 KB of program.  `make snescmp` runs
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
-  host: 46 print the same.  `docs/SNES.md` has the rest.
+  host: 46 print the same.  `docs/SNES.md` has the rest, and
+  `lib/docs/snes_sdk.md` is the guide for writing a game.
 - The library has guides for writing a game: `lib/docs/nes_sdk.md` and
   `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
 - Programs for the NES and the GameTank are built as with
@@ -84,8 +91,12 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
 - NES: `txt.rvs_on()` and `txt.rvs_off()` did nothing (they print the
   codes 18 and 146, which `txt.chrout` did not know).
 - A ROM program (`%option romable`, or a target that is always ROM) that
-  writes through a far address on the 65816 did not assemble: the check
-  for writes into the program took `[pointer]` for an address.
+  writes to far memory on the 65816 did not assemble: the check for writes
+  into the program took `[pointer]` and `@l address` for addresses.
+- The address of a variable in far memory (`&map`, with
+  `&ubyte[2000] map = $7f0000`) lost its bank where it was an argument of
+  a call or part of an expression: it was taken as a pointer of 16 bits and
+  widened.  It is a long constant now, as in an assignment.
 
 ## 0.7.0
 
