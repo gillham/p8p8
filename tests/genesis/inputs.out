@@ -1,0 +1,10 @@
+held $0040 new $0040 second $0000
+held $0044 new $0004 second $0000
+held $0004 new $0000 second $0000
+held $0000 new $0000 second $0000
+held $0011 new $0011 second $0000
+held $0028 new $0028 second $0000
+held $0002 new $0002 second $0000
+held $0000 new $0000 second $0000
+held $0080 new $0080 second $0000
+done

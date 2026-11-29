@@ -388,6 +388,19 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   is the Atari ST's with the File Manager's calls under it (parameter
   blocks, names with their length before them; the catalog call for
   folders, lists and `exists`).
+- The Sega Genesis (`genesis`, a target of p8p8's own) is a cartridge: vasm
+  writes an ELF object, and vlink with the library's `link.ld` writes the
+  ROM's bytes, the code from address 0 and the data section laid out for
+  the RAM at `$ff0000` but stored after the code (`> ram AT> rom`); the
+  startup code copies it.  So variables with values are RAM and no check
+  for writes into the program is needed, unlike on the 6502 cartridges.
+  The generator sets no stack (the ROM's first vector does) and ends the
+  assembly with a call of the library's macro `p8_genesis_header`, which
+  writes the vectors and the header into a section that the script puts
+  first: called last, it sees the macros and symbols of the program (the
+  game's name, "has save RAM").  `main.genesis_cartridge` then fills the
+  file to a power of two and writes the ROM's end and the checksum into
+  the header.  `docs/GENESIS.md` has the machine's side.
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses

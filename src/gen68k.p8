@@ -4211,6 +4211,12 @@ gen68k {
             raw("    section  .data,data")
             raw("    even")
         }
+        if genesis {
+            ; (the cartridge's vectors and header: a macro of the library's, called
+            ;  here so that it sees what the program's own assembly has defined)
+            nl()
+            raw("    p8_genesis_header")
+        }
         if tos and uses_fpu
             error("the FPU's floats are not there on this machine (it has a 68000)", 0)
     }

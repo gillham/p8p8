@@ -9,10 +9,19 @@
   vlink.  The code is in the ROM; variables are in the machine's 64 KB of
   RAM, those with values too (the startup code copies them from the ROM),
   so nothing about a program has to change.  `textio` writes 40 by 28
-  characters on the picture chip's layer A, in the OSCII font; the
-  controllers are read in the vertical blank (`genesis.pad`).  `make
-  genesiscmp` runs the test programs in MAME (`tests/genesisrun.sh`) and
-  compares with the host.
+  characters on the picture chip's layer A, in the OSCII font and four
+  colours.  The picture chip is written at any time, so there is no draw
+  queue: `genesis.tiles`, `palette`, `cell`, `cells`, `map_clear`,
+  `scroll`, 80 sprites (`genesis.sprite`, `sprite_size`), the controllers
+  of three or six buttons (`genesis.update_inputs`), a routine in the
+  vertical blank (`genesis.on_vblank`), sound from the sound generator and
+  the FM chip (`genesis.tone`, `noise`, `fm_tone`), 8 KB of battery RAM in
+  a program that imports `genesissave`, and the game's name in the header
+  (a macro `p8_genesis_title`).  `make genesiscmp` runs the test programs
+  in MAME (`tests/genesisrun.sh`, no ROM file needed) and compares with
+  the host; `make genesissound` checks the tones in MAME's recording.
+  `docs/GENESIS.md` has the rest, and `lib/docs/genesis_sdk.md` is the
+  guide for writing a game.
 
 ## 0.8.0
 

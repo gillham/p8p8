@@ -256,6 +256,12 @@ sprites, simple sound, the controllers, the clock, and the machine's 128 KB
 of RAM as far memory.  [docs/SNES.md](docs/SNES.md)
 has what is there, what is missing, and how to run one in MAME without a
 window.
+`-target genesis` writes `name.gen`: a cartridge for the Sega Genesis / Mega
+Drive, with the 68000 code generator, vasm and vlink.  A beginning as
+well: text, two layers of tiles, sprites, the controllers, sound from both
+chips and saved games.  Variables with values are in RAM (copied from the
+ROM at the start), so a program needs no changes for it.
+[docs/GENESIS.md](docs/GENESIS.md) has the rest.
 
 Without an option that says what to do, `p8c` compiles, as `prog8c` does:
 a program for a 6502 or 68000 machine, the LLVM IR (`.ll`) for an llvm
@@ -471,6 +477,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make qemucmp`, `make amigacmp`, `make amigacmp500` | programs built for qemu68k, the Amiga 1200 and the Amiga 500 by both compilers print the same in QEMU and in vamos |
 | `make stfloat`, `make amigafloat500` | the 68000 machines' float routines: some 17000 operations with random operands against Python's arithmetic, bit for bit, in Hatari; and the programs with floats built for the Amiga 500 print in vamos what they print on the host, to six digits |
 | `make stcmp`, `make stscreen`, `make stargs` | the Atari ST: programs built for `atarist` print in Hatari what they print on the host (`ST_TOS` names a TOS image, without it Hatari's EmuTOS runs; a program that Hatari's 68000 stops for a word at an odd address is counted apart), and the text screen in the three resolutions, read back from the screen's memory; `diskio` (a test of its own among the programs) and the command line |
+| `make genesiscmp`, `make genesissound` | the Sega Genesis: programs built for `genesis` print in MAME what they print on the host (no ROM file needed), and the sound test's tones are in MAME's recording |
 | `make maccmp` | the Macintosh Plus: programs built for `macplus` print in MAME what they print on the host (`MAC_ROMS` names MAME's ROM directory, `MAC_SYSTEM` a system disk of 800 KB; `tests/macrun.sh` says how it is done) |
 | `tools/bench68k.sh` | how long small benchmarks take on an Amiga 500 in Copperline, from both compilers |
 | `tools/bench65.sh` | the same benchmarks on a Commander X16 (`x16emu -c816`), from the reference compiler and from p8p8 for the 65C02 and the 65816 |

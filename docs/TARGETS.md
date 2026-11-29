@@ -24,10 +24,12 @@ library without them, such as a plain copy of upstream's `prog8lib`, has no
 6502 machine for p8p8.
 
 The llvm targets, `virtual` and the 68000 targets are not machines of this
-kind and have no file.  Two of the 68000 targets are p8p8's own and not
-upstream's: `atarist`, the Atari ST, and `macplus`, the Macintosh Plus and
-the 68000 Macintoshes after it, whose modules are in the library's
-`targets/atarist` and `targets/macplus`.
+kind and have no file.  Three of the 68000 targets are p8p8's own and not
+upstream's: `atarist`, the Atari ST, `macplus`, the Macintosh Plus and
+the 68000 Macintoshes after it, and `genesis`, the Sega Genesis / Mega
+Drive, whose modules are in the library's `targets/atarist`,
+`targets/macplus` and `targets/genesis` (the last with the linker's
+script for a cartridge, `link.ld`).
 
 ## A library in parts
 
@@ -65,7 +67,7 @@ directory that is used.
 `p8c -target list` prints the targets in it: every directory of
 `targets/` with a `target.properties`, and the machines that p8p8 knows
 without one (the llvm targets, `virtual`, the Amigas, `qemu68k`, `atarist`,
-`macplus`), each with its processor.  A file of your own that is given as
+`macplus`, `genesis`), each with its processor.  A file of your own that is given as
 `-target path/name.properties` is not in the list.
 
 ## The file
