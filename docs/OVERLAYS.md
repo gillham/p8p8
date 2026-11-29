@@ -225,6 +225,9 @@ things are different from the other machines:
   refuses most such lines ("not a data bank address").
 - A program with overlays is a file of 256 KB, the main bank first; one
   without is 32 KB.
+- Bytes in assembly (`%asm`, `%asmbinary`) behind a label of an overlay's
+  block are in that bank, for pictures and the like: `docs/SNES.md` says how
+  a program gets at them.
 
 **Commander X16.**  Overlay n is RAM bank n, so the numbers choose the
 banks: `%overlay 10` and `%overlay 11` leave banks 1 to 9 alone.  A program

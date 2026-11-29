@@ -60,7 +60,9 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).
   `%overlay 1` to `7` put code into the cartridge's other banks (256 KB):
   all banks are in memory at once there, and the assembler writes a long
-  call wherever one leaves its bank (the target's `overlay_calls = far`).  `make snescmp` runs
+  call wherever one leaves its bank (the target's `overlay_calls = far`).
+  Bytes behind a label in such a block are data in that bank
+  (`snes.source_bank`, far addresses).  `make snescmp` runs
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
   host: 46 print the same.  `docs/SNES.md` has the rest, and
   `lib/docs/snes_sdk.md` is the guide for writing a game.

@@ -177,6 +177,25 @@ library and all data with values.
 The routine that `snes.on_vblank` names has to be in the main program (the
 vertical blank's routine is, and calls it with a `jsr`).
 
+**Data in another bank** is a label in such a block with the bytes behind
+it, in assembly or from a file:
+
+```prog8
+pictures {
+    %overlay 3
+    %option force_output
+    tiles:
+    %asmbinary "tiles.bin"
+}
+```
+
+`&pictures.tiles` is its address inside its bank.  The picture chip takes
+it from there by DMA when `snes.source_bank` says which bank
+(`snes.source_bank = 3`, then `snes.vram_copy` or a `queue_` routine, then
+0 again); `mklong2(3, &pictures.tiles)` is its far address for `@()`,
+`peek` and `farmem.copy`.  It cannot be read as a Prog8 array.
+`tests/snes/bankdata.p8` does all three.
+
 ## A routine of the program's in the vertical blank
 
 `snes.on_vblank(&routine)` has the blank's routine call one of the
@@ -254,9 +273,9 @@ change the widths and use `mvn` and `mvp`.
   `snes.tone` from its frame loop.  Samples of a program's own, the
   chip's envelopes and its echo have no routines (`snes.dsp` writes any
   register).
-- **Data in the other banks.**  Overlays are code; a program's strings and
-  arrays all have to fit the main bank, with the main program and the
-  library.
+- **Prog8 arrays and strings in the other banks.**  Those all have to fit
+  the main bank, with the main program and the library; what another bank
+  can hold is code and bytes in assembly (below).
 - Maps of more than 32 by 32, sprites of other sizes than 8 and 16 (the
   registers are there for a program to set), the chip's windows, colour
   arithmetic and its mode 7; a 50 Hz machine's header.
