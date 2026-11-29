@@ -53,6 +53,8 @@ at 3ddf18aec (2026-11-28).
   (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
   Sound: a driver of 29 bytes for the sound processor and four waves
   (`snes.tone`, `wave`, `noise`, `sound_off`, `dsp`).
+  The header's title is the program's where it has a block `snesheader`
+  with `title = "..."`.
   2 KB of battery RAM for saved games in a program that imports
   `snessave` (`snessave.ram`), and the header's
   checksum is filled in.
@@ -65,7 +67,7 @@ at 3ddf18aec (2026-11-28).
   Bytes behind a label in such a block are data in that bank
   (`snes.source_bank`, far addresses).  `make snescmp` runs
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
-  host: 65 print the same.  `docs/SNES.md` has the rest, and
+  host: 66 print the same.  `docs/SNES.md` has the rest, and
   `lib/docs/snes_sdk.md` is the guide for writing a game.
 - `nes.on_vblank(&routine)` and `snes.on_vblank(&routine)`: a routine of
   the program's that the vertical blank calls, for a game that writes to

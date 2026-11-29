@@ -23,10 +23,13 @@ p8c -target snes -asm prog.p8         # only the assembly, prog.asm
 ```
 
 It needs `64tass` in the PATH.  `prog.sfc` is the ROM as it is, 32768
-bytes: a "LoROM" cartridge without a header in front, with the ROM and
-2 KB of RAM that a battery keeps.  The header inside the ROM (`$ffc0`) says
-so; p8c fills in its checksum after the assembler has run (the target's
-`snes_checksum_at`).
+bytes: a "LoROM" cartridge without a header in front, a ROM and nothing
+else (with 2 KB of RAM that a battery keeps where the program imports
+`snessave`).  The header inside the ROM (`$ffc0`) says so; p8c fills in its
+checksum after the assembler has run (the target's `snes_checksum_at`).
+The header's title is "P8P8 PROGRAM", or what a block of the program named
+`snesheader` says with `title = "..."` in an `%asm` (21 characters at
+most; `lib/docs/snes_sdk.md` has the example).
 A program with overlays is 262144 bytes: eight banks.
 
 ## What the program is
@@ -306,7 +309,7 @@ screen at the end, `SNES_TIME` is the limit in seconds of the machine's
 time.  A run takes a little over a second.
 
 `make snescmp` builds the test programs for the host and for the SNES and
-compares what they print (65 the same; the programs that write to data
+compares what they print (66 the same; the programs that write to data
 with values differ or are refused, as on the NES: `tests/snes/romdata.txt`),
 and then runs the machine's own (`tests/snes/*.p8`: the screen, the
 controllers, far memory, and tiles and sprites, which reads the chip's
