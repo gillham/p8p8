@@ -32,6 +32,12 @@
   before one that is only used outside, and a byte variable in a register
   is an index as it is.  A loop over game objects in byte arrays that took
   236 frames on the Genesis takes 150 with all of the above.
+- The 68000 code generator gives a subroutine a stack frame only when it
+  can run again before it has returned (it calls itself, directly or
+  through others).  The others keep their variables in memory under their
+  names: no `link` and `unlk`, and the third and later arguments are used
+  where the caller put them.  20000 calls each of a subroutine with four
+  byte arguments and of one with one: 105 frames before, 86 after.
 
 ## 0.8.0
 

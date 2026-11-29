@@ -428,6 +428,21 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   subroutine in which one writes more than a byte to such a register is
   written again without it (`P8P8_CLEANLOG` in the environment reports
   those; none in the test programs so far).
+- All 68000 targets, frames: a subroutine's variables and cells are in a
+  stack frame so that it can run a second time before its first run is
+  over.  `gen68k.find_reentered` works out for which subroutines that can
+  happen: those that are reached again along the calls that start in
+  them, where a call of an assembly routine, a call through a pointer and
+  a call of something unknown count as a call of every subroutine that
+  assembly text names or whose address is taken.  The others get no frame
+  (`static_home`): the variables that have no register stay in memory
+  under their names, which is where the caller puts the arguments anyway,
+  and the cells are in the static area.  No `link` and `unlk`, and an
+  argument that does not arrive in a register is used where it is.
+  (`P8P8_FRAMES` in the environment gives every subroutine its frame, to
+  compare.)  A routine that an interrupt calls is not seen by this: it
+  must not call a subroutine that the interrupted program may be in,
+  which was so before too, for the arguments.
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses

@@ -59,6 +59,7 @@ gen68k {
     ^^ubyte fp_name = "a5"
     ^^ubyte fp_ind = "(a5)"
     bool mac = false                ; a 68000 Macintosh: built as a TOS program is (src/macapp.p8)
+    bool static_home = false        ; the subroutine being written has no frame: see find_reentered
     bool genesis = false            ; the Sega Genesis: a cartridge, the stack is where the ROM's first vector says
     bool near = false               ; its variables are in the last 32 KB of the address space, where the
                                     ; 68000 reaches them with an address of 16 bits: (name).w
@@ -300,7 +301,7 @@ gen68k {
         long size = 4
         if ir.reg_type(r) == ir.T_FLOAT
             size = 12
-        if framed {
+        if framed and not static_home {
             frame_size += size
             cell_of[r] = frame_size         ; below a5
         }
@@ -382,7 +383,7 @@ gen68k {
             error("a register without a cell", 0)
             return
         }
-        if framed {
+        if framed and not static_home {
             putn(adjust + extra - cell_of[r])
             put(fp_ind)
         }
@@ -421,7 +422,7 @@ gen68k {
         }
         if i.sym != 0 {
             ^^ir.Var fv = var_of(i.sym)
-            if fv != 0 and fv.stacklocal and framed and fv.owner == cursub {
+            if fv != 0 and fv.stacklocal and framed and fv.owner == cursub and fv.hwreg != STATIC_HOME {
                 if fv.hwreg >= 10 {
                     putc('a')
                     putn(fv.hwreg - 8)
@@ -648,7 +649,7 @@ gen68k {
         if i.sym == 0 or not framed or cursub == 0
             return 0
         ^^ir.Var v = var_of(i.sym)
-        if v != 0 and v.stacklocal and v.owner == cursub
+        if v != 0 and v.stacklocal and v.owner == cursub and v.hwreg != STATIC_HOME
             return v.hwreg
         return 0
     }
@@ -720,7 +721,7 @@ gen68k {
         if i.sym == 0 or not framed or cursub == 0
             return false
         ^^ir.Var v = var_of(i.sym)
-        return v != 0 and v.stacklocal and v.owner == cursub and v.hwreg >= 10
+        return v != 0 and v.stacklocal and v.owner == cursub and v.hwreg >= 10 and v.hwreg != STATIC_HOME
     }
 
     sub simple(str mnemonic, ^^ir.Instr i, ubyte kind, bool needs_dreg) {
@@ -1430,9 +1431,13 @@ gen68k {
                     else
                         imm(a.value, a.type)
                     comma()
+                    if near
+                        putc('(')
                     put(i.sym)
                     putc('.')
                     put(a.name)
+                    if near
+                        put(").w")
                     nl()
                 }
             }
@@ -1701,7 +1706,7 @@ gen68k {
             error("a register without a cell", 0)
             return
         }
-        if framed {
+        if framed and not static_home {
             putn(0 - cell_of[r])
             put(fp_ind)
         }
@@ -2901,8 +2906,20 @@ gen68k {
         used_mask = 0
         hoist_count = 0
         clean_mask = 0
+        static_home = false
+        if framed and cursub != 0 and io_platform.env("P8P8_NOREGS") == 0 and io_platform.env("P8P8_FRAMES") == 0
+            static_home = reentered[sub_index(cursub.name)] == 0
         if framed and cursub != 0 and io_platform.env("P8P8_NOREGS") == 0
             allocate(cursub)
+        if static_home {
+            ; the variables that got no register stay in memory under their names
+            ^^ir.Var sv = prog.vars
+            while sv != 0 {
+                if sv.stacklocal and sv.owner == cursub and sv.hwreg == 0
+                    sv.hwreg = STATIC_HOME
+                sv = sv.next
+            }
+        }
         place_chunks(chunks)
         if framed and cursub != 0
             place_variables(cursub)
@@ -3507,7 +3524,7 @@ gen68k {
         if not starts_here(r, chunk_number, index) or i.sym == 0
             return
         ^^ir.Var v = var_of(i.sym)
-        if v == 0 or not v.stacklocal or v.owner != s or v.hwreg == 0
+        if v == 0 or not v.stacklocal or v.owner != s or v.hwreg == 0 or v.hwreg == STATIC_HOME
             return
         if not stays(i, index, r, v, 0, v.hwreg >= 10, false) {
             if v.hwreg < 10 and updates(i, index, r, v, chunk_number) {
@@ -3708,6 +3725,8 @@ gen68k {
                     ^^ir.Var v = var_table[s.extra]
                     v.stacklocal = false
                 }
+                else if s.stamp == OURS and s.extra < 0
+                    escaped[0 - s.extra] = 1    ; (a subroutine that assembly names: see find_reentered)
                 p = q
             }
             else
@@ -3806,6 +3825,14 @@ gen68k {
         }
         var_table = mem.alloc((nvars + 1) * sizeof(pointer))
         sub_table = mem.alloc((nsubs + 1) * sizeof(pointer))
+        sub_count = nsubs
+        escaped = mem.alloc(nsubs + 2)
+        reentered = mem.alloc(nsubs + 2)
+        long zk
+        for zk in 0 to nsubs + 1 {
+            escaped[zk] = 0
+            reentered[zk] = 0
+        }
         ^^strtab.Sym sy
         long k = 0
         bl = prog.blocks
@@ -3909,6 +3936,149 @@ gen68k {
         }
     }
 
+    ; ---- subroutines that need no frame ----
+    ;
+    ; The frame is there so that a subroutine that runs a second time while its first
+    ; run is not over (it calls itself, or something it calls does) has its variables
+    ; twice.  A subroutine of which that cannot happen keeps them in memory under their
+    ; names, where the caller puts the arguments anyway, and its cells in the static
+    ; area: no link and unlk, and an argument is used where it arrived.
+    ;
+    ; It can happen when the subroutine is reached again along the calls that start
+    ; in it.  A call of an assembly routine, a call through a pointer and a call of
+    ; something unknown count as a call of every "escaped" subroutine: one that
+    ; assembly text names or whose address is taken.
+
+    long sub_count = 0
+    ^^ubyte escaped = 0             ; per subroutine (from 1)
+    ^^ubyte reentered = 0           ; per subroutine: 1 when it may run again while it runs
+    const ubyte STATIC_HOME = 200   ; a variable's hwreg: in memory under its name
+
+    sub sub_index(^^ubyte name) -> long {
+        if name == 0
+            return 0
+        ^^strtab.Sym s = strtab.intern_sym(name, buf.cstr_len(name) as uword)
+        if s.stamp != OURS or s.extra >= 0
+            return 0
+        return 0 - s.extra
+    }
+
+    ^^long edge_list = 0
+    long edge_len = 0
+    long edge_cap = 0
+
+    sub add_edge(long t) {
+        if edge_len >= edge_cap {
+            edge_list = mem.grow(edge_list, edge_cap * 4, (edge_cap + 1024) * 4)
+            edge_cap += 1024
+        }
+        edge_list[edge_len] = t
+        edge_len++
+    }
+
+    sub find_reentered() {
+        if sub_count == 0
+            return
+        ; who calls whom: for each subroutine its list in edges (numbers; 0 is "every
+        ; escaped one"), from edge_start[k] to edge_start[k + 1]
+        ^^long edge_start = mem.alloc((sub_count + 3) * 4)
+        edge_len = 0
+        ^^ir.Sub s
+        ^^ir.Chunk c
+        ^^ir.Instr i
+        long k
+        long t
+        for k in 1 to sub_count {
+            edge_start[k] = edge_len
+            s = sub_table[k]
+            if s.is_asm
+                continue
+            if has_assembly(s.chunks)
+                add_edge(0)
+            c = s.chunks
+            while c != 0 {
+                i = c.first
+                while i != 0 {
+                    if i.op == ir.OP_CALLI or i.op == ir.OP_JUMPI or i.op == ir.OP_CALLFAR or i.op == ir.OP_CALLFARVB
+                        add_edge(0)
+                    else if i.sym != 0 {
+                        t = sub_index(i.sym)
+                        if i.op == ir.OP_CALL {
+                            if t == 0
+                                add_edge(0)
+                            else {
+                                ^^ir.Sub callee = sub_table[t]
+                                if callee.is_asm or has_assembly(callee.chunks)
+                                    add_edge(0)
+                                else
+                                    add_edge(t)
+                            }
+                        }
+                        else if t != 0 {
+                            if i.mode == ir.M_T
+                                add_edge(t)      ; a jump into another subroutine
+                            else if i.mode != ir.M_CALL
+                                escaped[t] = 1              ; its address is taken
+                        }
+                    }
+                    i = i.next
+                }
+                c = c.next
+            }
+        }
+        edge_start[sub_count + 1] = edge_len
+        ^^long edge = edge_list
+        ^^long seen = mem.alloc((sub_count + 2) * 4)
+        ^^long todo = mem.alloc((sub_count + 2) * 4)
+        for k in 0 to sub_count + 1
+            seen[k] = 0
+        long start
+        for start in 1 to sub_count {
+            s = sub_table[start]
+            if s.is_asm
+                continue
+            long depth = 0
+            bool all_escaped = false
+            todo[0] = start
+            depth = 1
+            bool again = false
+            while depth > 0 and not again {
+                depth--
+                long from = todo[depth]
+                long e = edge_start[from]
+                while e < edge_start[from + 1] {
+                    t = edge[e]
+                    if t == 0 {
+                        if not all_escaped {
+                            all_escaped = true
+                            for k in 1 to sub_count {
+                                if escaped[k] != 0 {
+                                    if k == start
+                                        again = true
+                                    else if seen[k] != start {
+                                        seen[k] = start
+                                        todo[depth] = k
+                                        depth++
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else if t == start
+                        again = true
+                    else if seen[t] != start {
+                        seen[t] = start
+                        todo[depth] = t
+                        depth++
+                    }
+                    e++
+                }
+            }
+            if again
+                reentered[start] = 1
+        }
+    }
+
     ; the frame places of a subroutine's own variables
     sub place_variables(^^ir.Sub s) {
         ^^ir.Var v = prog.vars
@@ -3925,21 +4095,51 @@ gen68k {
     }
 
     ; the arguments, from the static parameters where the caller put them
+    ; a variable in memory under its name (with a 16-bit address where the target has those)
+    sub put_static(^^ubyte name, long offset) {
+        if near
+            putc('(')
+        put(name)
+        if offset != 0 {
+            putc('+')
+            putn(offset)
+        }
+        if near
+            put(").w")
+    }
+
     sub take_parameters(^^ir.Sub s) {
         ^^ir.Param p = s.params
         while p != 0 {
             ^^ir.Var v = var_of(p.name)
             if v != 0 and v.stacklocal and v.owner == s {
                 long size = element_size(v.typestr)
-                if size == 8 {
+                ubyte arrives = 0
+                if size != 8
+                    arrives = parameter_register(s, v)
+                if v.hwreg == STATIC_HOME {
+                    ; it stays where the caller put it; from a register it goes there
+                    if arrives != 0 {
+                        when size {
+                            1 -> put("    move.b  d")
+                            2 -> put("    move.w  d")
+                            else -> put("    move.l  d")
+                        }
+                        putn(arrives - 1)
+                        comma()
+                        put_static(v.name, 0)
+                        nl()
+                    }
+                }
+                else if size == 8 {
                     put("    move.l  ")
-                    put(v.name)
+                    put_static(v.name, 0)
                     comma()
                     putn(0 - v.zpaddr)
                     raw(fp_ind)
                     put("    move.l  ")
-                    put(v.name)
-                    put("+4,")
+                    put_static(v.name, 4)
+                    comma()
                     putn(4 - v.zpaddr)
                     raw(fp_ind)
                 }
@@ -3949,13 +4149,12 @@ gen68k {
                         2 -> put("    move.w  ")
                         else -> put("    move.l  ")
                     }
-                    ubyte arrives = parameter_register(s, v)
                     if arrives != 0 {
                         putc('d')
                         putn(arrives - 1)
                     }
                     else
-                        put(v.name)
+                        put_static(v.name, 0)
                     comma()
                     if v.hwreg >= 10 {
                         putc('a')
@@ -4682,6 +4881,7 @@ gen68k {
             nb = buf.new(256)
         grow_cells()
         mark_frame_variables()
+        find_reentered()
         mac = strings.compare(p.target, "macplus") == 0
         tos = strings.compare(p.target, "atarist") == 0 or mac
         fp_name = "a5"
