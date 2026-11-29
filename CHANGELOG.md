@@ -53,6 +53,8 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
   Sound: a driver of 29 bytes for the sound processor and four waves
   (`snes.tone`, `wave`, `noise`, `sound_off`, `dsp`).
+  2 KB of battery RAM for saved games (`snes.save`), and the header's
+  checksum is filled in.
   `snes.pad()` and `snes.update_inputs()` for the
   controllers; the clock is the count of vertical blanks.  The 128 KB of
   RAM beyond the variables' 8 KB are far memory (`@($7f0000)`, `farmem`).

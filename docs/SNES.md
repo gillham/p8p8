@@ -23,9 +23,10 @@ p8c -target snes -asm prog.p8         # only the assembly, prog.asm
 ```
 
 It needs `64tass` in the PATH.  `prog.sfc` is the ROM as it is, 32768
-bytes: a "LoROM" cartridge without a header in front, with nothing but the
-ROM in it.  The header inside the ROM (`$ffc0`) says so; its checksum is
-not computed, which neither an emulator nor the machine minds.
+bytes: a "LoROM" cartridge without a header in front, with the ROM and
+2 KB of RAM that a battery keeps.  The header inside the ROM (`$ffc0`) says
+so; p8c fills in its checksum after the assembler has run (the target's
+`snes_checksum_at`).
 A program with overlays is 262144 bytes: eight banks.
 
 ## What the program is
@@ -189,6 +190,14 @@ The routine may write to the chip's memory and use DMA; it returns with
 variables).  What it sends counts against the blank's 6000 bytes or so,
 of which the library uses up to 5000.
 
+## Saved games
+
+The cartridge has 2 KB of RAM at `$700000` that is kept when the machine
+is off (an emulator keeps it in a file beside the ROM): `snes.save` is its
+first 256 bytes as an array, `snes.SAVE_RAM` its address for the rest.
+Nothing clears it, not the first start either, so a program keeps a mark
+and a checksum with what it saves.
+
 ## Sound
 
 The sound chip is a processor of its own (an SPC700 with 64 KB and a DSP
@@ -250,8 +259,7 @@ change the widths and use `mvn` and `mvp`.
   library.
 - Maps of more than 32 by 32, sprites of other sizes than 8 and 16 (the
   registers are there for a program to set), the chip's windows, colour
-  arithmetic and its mode 7; a save RAM in the cartridge; the header's
-  checksum; a 50 Hz machine's header.
+  arithmetic and its mode 7; a 50 Hz machine's header.
 
 ## Running unattended
 

@@ -2579,6 +2579,41 @@ main {
         return extension
     }
 
+    ; The SNES's checksum: the 16-bit sum of all bytes of the ROM, and before it that
+    ; sum's complement, at the place in the file that the target's "snes_checksum_at"
+    ; names (the four bytes count as $ff, $ff, 0, 0, which is what they add up to
+    ; whatever the sum is).
+    sub snes_checksum(^^ubyte image, long size) {
+        long at = target.number("snes_checksum_at", 0)
+        if at == 0 or at + 4 > size
+            return
+        image[at] = $ff
+        image[at + 1] = $ff
+        image[at + 2] = 0
+        image[at + 3] = 0
+        long total = 0
+        long k
+        for k in 0 to size - 1
+            total += image[k]
+        total &= $ffff
+        image[at + 2] = (total & 255) as ubyte
+        image[at + 3] = (total >> 8) as ubyte
+        total ^= $ffff
+        image[at] = (total & 255) as ubyte
+        image[at + 1] = (total >> 8) as ubyte
+    }
+
+    ; (the same for the file of a program without overlays, which the assembler wrote)
+    sub snes_checksum_file(^^ubyte name, ^^ubyte extension) {
+        if target.number("snes_checksum_at", 0) == 0
+            return
+        ^^ubyte data
+        long size
+        data, size = ov_read(ov_output(name, extension))
+        snes_checksum(data, size)
+        void io_platform.write_file(ov_path.data, data, size)
+    }
+
     sub overlay_image(^^ubyte name) {
         long image_size = target.image_size()
         long first = target.number("overlay_image_first", 0)
@@ -2663,6 +2698,7 @@ main {
         if extension == 0
             extension = ".bin"
         image_tails(image, image_size)
+        snes_checksum(image, image_size)
         if not io_platform.write_file(ov_output(name, extension), image_whole, image_size + image_head) {
             out.err()
             out.puts("cannot write ")
@@ -3244,6 +3280,8 @@ main {
                 and strings.compare(gen6502.output_type, "LIBRARY") != 0
                 and not target.is("image_plain", "false")
             built_ext = plain_image(name, extension)
+        else if opt_own and not is_llvm
+            snes_checksum_file(name, extension)
         if opt_own and not is_llvm and (opt_meminfo or opt_verbose)
             memory_report(name)
         if opt_own and not is_llvm and opt_map
