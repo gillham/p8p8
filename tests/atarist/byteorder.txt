@@ -1,0 +1,7 @@
+# Programs that print a line which depends on the byte order: on a 68000 machine the
+# line is the Amiga 500 program's, not the host's.  tests/stcmp.sh accepts that for
+# these and for no other program (a fault of the code generator shows on both).
+tests/programs/fromtests.p8
+tests/programs/vartags.p8
+tests/programs/zptags.p8
+tests/conformance/functions.p8

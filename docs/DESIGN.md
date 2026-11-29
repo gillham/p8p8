@@ -443,6 +443,18 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   compare.)  A routine that an interrupt calls is not seen by this: it
   must not call a subroutine that the interrupted program may be in,
   which was so before too, for the arguments.
+- All 68000 targets, leaves: a subroutine that calls nothing, that no
+  assembly text names, whose address is not taken and that is not jumped
+  into (`gen68k.find_leaves`) uses d2, d3 and d4 without saving them, so
+  a short one saves nothing.  A subroutine that calls such a leaf keeps
+  no variable in those three and no value there across the call
+  (`leaf_call`, `spans_leaf`; between the calls they serve as before),
+  and saves the three itself, because its own callers count on them: the
+  first version left that out, and a value was lost two calls up.  In a
+  leaf an argument that arrives in a register stays in one even when it
+  is used once.  `P8P8_SAVEALL` in the environment switches this off;
+  `P8P8_LEAFLOG` lists the leaves and `P8P8_LEAFMAX=n` frees only the
+  first n, to find one that goes wrong.
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses

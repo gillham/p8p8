@@ -1254,20 +1254,20 @@ gen68k {
     sub leave() {
         if framed and not linked {
             ; nothing in a frame: the saved registers are on top of the stack
-            if used_mask != 0 {
+            if save_mask != 0 {
                 put("    movem.l  (sp)+,")
-                put_mask(used_mask)
+                put_mask(save_mask)
                 nl()
             }
             return
         }
         if framed {
-            if used_mask != 0 {
+            if save_mask != 0 {
                 put("    movem.l  -")
-                putn(frame_size + 4 * mask_count(used_mask))
+                putn(frame_size + 4 * mask_count(save_mask))
                 put(fp_ind)
                 put(",")
-                put_mask(used_mask)
+                put_mask(save_mask)
                 nl()
             }
             put("    unlk  ")
@@ -2920,6 +2920,10 @@ gen68k {
                 sv = sv.next
             }
         }
+        ; what is saved: every register that is used, but a leaf's free three
+        save_mask = used_mask
+        if cursub != 0 and leaf_free[sub_index(cursub.name)] != 0
+            save_mask &= LEAF_FREE ^ $ffff
         place_chunks(chunks)
         if framed and cursub != 0
             place_variables(cursub)
@@ -2936,9 +2940,9 @@ gen68k {
                 putn(frame_size)
                 nl()
             }
-            if used_mask != 0 {
+            if save_mask != 0 {
                 put("    movem.l  ")
-                put_mask(used_mask)
+                put_mask(save_mask)
                 raw(",-(sp)")
             }
             if cursub != 0 {
@@ -3001,6 +3005,7 @@ gen68k {
     ^^uword sum_index = 0
     const ubyte IS_SUM = 254
     uword used_mask = 0             ; of the subroutine being written: bit n for dn, bit 8+n for an
+    uword save_mask = 0             ; those of them that it saves and brings back
     ubyte free_mask = 0
     const uword ALL_REGS = %0001110011111100
 
@@ -3131,9 +3136,12 @@ gen68k {
             return
         if ir.reg_type(r) == ir.T_FLOAT or free_mask == 0
             return
+        ubyte usable = free_mask
+        if (leaf_count != 0 or leaf_many) and spans_leaf(use_first[r], use_last[r])
+            usable &= lsb(LEAF_FREE) ^ 255
         ubyte k
         for k in 2 to 7 {
-            if free_mask & (1 << k) != 0 {
+            if usable & (1 << k) != 0 {
                 free_mask &= (1 << k) ^ 255
                 used_mask |= mask_bit(k)
                 reg_of[r] = k
@@ -3148,94 +3156,42 @@ gen68k {
         free_mask |= 1 << reg_of[r]
     }
 
-    sub allocate(^^ir.Sub s) {
-        uword available = ALL_REGS
-        ^^ir.Chunk c = s.chunks
-        ^^ir.Instr i
-        ^^ir.Arg a
-        long chunk_number = 0
-        long index
-        ; what is named where, and what the calls need
-        while c != 0 {
-            chunk_number++
-            index = 0
-            bool loops = false
-            i = c.first
-            while i != 0 {
-                available &= reserved_by(i) ^ $ffff
-                note_use(i.r1, chunk_number, index)
-                note_use(i.r2, chunk_number, index)
-                note_use(i.r3, chunk_number, index)
-                a = i.args
-                while a != 0 {
-                    note_use(a.reg, chunk_number, index)
-                    a = a.next
-                }
-                a = i.results
-                while a != 0 {
-                    note_use(a.reg, chunk_number, index)
-                    a = a.next
-                }
-                if c.label != 0 and i.sym != 0 and i.mode != ir.M_CALL and strings.compare(i.sym, c.label) == 0
-                    loops = true
-                index++
-                i = i.next
-            }
-            if loops {
-                ; the chunk runs again from its label: what it names lives all through it
-                i = c.first
-                while i != 0 {
-                    whole_chunk(i.r1, chunk_number, index)
-                    whole_chunk(i.r2, chunk_number, index)
-                    whole_chunk(i.r3, chunk_number, index)
-                    i = i.next
-                }
-            }
-            c = c.next
+    ; is the instruction a call of a leaf that does not save d2 to d4
+    sub leaf_call(^^ir.Instr i) -> bool {
+        if i.op != ir.OP_CALL or i.sym == 0
+            return false
+        return leaf_free[sub_index(i.sym)] != 0
+    }
+
+    ; where the chunk whose registers are being given out calls such leaves
+    long[32] leaf_at
+    ubyte leaf_count = 0
+    bool leaf_many = false
+
+    ; would a value that lives from one instruction of the chunk to another be in
+    ; use across one of those calls
+    sub spans_leaf(long first, long last) -> bool {
+        if leaf_many
+            return true
+        ubyte n = 0
+        while n < leaf_count {
+            if first < leaf_at[n] and leaf_at[n] < last
+                return true
+            n++
         }
-        ; the variables, the most used first: an address into a2-a4 when that will do,
-        ; anything else into a data register, of which two are left for the rest
-        long left = mask_count(available & $00ff) - 2
-        ^^ir.Var v
-        ubyte k
-        repeat {
-            ^^ir.Var best = 0
-            v = prog.vars
-            while v != 0 {
-                if v.stacklocal and v.plain and v.owner == s and v.hwreg == 0 and v.uses > 1 {
-                    if (left > 0 or (v.addressable and available & $1c00 != 0)) and (best == 0 or v.uses > best.uses)
-                        best = v
-                }
-                v = v.next
-            }
-            if best == 0
-                break
-            if best.addressable and available & $1c00 != 0 {
-                for k in 12 downto 10 {
-                    if available & mask_bit(k) != 0 {
-                        available &= mask_bit(k) ^ $ffff
-                        used_mask |= mask_bit(k)
-                        best.hwreg = k
-                        break
-                    }
-                }
-            }
-            else {
-                for k in 7 downto 2 {
-                    if available & mask_bit(k) != 0 {
-                        available &= mask_bit(k) ^ $ffff
-                        used_mask |= mask_bit(k)
-                        best.hwreg = k
-                        break
-                    }
-                }
-                left--
-            }
-        }
+        return false
+    }
+
+    ; (a part of allocate)
+    sub hoist_arrays(^^ir.Sub s, uword available) -> uword {
         ; the arrays that a loop of the subroutine indexes: the address of each, which
         ; never changes, into one of a2-a4 that is left, once, when the subroutine is
         ; entered (index_setup then names that register and writes no lea)
         hoist_count = 0
+        ^^ir.Chunk c
+        ^^ir.Instr i
+        ^^ir.Var v
+        ubyte k
         if available & $1c00 != 0 {
             loop_marks(s)
             ; (an array is never in a frame: its count of uses is free for this)
@@ -3295,6 +3251,132 @@ gen68k {
                 most.uses = 0
             }
         }
+        return available
+    }
+
+    sub allocate(^^ir.Sub s) {
+        uword available = ALL_REGS
+        bool calls_leaf = false
+        bool own_leaf = leaf_free[sub_index(s.name)] != 0
+        leaf_count = 0
+        leaf_many = false
+        ^^ir.Chunk c = s.chunks
+        ^^ir.Instr i
+        ^^ir.Arg a
+        long chunk_number = 0
+        long index
+        ; what is named where, and what the calls need
+        while c != 0 {
+            chunk_number++
+            index = 0
+            bool loops = false
+            i = c.first
+            while i != 0 {
+                available &= reserved_by(i) ^ $ffff
+                if leaf_call(i)
+                    calls_leaf = true
+                note_use(i.r1, chunk_number, index)
+                note_use(i.r2, chunk_number, index)
+                note_use(i.r3, chunk_number, index)
+                a = i.args
+                while a != 0 {
+                    note_use(a.reg, chunk_number, index)
+                    a = a.next
+                }
+                a = i.results
+                while a != 0 {
+                    note_use(a.reg, chunk_number, index)
+                    a = a.next
+                }
+                if c.label != 0 and i.sym != 0 and i.mode != ir.M_CALL and strings.compare(i.sym, c.label) == 0
+                    loops = true
+                index++
+                i = i.next
+            }
+            if loops {
+                ; the chunk runs again from its label: what it names lives all through it
+                i = c.first
+                while i != 0 {
+                    whole_chunk(i.r1, chunk_number, index)
+                    whole_chunk(i.r2, chunk_number, index)
+                    whole_chunk(i.r3, chunk_number, index)
+                    i = i.next
+                }
+            }
+            c = c.next
+        }
+        ; the variables, the most used first: an address into a2-a4 when that will do,
+        ; anything else into a data register, of which two are left for the rest
+        uword for_vars = available
+        if calls_leaf {
+            for_vars &= LEAF_FREE ^ $ffff
+            ; (its own callers count on d2 to d4 coming back: it saves them for the leaf;
+            ;  but not one that it gives a value back in, or that a call of its own changes
+            ;  with its callers' knowledge: those are not in "available")
+            used_mask |= LEAF_FREE & available
+        }
+        long left = mask_count(for_vars & $00ff) - 2
+        if calls_leaf {
+            ; (the three that a leaf may change serve the values between the calls)
+            long spare = mask_count(available & LEAF_FREE)
+            if spare > 2
+                spare = 2
+            left += spare
+        }
+        ^^ir.Var v
+        ubyte k
+        repeat {
+            ^^ir.Var best = 0
+            v = prog.vars
+            while v != 0 {
+                ; (a leaf's free registers cost nothing: there one mention is enough for an
+                ;  argument that arrives in a register, which would go through memory otherwise)
+                if v.stacklocal and v.plain and v.owner == s and v.hwreg == 0 and (v.uses > 1 or (own_leaf and v.uses == 1 and parameter_register(s, v) != 0)) {
+                    if (left > 0 or (v.addressable and available & $1c00 != 0)) and (best == 0 or v.uses > best.uses)
+                        best = v
+                }
+                v = v.next
+            }
+            if best == 0
+                break
+            if best.addressable and available & $1c00 != 0 {
+                for k in 12 downto 10 {
+                    if available & mask_bit(k) != 0 {
+                        available &= mask_bit(k) ^ $ffff
+                        used_mask |= mask_bit(k)
+                        best.hwreg = k
+                        break
+                    }
+                }
+            }
+            else {
+                ubyte pick = 0
+                if own_leaf {
+                    for k in 2 to 4 {
+                        if for_vars & mask_bit(k) != 0 {
+                            pick = k
+                            break
+                        }
+                    }
+                }
+                if pick == 0 {
+                    for k in 7 downto 2 {
+                        if for_vars & mask_bit(k) != 0 {
+                            pick = k
+                            break
+                        }
+                    }
+                }
+                if pick != 0 {
+                    available &= mask_bit(pick) ^ $ffff
+                    for_vars &= mask_bit(pick) ^ $ffff
+                    used_mask |= mask_bit(pick)
+                    best.hwreg = pick
+                }
+                left--
+            }
+        }
+        available = hoist_arrays(s, available)
         ; the virtual registers, chunk by chunk
         chunk_number = 0
         c = s.chunks
@@ -3302,6 +3384,24 @@ gen68k {
             chunk_number++
             index = 0
             free_mask = lsb(available)
+            leaf_count = 0
+            leaf_many = false
+            if calls_leaf {
+                i = c.first
+                while i != 0 {
+                    if leaf_call(i) {
+                        if leaf_count < 32 {
+                            leaf_at[leaf_count] = index
+                            leaf_count++
+                        }
+                        else
+                            leaf_many = true
+                    }
+                    index++
+                    i = i.next
+                }
+                index = 0
+            }
             i = c.first
             while i != 0 {
                 when i.op {
@@ -3498,7 +3598,16 @@ gen68k {
         }
         if not used
             return false
-        ; base and index keep their registers until then
+        ; base and index keep their registers until then (which must not take one that
+        ; a leaf may change across a call of such a leaf)
+        if use_home[br] == chunk_number and use_last[br] < use_last[r] {
+            if reg_of[br] >= 2 and reg_of[br] <= 4 and spans_leaf(use_first[br], use_last[r])
+                return false
+        }
+        if use_home[xr] == chunk_number and use_last[xr] < use_last[r] {
+            if reg_of[xr] >= 2 and reg_of[xr] <= 4 and spans_leaf(use_first[xr], use_last[r])
+                return false
+        }
         if use_home[br] == chunk_number and use_last[br] < use_last[r]
             use_last[br] = use_last[r]
         if use_home[xr] == chunk_number and use_last[xr] < use_last[r]
@@ -3616,8 +3725,12 @@ gen68k {
             ; the source is in a register of its own, which it keeps until the copy is done with
             if use_home[src] != chunk_number or not stays(i, index, r, 0, src, false, false)
                 return
-            if use_last[src] < use_last[r]
+            if use_last[src] < use_last[r] {
+                ; (not when that keeps the value, in a register that a leaf may change, across a call of one)
+                if LEAF_FREE & mask_bit(reg_of[src]) != 0 and spans_leaf(use_first[src], use_last[r])
+                    return
                 use_last[src] = use_last[r]
+            }
             root_var[r] = 0
         }
         reg_of[r] = reg_of[src]
@@ -3828,10 +3941,12 @@ gen68k {
         sub_count = nsubs
         escaped = mem.alloc(nsubs + 2)
         reentered = mem.alloc(nsubs + 2)
+        leaf_free = mem.alloc(nsubs + 2)
         long zk
         for zk in 0 to nsubs + 1 {
             escaped[zk] = 0
             reentered[zk] = 0
+            leaf_free[zk] = 0
         }
         ^^strtab.Sym sy
         long k = 0
@@ -3954,6 +4069,13 @@ gen68k {
     ^^ubyte reentered = 0           ; per subroutine: 1 when it may run again while it runs
     const ubyte STATIC_HOME = 200   ; a variable's hwreg: in memory under its name
 
+    ; A subroutine that calls nothing (a leaf), and that only the program's own
+    ; subroutines call by name, uses d2, d3 and d4 without saving them: a short
+    ; routine then saves nothing at all.  Its callers know (leaf_call): they keep
+    ; no variable in those three, and no value there across such a call.
+    ^^ubyte leaf_free = 0           ; per subroutine: 1 when it is such a leaf
+    const uword LEAF_FREE = %00011100
+
     sub sub_index(^^ubyte name) -> long {
         if name == 0
             return 0
@@ -3976,12 +4098,75 @@ gen68k {
         edge_len++
     }
 
+    long leaf_seen = 0
+
+    sub hex_number_dec(^^ubyte text) -> long {
+        long n = 0
+        long k = 0
+        while text[k] >= '0' and text[k] <= '9' {
+            n = n * 10 + (text[k] - '0')
+            k++
+        }
+        return n
+    }
+
+    ^^ubyte jumped_into = 0         ; per subroutine: another one jumps into it
+
+    sub find_leaves() {
+        ^^ir.Sub s
+        ^^ir.Chunk c
+        ^^ir.Instr i
+        long k
+        ; the leaves: no call of any kind, no jump out, not named by assembly, no
+        ; address taken, not jumped into
+        if io_platform.env("P8P8_NOREGS") == 0 and io_platform.env("P8P8_SAVEALL") == 0 {
+            for k in 1 to sub_count {
+                s = sub_table[k]
+                if s.is_asm or has_assembly(s.chunks) or escaped[k] != 0 or jumped_into[k] != 0
+                    continue
+                if strings.compare(s.name, "p8b_main.p8s_start") == 0
+                    continue
+                bool calls = false
+                c = s.chunks
+                while c != 0 and not calls {
+                    i = c.first
+                    while i != 0 {
+                        if i.mode == ir.M_CALL or i.op == ir.OP_CALLI or i.op == ir.OP_JUMPI or i.op == ir.OP_CALLFAR or i.op == ir.OP_CALLFARVB or i.op == ir.OP_SYSCALL
+                            calls = true
+                        else if i.sym != 0 and i.mode == ir.M_T and sub_index(i.sym) != 0
+                            calls = true
+                        i = i.next
+                    }
+                    c = c.next
+                }
+                if not calls {
+                    leaf_free[k] = 1
+                    ; (for finding a subroutine that goes wrong with it: P8P8_LEAFMAX=n makes
+                    ;  only the first n leaves free, and P8P8_LEAFLOG lists them)
+                    leaf_seen++
+                    ^^ubyte lm = io_platform.env("P8P8_LEAFMAX")
+                    if lm != 0 and leaf_seen > hex_number_dec(lm)
+                        leaf_free[k] = 0
+                    else if io_platform.env("P8P8_LEAFLOG") != 0 {
+                        out.err()
+                        out.puts(s.name)
+                        out.nl()
+                    }
+                }
+            }
+        }
+    }
+
     sub find_reentered() {
         if sub_count == 0
             return
         ; who calls whom: for each subroutine its list in edges (numbers; 0 is "every
         ; escaped one"), from edge_start[k] to edge_start[k + 1]
         ^^long edge_start = mem.alloc((sub_count + 3) * 4)
+        jumped_into = mem.alloc(sub_count + 2)
+        long jk
+        for jk in 0 to sub_count + 1
+            jumped_into[jk] = 0
         edge_len = 0
         ^^ir.Sub s
         ^^ir.Chunk c
@@ -4015,8 +4200,11 @@ gen68k {
                             }
                         }
                         else if t != 0 {
-                            if i.mode == ir.M_T
+                            if i.mode == ir.M_T {
                                 add_edge(t)      ; a jump into another subroutine
+                                if t != k
+                                    jumped_into[t] = 1
+                            }
                             else if i.mode != ir.M_CALL
                                 escaped[t] = 1              ; its address is taken
                         }
@@ -4027,6 +4215,7 @@ gen68k {
             }
         }
         edge_start[sub_count + 1] = edge_len
+        find_leaves()
         ^^long edge = edge_list
         ^^long seen = mem.alloc((sub_count + 2) * 4)
         ^^long todo = mem.alloc((sub_count + 2) * 4)

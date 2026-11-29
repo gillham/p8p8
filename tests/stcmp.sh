@@ -7,7 +7,9 @@
 # Where the two differ and P8P8_VAMOS names vamos, the program is built for the
 # Amiga 500 too (the same processor and code generator, another system) and run
 # there: a line that depends on the byte order is the same on those two, and every
-# line must be the host's or the Amiga's.
+# line must be the host's or the Amiga's.  Only for the programs that
+# tests/atarist/byteorder.txt names: the same code generator writes both programs,
+# so a fault of its own would pass this way.
 #
 # A program that reads or writes a word or a long at an odd address is stopped by a
 # 68000 (an address error; a struct's fields are packed, and keeping them even is
@@ -102,7 +104,7 @@ for f in "$@"; do
         #  writes memory that is the system's, as a program for a machine's addresses does)
         odd=$((odd + 1))
         echo "not for this machine (it reads or writes memory that is not its own): $f"
-    elif [ "$machine" != amiga500 ] && [ -n "$P8P8_VAMOS" ] && "$p8c" -lib "$lib" -target amiga500 -out "$work/amiga" "$f" > /dev/null 2>&1 &&
+    elif [ "$machine" != amiga500 ] && [ -n "$P8P8_VAMOS" ] && grep -qx "$f" "$here/atarist/byteorder.txt" && "$p8c" -lib "$lib" -target amiga500 -out "$work/amiga" "$f" > /dev/null 2>&1 &&
             (cd "$work/amiga" && timeout 20 "$P8P8_VAMOS" -C 68000 "$name" < /dev/null 2> /dev/null | clean > "$name.out"; exit 0) &&
             agree "$work/host/$name.out" "$work/amiga/$name.out" "$work/st/$name.out"; then
         same=$((same + 1))

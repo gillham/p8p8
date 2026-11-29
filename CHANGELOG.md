@@ -38,6 +38,18 @@
   names: no `link` and `unlk`, and the third and later arguments are used
   where the caller put them.  20000 calls each of a subroutine with four
   byte arguments and of one with one: 105 frames before, 86 after.
+- The 68000 code generator: a subroutine that calls nothing uses three
+  data registers without saving them, so a short one saves and restores
+  none; an argument that arrives in a register stays in one there.  The
+  same 20000 calls: 72 frames.
+
+### Known problems
+
+- `prog8c-llvm` (the LLVM branch at 3ddf18aec) cannot build p8p8 from its
+  sources any more: it has 98999 virtual registers for a whole program
+  and the sources need more ("register pool depleted").  p8p8 builds
+  itself from the seed as before; `make seedcheck` fails until that
+  compiler steps over the numbers it reserves at 99000.
 
 ## 0.8.0
 
