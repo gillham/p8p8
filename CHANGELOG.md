@@ -55,6 +55,13 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   the test programs in MAME (`tests/snesrun.sh`) and compares with the
   host: 46 print the same.  `docs/SNES.md` has the rest, and
   `lib/docs/snes_sdk.md` is the guide for writing a game.
+- `nes.on_vblank(&routine)` and `snes.on_vblank(&routine)`: a routine of
+  the program's that the vertical blank calls, for a game that writes to
+  the picture chip itself.  A frame that takes too long then costs its
+  own time, not a whole frame more.  On the NES the library sets the
+  scroll position and the PPU's registers after it.
+- `nesmmc1`: the last page of the cartridge's RAM is `nes.save`, for saved
+  games; the header says "battery" and the variables have 7936 bytes.
 - The library has guides for writing a game: `lib/docs/nes_sdk.md` and
   `lib/docs/gametank_sdk.md` (the second from the game Rail Gunner).
 - Programs for the NES and the GameTank are built as with

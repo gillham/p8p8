@@ -84,11 +84,14 @@ The same library and the same program, for a cartridge with the MMC1 chip
 (256 KB of program in 16 banks of 16 KB, 8 KB of RAM, CHR RAM).  What is
 different:
 
-- **The variables are in the cartridge's RAM**, `$6000`-`$7ffe`: 8 KB
-  instead of 1216 bytes.  The machine's own `$0340`-`$07ff` is free then
-  (`-varshigh` puts the variables there instead).  The RAM has no battery
-  in this description of the cartridge: nothing is kept when the machine
-  is switched off.
+- **The variables are in the cartridge's RAM**, `$6000`-`$7eff`: 7936
+  bytes instead of 1216.  The machine's own `$0340`-`$07ff` is free then
+  (`-varshigh` puts the variables there instead).
+- **The RAM's last page is for saved games**: `nes.save`, 256 bytes at
+  `$7f00`.  The header says that the cartridge has a battery, so an
+  emulator keeps the RAM in a file and a cartridge keeps it when the
+  machine is off.  Nothing clears that page, not the first start either:
+  a program checks what it finds there (a mark and a checksum).
 - **The main program is the last bank**, at `$c000`-`$ffff`: 16 KB, where
   the other target has 32.  The library is part of it.
 - **The other fifteen banks are overlays**: a block with `%overlay 1` to
@@ -97,7 +100,11 @@ different:
   overlays and back go through a few bytes in the main program that switch
   the bank; nothing in the program's text is different.
   [OVERLAYS.md](OVERLAYS.md) is the guide; what it says of the GameTank
-  holds here, with other numbers.
+  holds here, with other numbers.  `%option overlay_data` (a block's
+  arrays and strings in its bank) and `%option overlay_safe` (a block of
+  the main program that is called from a bank without a change of banks,
+  because it touches no bank's data) work here as there, and matter more:
+  a call out of a bank and back changes banks twice, about 160 cycles.
 - **Data in a bank**: `nes.prg_bank(n)` brings overlay n's bank into the
   window for the main program to read (a block of pictures or music
   that has `%overlay n`).  It stays there while the main program
@@ -158,6 +165,28 @@ pictures is 4096 bytes), and `nes.screen_on()` brings the picture back.
 **Scrolling**: `nes.scroll(x, y)` sets the place of the two tables (512 by
 240 pixels) that is the screen's upper left corner.  The text screen sets
 y itself when it scrolls: a program does one or the other.
+
+## A routine of the program's in the vertical blank
+
+`nes.on_vblank(&routine)` has the blank's routine call one of the
+program's in every blank, after the sprites' list has gone to the PPU and
+before the draw queue; `nes.on_vblank(0)` ends that.  It is for a program
+that writes to the PPU for itself, a list that it made during the frame.
+A program that waits for the blank with `sys.waitvsync()` and then writes
+loses a whole frame when its work takes one cycle longer than a frame; a
+routine that the blank calls does not, since the blank comes when it
+comes.
+
+- The routine may write to `$2006` and `$2007` as it likes.  The library
+  sets the scroll position, PPUCTRL and PPUMASK afterwards, from
+  `nes.scroll_x`, `scroll_y`, `ctrl` and `mask`.
+- It has about 1600 cycles, less what the draw queue holds in that blank.
+- It interrupts the program anywhere, so it must leave the zero page's
+  scratch cells and `cx16.r0`-`r15` as they are: write it in assembly
+  with A, X, Y and variables of its own.
+- On `nesmmc1` it must be in the main program and call nothing in a bank.
+- It is not called in a blank in which the draw queue is being added to
+  or `txt.clear()` runs (`nes.queue_busy`).
 
 ## Sprites
 

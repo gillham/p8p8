@@ -245,7 +245,7 @@ program of p8p8's is and how to run one in MAME without a window.
 mapper, 32 KB of program and CHR RAM.  It is a beginning: text, a draw
 queue for the background that the vertical blank writes, sprites, simple
 sound, the controllers and the clock.  `-target nesmmc1` is the same for a cartridge with the MMC1 chip: 8 KB
-of RAM for the variables, and fifteen banks of 16 KB for overlays.
+of RAM for the variables (its last page kept by a battery, for saved games), and fifteen banks of 16 KB for overlays.
 [docs/NES.md](docs/NES.md) has what such a
 program is, what the machine does not allow, and how to run one in nes_py
 without a window.

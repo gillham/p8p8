@@ -141,6 +141,19 @@ for a sprite that comes in from the left), `snes.sprite_large(n, true)`
 for 16 by 16 pixels instead of 8 by 8, `snes.sprite_hide(n)` and
 `snes.hide_sprites()`.
 
+## A routine of the program's in the vertical blank
+
+`snes.on_vblank(&routine)` has the blank's routine call one of the
+program's in every blank, after the sprites' list has gone to the chip
+and before the draw queue, the scroll positions and the text;
+`snes.on_vblank(0)` ends that.  It is for a program that sends something
+of its own in every blank, wherever its frame's work is at that moment.
+The routine may write to the chip's memory and use DMA; it returns with
+8-bit registers, and leaves the zero page's scratch cells and
+`cx16.r0`-`r15` as they are (assembly with A, X, Y and its own
+variables).  What it sends counts against the blank's 6000 bytes or so,
+of which the library uses up to 5000.
+
 ## The controllers and the clock
 
 The machine reads the controllers itself, once a frame.  `snes.pad(0)` and
