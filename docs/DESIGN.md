@@ -455,6 +455,21 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   is used once.  `P8P8_SAVEALL` in the environment switches this off;
   `P8P8_LEAFLOG` lists the leaves and `P8P8_LEAFMAX=n` frees only the
   first n, to find one that goes wrong.
+- All 68000 targets, widening: the IR makes a byte a word (or a long)
+  with an instruction of its own, into a new register.  Where the narrow
+  value was put into a data register of its own by a plain load
+  (`def_instr`), that register is cleared before the load, and the wider
+  value is the register as it is: taken over when the narrow value ends
+  at the widening, shared while neither changes otherwise
+  (`share_wide_own`).  That again counts on only the value's own size
+  being written to the register from the load to the widening, and
+  `clean_check` watches those registers too, for as long (`wide8`,
+  `wide16`, set and cleared as the chunk's instructions are written).  A
+  value that is widened where no register is free for the wider one, and
+  that ends there, is widened in its register (`widen_in_place`:
+  `andi`, or `swap`/`clr.w`/`swap`), so that the wider value does not
+  live in memory.  A word index in a register of its own that ends at an
+  indexed access of a word array is doubled there with `add.w`.
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses

@@ -42,6 +42,11 @@
   data registers without saving them, so a short one saves and restores
   none; an argument that arrives in a register stays in one there.  The
   same 20000 calls: 72 frames.
+- The 68000 code generator: a value that is loaded and then made wider
+  (a byte used in word arithmetic, a word added to an address) is widened
+  in the register it is in, without a second register and without a cell
+  in memory when the registers have run out.  The same 20000 calls: 68
+  frames.
 
 ### Known problems
 

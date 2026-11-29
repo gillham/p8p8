@@ -2773,6 +2773,30 @@ gen68k {
                 ; r1 (wider) = r2, zeros above
                 if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and use_home[i.r1] == -2 and root_var[i.r1] != 0
                     return              ; a byte variable's register, which has the zeros (share_wide)
+                if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and born[i.r1] == 3 {
+                    ; widened where it is (widen_in_place)
+                    wide_off(reg_of[i.r1])
+                    if t == ir.T_WORD {
+                        put("    swap  ")
+                        rg_whole(i.r1)
+                        nl()
+                        put("    clr.w  ")
+                        rg_whole(i.r1)
+                        nl()
+                        put("    swap  ")
+                        rg_whole(i.r1)
+                        nl()
+                    }
+                    else {
+                        if i.op == ir.OP_EXTL
+                            put("    andi.l  #255,")
+                        else
+                            put("    andi.w  #255,")
+                        rg_whole(i.r1)
+                        nl()
+                    }
+                    return
+                }
                 if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and born[i.r1] == 2 {
                     ; the register was cleared before its load (share_wide_own): what is
                     ; watched from here on is the wider value, when that is widened again
@@ -3498,7 +3522,10 @@ gen68k {
                     ir.OP_LOADM -> share_register(i, s, chunk_number, index)
                     ir.OP_LOAD -> constant_register(i, chunk_number, index)
                     ir.OP_LSIGB, ir.OP_LSIGW -> share_copy(i, chunk_number, index)
-                    ir.OP_EXT, ir.OP_EXTL -> share_wide(i, chunk_number, index)
+                    ir.OP_EXT, ir.OP_EXTL -> {
+                        share_wide(i, chunk_number, index)
+                        widen_in_place(i, chunk_number, index)
+                    }
                     ir.OP_LOADMZ -> share_wide_load(i, s, chunk_number, index)
                     ir.OP_LOADR -> {
                         if not sum_register(i, chunk_number, index)
@@ -3856,6 +3883,33 @@ gen68k {
         shared_until(v, chunk_number, use_last[r])
         reg_of[r] = reg_of[src]
         use_home[r] = -2
+    }
+
+    ; A value in a data register of its own that is made wider and not used after
+    ; that, when no register is free for the wider value (it would live in memory, and
+    ; so would what is done with it): the wider value takes the register over, and
+    ; the bits above the narrow one are cleared there.
+    sub widen_in_place(^^ir.Instr i, long chunk_number, long index) {
+        uword r = i.r1
+        uword src = i.r2
+        if i.type != ir.T_BYTE and i.type != ir.T_WORD
+            return
+        if not starts_here(r, chunk_number, index) or src == 0 or src >= cell_cap or reg_of[src] < 2 or reg_of[src] > 7
+            return
+        if use_home[src] != chunk_number or use_last[src] != index or ir.reg_type(src) != i.type
+            return
+        bool across = (leaf_count != 0 or leaf_many) and spans_leaf(index, use_last[r])
+        ubyte usable = free_mask
+        if across
+            usable &= lsb(LEAF_FREE) ^ 255
+        if usable != 0
+            return                  ; (it gets a register of its own: two short instructions)
+        if across and LEAF_FREE & mask_bit(reg_of[src]) != 0
+            return
+        reg_of[r] = reg_of[src]
+        born[r] = 3
+        use_home[src] = -2
+        root_var[src] = 0
     }
 
     ; The same for a value in a data register of its own that a plain load put there
