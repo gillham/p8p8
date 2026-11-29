@@ -969,6 +969,7 @@ main {
             ; unless -codegen upstream asks for prog8c-llvm's back end.
             is_m68k = strings.compare(tname, "qemu68k") == 0 or buf.bytes_equal(tname, "amiga", 5)
                 or strings.compare(tname, "atarist") == 0 or strings.compare(tname, "macplus") == 0
+                or strings.compare(tname, "genesis") == 0
             ; a Z80 machine: the language is what it is for llvm16 (16 bit addresses, no
             ; 6502 conventions), and the program is made by p8p8's Z80 code generator
             is_z80 = target.z80()
@@ -1013,7 +1014,7 @@ main {
                 ; floats without an FPU (p8p8's own routines) where the machine has a 68000,
                 ; which cannot have one; -floats soft or hard says it for the others
                 bool soft68k = strings.compare(tname, "amiga500") == 0 or strings.compare(tname, "atarist") == 0
-                    or strings.compare(tname, "macplus") == 0
+                    or strings.compare(tname, "macplus") == 0 or strings.compare(tname, "genesis") == 0
                 if opt_floats {
                     if gen8086.floats_option == 2 {
                         out.err()
@@ -1022,7 +1023,8 @@ main {
                     }
                     soft68k = gen8086.floats_option == 1
                 }
-                if not soft68k and (strings.compare(tname, "atarist") == 0 or strings.compare(tname, "macplus") == 0) {
+                if not soft68k and (strings.compare(tname, "atarist") == 0 or strings.compare(tname, "macplus") == 0
+                        or strings.compare(tname, "genesis") == 0) {
                     out.err()
                     out.puts("error: -floats hard: this machine's 68000 cannot have an FPU\n")
                     out.exit(1)
@@ -1033,7 +1035,7 @@ main {
             if not target.loaded and (opt_ir or opt_build or not explicit_mode) and not buf.bytes_equal(tname, "llvm", 4)
                     and strings.compare(tname, "virtual") != 0 and not buf.bytes_equal(tname, "amiga", 5)
                     and strings.compare(tname, "qemu68k") != 0 and strings.compare(tname, "atarist") != 0
-                    and strings.compare(tname, "macplus") != 0 {
+                    and strings.compare(tname, "macplus") != 0 and strings.compare(tname, "genesis") != 0 {
                 out.puts("error: no configuration for target ")
                 out.puts(tname)
                 out.puts(": no ")
@@ -2603,6 +2605,37 @@ main {
         image[at + 1] = (total >> 8) as ubyte
     }
 
+    ; A cartridge for the Sega Genesis from what the linker wrote: the file is filled
+    ; up with $ff to a power of two (128 KB at least), and the header gets the ROM's
+    ; last address ($1a4) and the checksum ($18e: the sum of the words from $200 on).
+    sub genesis_cartridge(^^ubyte name) {
+        ^^ubyte data
+        long size
+        data, size = ov_read(ov_output(name, ".gen"))
+        long full = $20000
+        while full < size
+            full <<= 1
+        ^^ubyte image = mem.alloc(full + 2)
+        mem.copy(data, image, size)
+        long k
+        for k in size to full - 1
+            image[k] = $ff
+        long last = full - 1
+        image[$1a4] = ((last >> 24) & 255) as ubyte
+        image[$1a5] = ((last >> 16) & 255) as ubyte
+        image[$1a6] = ((last >> 8) & 255) as ubyte
+        image[$1a7] = (last & 255) as ubyte
+        long total = 0
+        k = $200
+        while k < full {
+            total += (image[k] as long) * 256 + image[k + 1]
+            k += 2
+        }
+        image[$18e] = ((total >> 8) & 255) as ubyte
+        image[$18f] = (total & 255) as ubyte
+        void io_platform.write_file(ov_path.data, image, full)
+    }
+
     ; (the same for the file of a program without overlays, which the assembler wrote)
     sub snes_checksum_file(^^ubyte name, ^^ubyte extension) {
         if target.number("snes_checksum_at", 0) == 0
@@ -2758,6 +2791,12 @@ main {
             ; it, with the options that say which machine and TOS)
             buf.add_str(cmd, "${P8P8_HATARI:-hatari} ")
             add_output(name, ".tos")
+        }
+        else if strings.compare(importer.target, "genesis") == 0 {
+            ; the Sega Genesis: P8P8_GENESISRUN names what runs a cartridge (an emulator,
+            ; or tests/genesisrun.sh)
+            buf.add_str(cmd, "\"${P8P8_GENESISRUN:-p8p8-genesisrun}\" ")
+            add_output(name, ".gen")
         }
         else if strings.compare(importer.target, "macplus") == 0 {
             ; a Macintosh: the application has to be on a disk that the machine starts
@@ -3044,6 +3083,32 @@ main {
                 built_ext = ".tos"
                 if opt_map
                     map_68k(name)
+                if opt_run
+                    run_68k(name)
+                return
+            }
+            if strings.compare(importer.target, "genesis") == 0 {
+                ; the Sega Genesis: an object file, which vlink lays out as the library's
+                ; link.ld says (the code in the ROM, the variables in the machine's RAM
+                ; with their values in the ROM) and writes as the cartridge's bytes
+                buf.add_str(cmd, "vasmm68k_mot -m68000 -Felf -opt-speed -ldots -spaces -quiet -o ")
+                add_output(name, ".o")
+                map_68k_option(name)
+                buf.add_byte(cmd, ' ')
+                add_output(name, ".asm")
+                run_cmd("assembling the program")
+                if opt_map
+                    map_68k(name)
+                buf.clear(cmd)
+                buf.add_str(cmd, "vlink -b rawbin1 -T \"")
+                buf.add_str(cmd, lib_root)
+                buf.add_str(cmd, "/targets/genesis/link.ld\" -o ")
+                add_output(name, ".gen")
+                buf.add_byte(cmd, ' ')
+                add_output(name, ".o")
+                run_cmd("linking the program")
+                genesis_cartridge(name)
+                built_ext = ".gen"
                 if opt_run
                     run_68k(name)
                 return

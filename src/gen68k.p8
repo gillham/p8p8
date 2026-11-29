@@ -59,6 +59,7 @@ gen68k {
     ^^ubyte fp_name = "a5"
     ^^ubyte fp_ind = "(a5)"
     bool mac = false                ; a 68000 Macintosh: built as a TOS program is (src/macapp.p8)
+    bool genesis = false            ; the Sega Genesis: a cartridge, the stack is where the ROM's first vector says
     bool tos = false                ; the Atari ST: a GEMDOS program, the stack is the library's to set
     long memtop = $00100000
 
@@ -3777,7 +3778,7 @@ gen68k {
 
     sub code() {
         raw("prog8_program_start:")
-        if not amiga and not tos {
+        if not amiga and not tos and not genesis {
             put("    move.l  #")
             puthex(memtop)
             raw(",sp")
@@ -4176,7 +4177,8 @@ gen68k {
             fp_name = "a6"
             fp_ind = "(a6)"
         }
-        cpu68000 = strings.compare(p.target, "amiga500") == 0 or tos
+        genesis = strings.compare(p.target, "genesis") == 0
+        cpu68000 = strings.compare(p.target, "amiga500") == 0 or tos or genesis
         amiga = buf.bytes_equal(p.target, "amiga", 5)
         any_chip = false
         uses_fpu = false

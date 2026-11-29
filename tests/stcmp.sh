@@ -34,6 +34,9 @@ mkdir -p "$work/host" "$work/st" "$work/amiga"
 # (STCMP_TARGET=amiga500: the same comparison for the Amiga 500, run in vamos, which
 # P8P8_VAMOS names: for the programs with floats, which upstream's compiler builds for
 # an FPU there)
+# (STCMP_TARGET=genesis: the same comparison for the Sega Genesis, a cartridge run in
+# MAME by tests/genesisrun.sh; tests/genesis/<name>.out is what a program must print,
+# and tests/genesis/<name>.pad the buttons that are held while it runs.)
 machine=${STCMP_TARGET:-atarist}
 clean() {
     tr -d '\r' | awk 'started || $0 != "" { started = 1; print }'
@@ -50,6 +53,8 @@ for f in "$@"; do
     name=$(basename "$f" .p8)
     if [ "$machine" = macplus ] && [ -f "$here/macplus/$name.out" ]; then
         clean < "$here/macplus/$name.out" > "$work/host/$name.out"
+    elif [ "$machine" = genesis ] && [ -f "$here/genesis/$name.out" ]; then
+        clean < "$here/genesis/$name.out" > "$work/host/$name.out"
     elif [ -f "$here/atarist/$name.out" ]; then
         clean < "$here/atarist/$name.out" > "$work/host/$name.out"
     elif ! "$p8c" -lib "$lib" -target llvm64 -o "$work/host/$name" "$f" > "$work/host.err" 2>&1; then
@@ -61,6 +66,7 @@ for f in "$@"; do
     built=$work/st/$name.tos
     [ "$machine" = atarist ] || built=$work/st/$name
     [ "$machine" = macplus ] && built=$work/st/$name.bin
+    [ "$machine" = genesis ] && built=$work/st/$name.gen
     if ! "$p8c" -lib "$lib" -target "$machine" -out "$work/st" "$f" > "$work/st.err" 2>&1 || [ ! -f "$built" ]; then
         unbuilt=$((unbuilt + 1))
         echo "not built: $f: $(grep -v warning "$work/st.err" | head -1 | cut -c1-110)"
@@ -71,6 +77,16 @@ for f in "$@"; do
         ST_TRACE="$work/trace" "$here/strun.sh" "$built" 2> /dev/null | clean > "$work/st/$name.out"
     elif [ "$machine" = macplus ]; then
         MAC_TRACE="$work/trace" "$here/macrun.sh" "$built" 2> /dev/null | clean > "$work/st/$name.out"
+    elif [ "$machine" = genesis ]; then
+        pad=
+        [ -f "$here/genesis/$name.pad" ] && pad=$(cat "$here/genesis/$name.pad")
+        GENESIS_PAD=$pad GENESIS_SCREEN= "$here/genesisrun.sh" "$built" > "$work/st/$name.raw" 2> /dev/null
+        # (the library ends a program that the processor stopped with a code of its own)
+        case $? in
+            253) echo "system error 2" > "$work/trace" ;;
+            252) echo "system error 1" > "$work/trace" ;;
+        esac
+        clean < "$work/st/$name.raw" > "$work/st/$name.out"
     else
         (cd "$work/st" && timeout 20 "${P8P8_VAMOS:-vamos}" -C 68000 "$name" < /dev/null 2> /dev/null | clean > "$name.out"; exit 0)
     fi
@@ -100,5 +116,6 @@ for f in "$@"; do
 done
 [ "$machine" = atarist ] || tosname="target $machine in vamos"
 [ "$machine" = macplus ] && tosname="a Macintosh Plus in MAME"
+[ "$machine" = genesis ] && tosname="a Sega Genesis in MAME"
 echo "68000 comparison ($machine: $tosname, against the host): $same the same ($order of them as on the Amiga 500), $differ different, $unbuilt not built, $odd not for a 68000, $skipped not for the host"
 [ "$differ" -eq 0 ]

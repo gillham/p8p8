@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- A target for the Sega Genesis / Mega Drive, a beginning: `-target genesis`
+  builds a cartridge (`name.gen`) with the 68000 code generator, vasm and
+  vlink.  The code is in the ROM; variables are in the machine's 64 KB of
+  RAM, those with values too (the startup code copies them from the ROM),
+  so nothing about a program has to change.  `textio` writes 40 by 28
+  characters on the picture chip's layer A, in the OSCII font; the
+  controllers are read in the vertical blank (`genesis.pad`).  `make
+  genesiscmp` runs the test programs in MAME (`tests/genesisrun.sh`) and
+  compares with the host.
+
 ## 0.8.0
 
 Level with upstream's master at e42f04c72 (2026-11-29) and the LLVM branch

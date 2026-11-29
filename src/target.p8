@@ -71,6 +71,7 @@ target {
         if strings.compare(name, "virtual") == 0
             return "the virtual machine (a .p8ir file)"
         if strings.compare(name, "amiga500") == 0 or strings.compare(name, "atarist") == 0 or strings.compare(name, "macplus") == 0
+                or strings.compare(name, "genesis") == 0
             return "68000"
         if strings.compare(name, "amiga1200") == 0 or strings.compare(name, "qemu68k") == 0
             return "68020"
