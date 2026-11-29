@@ -136,8 +136,10 @@ gen68k {
             return
         if line[e - 3] != ',' and line[e - 3] != ' '
             return
-        if clean_mask & mask_bit(line[e - 1] - '0') == 0
+        uword bit = mask_bit(line[e - 1] - '0')
+        if (clean_mask | wide8 | wide16) & bit == 0
             return
+        bool word_too = wide16 & bit != 0 and (clean_mask | wide8) & bit == 0
         ; the mnemonic
         long m = 4
         long me = m
@@ -145,6 +147,8 @@ gen68k {
             me++
         if me - m >= 2 and line[me - 2] == '.' and line[me - 1] == 'b'
             return                      ; a byte is written: the rest stays
+        if word_too and me - m >= 2 and line[me - 2] == '.' and line[me - 1] == 'w'
+            return                      ; (a word, where the value is a word)
         if buf.bytes_equal(line + m, "cmp", 3) or buf.bytes_equal(line + m, "tst", 3) or buf.bytes_equal(line + m, "btst", 4)
             return                      ; nothing is written
         if buf.bytes_equal(line + m, "movem", 5)
@@ -173,7 +177,7 @@ gen68k {
     sub line_done() {
         long cur = this_line
         long clen = o.len - cur
-        if clean_mask != 0
+        if clean_mask | wide8 | wide16 != 0
             clean_check(o.data + cur, clen)
         if prev_line >= 0 {
             long plen = cur - prev_line
@@ -290,6 +294,9 @@ gen68k {
             root_var = mem.grow(root_var, cell_cap * sizeof(pointer), needed * sizeof(pointer))
             sum_base = mem.grow(sum_base, cell_cap * 2, needed * 2)
             sum_index = mem.grow(sum_index, cell_cap * 2, needed * 2)
+            def_instr = mem.grow(def_instr, cell_cap * sizeof(pointer), needed * sizeof(pointer))
+            born = mem.grow(born, cell_cap, needed)
+            clean_to = mem.grow(clean_to, cell_cap * 4, needed * 4)
             cell_cap = needed
         }
     }
@@ -505,6 +512,24 @@ gen68k {
                 index_operand[10] = ')'
                 index_operand[11] = 0
             }
+            indexed = true
+            return
+        }
+        if in_reg(i.r2) and it == ir.T_WORD and i.scale == 2 and cpu68000 and framed and emit_index >= 0
+                and use_home[i.r2] == emit_chunk and use_last[i.r2] == emit_index and i.r2 != i.r1 {
+            ; a word index in a register of its own that is not used after this: doubled
+            ; where it is (an array is no longer than 32768 bytes, so a word holds it)
+            put("    add.w  d")
+            putn(reg_of[i.r2])
+            put(",d")
+            putn(reg_of[i.r2])
+            nl()
+            index_operand[4] = 'd'
+            index_operand[5] = '0' + reg_of[i.r2]
+            index_operand[6] = '.'
+            index_operand[7] = 'w'
+            index_operand[8] = ')'
+            index_operand[9] = 0
             indexed = true
             return
         }
@@ -2356,6 +2381,13 @@ gen68k {
     sub instruction(^^ir.Instr i) {
         ubyte t = i.type
         indexed = false
+        if i.r1 != 0 and i.r1 < cell_cap and born[i.r1] == 1 and def_instr[i.r1] == i and reg_of[i.r1] >= 2 and reg_of[i.r1] <= 7 {
+            ; the load of a value that is widened later: zeros first (share_wide_own)
+            put("    moveq  #0,d")
+            putn(reg_of[i.r1])
+            nl()
+            wide_on(i.r1)
+        }
         if t == ir.T_FLOAT or i.t1 == ir.T_FLOAT or (i.op >= ir.OP_FFROMUB and i.op <= ir.OP_FCOMP) or (i.op >= ir.OP_FPOW and i.op <= ir.OP_FTOUQ) {
             float_instruction(i)
             return
@@ -2741,6 +2773,14 @@ gen68k {
                 ; r1 (wider) = r2, zeros above
                 if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and use_home[i.r1] == -2 and root_var[i.r1] != 0
                     return              ; a byte variable's register, which has the zeros (share_wide)
+                if in_reg(i.r1) and i.r2 < cell_cap and reg_of[i.r1] == reg_of[i.r2] and born[i.r1] == 2 {
+                    ; the register was cleared before its load (share_wide_own): what is
+                    ; watched from here on is the wider value, when that is widened again
+                    wide_off(reg_of[i.r1])
+                    if clean_to[i.r1] >= 0
+                        wide_on(i.r1)
+                    return
+                }
                 if in_reg(i.r1) and reg_of[i.r1] != reg_of[i.r2] {
                     ; straight into its data register
                     put("    moveq  #0,")
@@ -2883,10 +2923,52 @@ gen68k {
 
     sub chunk_code(^^ir.Chunk c) {
         ^^ir.Instr i = c.first
+        long index = 0
+        wide8 = 0
+        wide16 = 0
         while i != 0 {
+            if wide8 | wide16 != 0 {
+                ; the registers whose widening is behind this instruction are free again
+                ubyte k
+                for k in 2 to 7 {
+                    if wide_until[k] < index
+                        wide_off(k)
+                }
+            }
+            emit_index = index
             instruction(i)
+            index++
             i = i.next
         }
+        emit_index = -1
+        wide8 = 0
+        wide16 = 0
+    }
+
+    ; where the code that is being written is, as allocate counted: the chunk of the
+    ; subroutine (from 1) and the instruction in it (-1: nowhere)
+    long emit_chunk = 0
+    long emit_index = -1
+
+    ; The data registers that hold a value which is going to be widened for nothing
+    ; (share_wide_own), while the chunk is written: only bytes may be written to those
+    ; of wide8, bytes and words to those of wide16, until the instruction wide_until.
+    uword wide8 = 0
+    uword wide16 = 0
+    long[8] wide_until
+
+    sub wide_on(uword r) {
+        ubyte k = reg_of[r]
+        if ir.reg_type(r) == ir.T_BYTE
+            wide8 |= mask_bit(k)
+        else
+            wide16 |= mask_bit(k)
+        wide_until[k] = clean_to[r]
+    }
+
+    sub wide_off(ubyte k) {
+        wide8 &= mask_bit(k) ^ $ffff
+        wide16 &= mask_bit(k) ^ $ffff
     }
 
     sub asm_text(^^ubyte text, long length) {
@@ -2994,6 +3076,11 @@ gen68k {
     ; are saved on entry and restored on leaving, so every call keeps them.
 
     ^^ubyte reg_of = 0              ; per virtual register: 2-7 for d2-d7, or 0
+    ^^pointer def_instr = 0         ; per virtual register in a data register of its own: the plain load that
+                                    ; gives it its first value, or 0 (see share_wide)
+    ^^ubyte born = 0                ; 1: that load is to clear the register first; 2: the register came from
+                                    ; a widening that cost nothing
+    ^^long clean_to = 0             ; the instruction of its chunk up to which only its own size is written
     ^^long use_home = 0             ; per virtual register: the chunk it is named in, -1 for several
     ^^long use_first = 0            ; the first and last instruction of that chunk that names it
     ^^long use_last = 0
@@ -3123,6 +3210,9 @@ gen68k {
             use_first[r] = index
             use_last[r] = index
             reg_of[r] = 0
+            def_instr[r] = 0
+            born[r] = 0
+            clean_to[r] = -1
         }
         else if use_home[r] != chunk_number
             use_home[r] = -1
@@ -3418,6 +3508,12 @@ gen68k {
                 take_register(i.r1, chunk_number, index)
                 take_register(i.r2, chunk_number, index)
                 take_register(i.r3, chunk_number, index)
+                if i.r1 != 0 and i.r1 < cell_cap and use_home[i.r1] == chunk_number and use_first[i.r1] == index
+                        and reg_of[i.r1] >= 2 and reg_of[i.r1] <= 7 and (i.type == ir.T_BYTE or i.type == ir.T_WORD) {
+                    ; (a plain load of a byte or a word into a data register of its own)
+                    if (i.op == ir.OP_LOADM or i.op == ir.OP_LOADX or i.op == ir.OP_LOADI) and ir.reg_type(i.r1) == i.type
+                        def_instr[i.r1] = i
+                }
                 a = i.args
                 while a != 0 {
                     take_register(a.reg, chunk_number, index)
@@ -3743,11 +3839,15 @@ gen68k {
     sub share_wide(^^ir.Instr i, long chunk_number, long index) {
         uword r = i.r1
         uword src = i.r2
-        if not clean_on or i.type != ir.T_BYTE
+        if not clean_on or (i.type != ir.T_BYTE and i.type != ir.T_WORD)
             return
         if not starts_here(r, chunk_number, index) or src == 0 or src >= cell_cap or reg_of[src] < 2 or reg_of[src] > 7
             return
-        if use_home[src] != -2
+        if use_home[src] != -2 {
+            share_wide_own(i, chunk_number, index)
+            return
+        }
+        if i.type != ir.T_BYTE
             return
         ^^ir.Var v = root_var[src]
         if v == 0 or v.hwreg != reg_of[src] or element_size(v.typestr) != 1 or not stays(i, index, r, v, 0, false, false)
@@ -3756,6 +3856,48 @@ gen68k {
         shared_until(v, chunk_number, use_last[r])
         reg_of[r] = reg_of[src]
         use_home[r] = -2
+    }
+
+    ; The same for a value in a data register of its own that a plain load put there
+    ; (or a widening that cost nothing): the register is cleared before the load, and
+    ; from the load to the widening only the value's own size is written to it (which
+    ; clean_check sees to), so the wider value is the register as it is.  When the
+    ; narrow value is not used after that, the wider one takes the register over;
+    ; otherwise the two share it while neither changes.
+    sub share_wide_own(^^ir.Instr i, long chunk_number, long index) {
+        uword r = i.r1
+        uword src = i.r2
+        if use_home[src] != chunk_number or ir.reg_type(src) != i.type
+            return
+        if def_instr[src] == 0 and born[src] != 2
+            return
+        bool takes_over = use_last[src] == index
+        if not takes_over {
+            if not stays(i, index, r, 0, src, false, false)
+                return
+            if use_last[src] < use_last[r] {
+                if LEAF_FREE & mask_bit(reg_of[src]) != 0 and spans_leaf(use_first[src], use_last[r])
+                    return
+            }
+        }
+        else if LEAF_FREE & mask_bit(reg_of[src]) != 0 and spans_leaf(index, use_last[r])
+            return
+        if born[src] == 0
+            born[src] = 1
+        clean_to[src] = index
+        reg_of[r] = reg_of[src]
+        born[r] = 2
+        if takes_over {
+            ; (the register is r's from here on: it is given back at r's last mention)
+            use_home[src] = -2
+            root_var[src] = 0
+        }
+        else {
+            if use_last[src] < use_last[r]
+                use_last[src] = use_last[r]
+            use_home[r] = -2
+            root_var[r] = 0
+        }
     }
 
     ; (the same for "a byte variable into a word register, zeros above")
@@ -4392,8 +4534,10 @@ gen68k {
         repeat {
             clean_broken = 0
             enter(s.chunks, not has_assembly(s.chunks))
+            emit_chunk = 0
             ^^ir.Chunk c = s.chunks
             while c != 0 {
+                emit_chunk++
                 if c.label != 0 and strings.compare(c.label, s.name) != 0
                     label(c.label)
                 if c.kind == ir.C_ASM
