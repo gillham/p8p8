@@ -34,7 +34,15 @@ A program with overlays is 262144 bytes: eight banks.
   `DESIGN.md`): 6502 code with 8-bit registers, and arithmetic on words
   with the 16-bit accumulator.  The program is in native mode from the
   reset on.  The stack is page 1 and the direct page is the zero page, as
-  6502 code expects, and the data bank is 0.
+  6502 code expects.
+- **In the fast copy of the ROM.**  The cartridge is in the machine's
+  memory twice: from bank `$00` on, where the processor reads it at the
+  speed of the first cartridges, and from bank `$80` on, where it reads a
+  third faster after `$420d` is set.  The reset's code jumps there at once,
+  and the program bank and the data bank are `$80` from then on (the same
+  RAM and registers are in both).  The header says "fast ROM".  A loop of
+  a game's kind (objects in byte arrays that are moved, looked up and
+  counted) takes 152 frames so, 184 in the slow copy, and 288 on the NES.
 - **ROM from `$8000`.**  The program cannot change itself, and neither an
   array, a string nor a struct that has values in the source: those are in
   the ROM.  What a program wants to change, it declares without values

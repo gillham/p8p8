@@ -37,7 +37,8 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   `nes.prg_bank(n)` brings a bank in as data.  `make nescmpmmc1` runs the
   test programs and five of the overlays' in nes_py.
 - A target for the SNES, a beginning: `-target snes` builds a 32 KB
-  cartridge (`name.sfc`) of 65816 code that runs in native mode.  `textio`
+  cartridge (`name.sfc`) of 65816 code that runs in native mode, in the
+  ROM's fast copy (bank `$80`).  `textio`
   prints on the picture chip's layer 3, in front of the two layers that are
   the program's: 28 by 26 characters in the OSCII font, in eight colours,
   reversed too.  The screen is kept in RAM and sent to the chip by DMA in
