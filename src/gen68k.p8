@@ -373,6 +373,14 @@ gen68k {
                 imm(ci.value, t)
             return
         }
+        if r < cell_cap and reg_of[r] == IS_MEM {
+            ; it is the variable that it was loaded from, named where it is used (fold_load)
+            bool was_indexed = indexed
+            indexed = false
+            memo(const_of[r], extra)
+            indexed = was_indexed
+            return
+        }
         if r < cell_cap and reg_of[r] != 0 {
             if extra != 0
                 error("a part of a value in a CPU register", 0)
@@ -1151,6 +1159,40 @@ gen68k {
             comma()
             rg(i.r1, t)
             nl()
+        }
+        else if in_reg(i.r2) and i.mode == ir.M_RRT {
+            ; the first is in memory and the second in a data register: compared the
+            ; other way round, and the branch turned with it
+            op("cmp", t)
+            rg(i.r1, t)
+            comma()
+            rg(i.r2, t)
+            nl()
+            when mnemonic[1] {
+                'h' -> {
+                    if mnemonic[2] == 'i'
+                        branch("blo", i.sym)
+                    else
+                        branch("bls", i.sym)
+                }
+                'l' -> {
+                    if mnemonic[2] == 'o'
+                        branch("bhi", i.sym)
+                    else if mnemonic[2] == 's'
+                        branch("bhs", i.sym)
+                    else if mnemonic[2] == 't'
+                        branch("bgt", i.sym)
+                    else
+                        branch("bge", i.sym)
+                }
+                else -> {
+                    if mnemonic[2] == 't'
+                        branch("blt", i.sym)
+                    else
+                        branch("ble", i.sym)
+                }
+            }
+            return
         }
         else {
             op("move", t)
@@ -2429,6 +2471,8 @@ gen68k {
                 }
             }
             ir.OP_LOADM -> {
+                if i.r1 < cell_cap and reg_of[i.r1] == IS_MEM
+                    return              ; the next instruction takes it from memory (fold_load)
                 if i.r1 < cell_cap and reg_of[i.r1] != 0 and reg_of[i.r1] == mem_hwreg(i)
                     return              ; it shares the variable's register
                 op("move", t)
@@ -3115,6 +3159,7 @@ gen68k {
     ^^uword sum_base = 0            ; per virtual register that is base + index (reg_of 254): the two
     ^^uword sum_index = 0
     const ubyte IS_SUM = 254
+    const ubyte IS_MEM = 253        ; a virtual register that is the memory it was loaded from (const_of: the load)
     uword used_mask = 0             ; of the subroutine being written: bit n for dn, bit 8+n for an
     uword save_mask = 0             ; those of them that it saves and brings back
     ubyte free_mask = 0
@@ -3519,7 +3564,10 @@ gen68k {
             i = c.first
             while i != 0 {
                 when i.op {
-                    ir.OP_LOADM -> share_register(i, s, chunk_number, index)
+                    ir.OP_LOADM -> {
+                        share_register(i, s, chunk_number, index)
+                        fold_load(i, c, chunk_number)
+                    }
                     ir.OP_LOAD -> constant_register(i, chunk_number, index)
                     ir.OP_LSIGB, ir.OP_LSIGW -> share_copy(i, chunk_number, index)
                     ir.OP_EXT, ir.OP_EXTL -> {
@@ -3685,6 +3733,8 @@ gen68k {
         if (i.type != ir.T_POINTER and i.type != ir.T_LONG) or (add.type != ir.T_POINTER and add.type != ir.T_LONG)
             return false
         if reg_of[br] == IS_SUM or reg_of[xr] == IS_SUM or ir.reg_type(xr) == ir.T_FLOAT or ir.reg_type(br) == ir.T_FLOAT
+            return false
+        if reg_of[br] == IS_MEM or reg_of[xr] == IS_MEM
             return false
         ^^ir.Instr j = add.next
         long k = index + 2
@@ -3883,6 +3933,68 @@ gen68k {
         shared_until(v, chunk_number, use_last[r])
         reg_of[r] = reg_of[src]
         use_home[r] = -2
+    }
+
+    ; "Load a variable; use the value once, in the next instruction, as the operand
+    ; that an instruction of the 68000 can take from memory": the value is the variable
+    ; there, and neither a register nor the load is needed.  The next instruction is an
+    ; addition, subtraction, and, or, or a comparison with a branch, of the load's size.
+    sub fold_load(^^ir.Instr i, ^^ir.Chunk c, long chunk_number) {
+        uword r = i.r1
+        ^^ir.Instr j = i.next
+        if r == 0 or r >= cell_cap or reg_of[r] != 0 or use_home[r] != chunk_number or j == 0
+            return
+        if i.type != ir.T_BYTE and i.type != ir.T_WORD and i.type != ir.T_LONG
+            return
+        if j.type != i.type or ir.reg_type(r) != i.type or j.r3 == r or j.args != 0 or j.results != 0 or j.r1 == j.r2
+            return
+        when j.op {
+            ir.OP_ADDR, ir.OP_SUBR, ir.OP_ANDR, ir.OP_ORR -> {
+                if j.r2 != r or j.r1 >= cell_cap or reg_of[j.r1] == IS_SUM or reg_of[j.r1] == IS_MEM or reg_of[j.r1] == IS_CONSTANT
+                    return
+            }
+            ir.OP_BGTR, ir.OP_BGER, ir.OP_BGTSR, ir.OP_BGESR -> {
+                if j.r1 != r and j.r2 != r
+                    return
+                uword other = j.r1
+                if other == r
+                    other = j.r2
+                if other >= cell_cap or reg_of[other] == IS_MEM
+                    return
+            }
+            else -> return
+        }
+        ; nothing else in the chunk names it
+        long mentions = 0
+        ^^ir.Instr k = c.first
+        ^^ir.Arg a
+        while k != 0 {
+            if k.r1 == r
+                mentions++
+            if k.r2 == r
+                mentions++
+            if k.r3 == r
+                mentions++
+            a = k.args
+            while a != 0 {
+                if a.reg == r
+                    mentions++
+                a = a.next
+            }
+            a = k.results
+            while a != 0 {
+                if a.reg == r
+                    mentions++
+                a = a.next
+            }
+            k = k.next
+        }
+        if mentions != 2
+            return
+        reg_of[r] = IS_MEM
+        const_of[r] = i
+        use_home[r] = -2
+        root_var[r] = 0
     }
 
     ; A value in a data register of its own that is made wider and not used after
@@ -5235,17 +5347,28 @@ gen68k {
                     continue
                 }
                 ; a jump to a label that stands right behind it
+                ; (behind labels that nothing names, and jumps between them that are
+                ;  never reached: those are left out as well)
                 long look = line_end + 1
                 bool follows = false
+                bool unreached = true
                 while look < size {
                     long ln = label_line(text, look, size)
-                    if ln < 0
+                    if ln >= 0 {
+                        if ln == m
+                            follows = true
+                        if named[ln] != 0
+                            unreached = false
+                        look = gen_end + 2
+                    }
+                    else if unreached and jump_line(text, look, size) >= 0
+                        look = gen_end + 1
+                    else
                         break
-                    if ln == m
-                        follows = true
-                    look = gen_end + 2
                 }
                 if follows {
+                    ; (the jumps between here and the label stay unreached: they go too)
+                    after_jump = true
                     at = line_end + 1
                     continue
                 }
