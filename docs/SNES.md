@@ -51,8 +51,8 @@ A program with overlays is 262144 bytes: eight banks.
   `&ubyte[2000] map = $7e3000`, `@(address)`, `peek` and `poke` reach all
   of it, and `farmem.copy` and `farmem.fill` move blocks there.  RAM is
   `$7e0000-$7fffff`; its first 8 KB are the variables' memory again, the
-  library has `$7e2000-$7e2cff` (the text screen, the sprites' list, the
-  draw queue) and the last two bytes
+  library has `$7e2000-$7e3fff` (the text screen, the sprites' list, the
+  draw queue, the copies of the two layers' maps) and the last two bytes
   (`$7ffffe`, `$7fffff`: the tests' runner watches them).  **Not** the
   addresses below `$7e0000` that the far tests of other machines use:
   bank 4's `$0400` is the first 8 KB of RAM once more.
@@ -118,6 +118,18 @@ an entry points to is read in the blank, not at the call:
 Data that goes to the chip as words (a row of a map, colours) must be an
 array whose words are whole: `uword[] @nosplit`.  Prog8 keeps a word
 array as two byte arrays otherwise.
+
+**A map kept in RAM** is the other way to draw, for a game that changes
+many cells in a frame (the draw queue has 32 entries): `snes.cell(layer,
+column, row, word)` writes into a copy of the layer's map in RAM
+(`snes.MAP1_COPY`, `MAP2_COPY`: 2 KB each), at any time and at the cost of
+a few instructions, `snes.cell_get` reads it back, `snes.map_clear` fills
+it.  The vertical blank sends a copy that changed to the chip as a whole.
+A blank has the time for two such blocks, the text screen being the third
+of them, and for one when the draw queue holds 512 bytes or more; they
+take turns, so with all three changing in every frame each arrives two
+frames out of three.  A layer is written one way or the other: its copy
+overwrites what the queue put into its map.
 
 `snes.vram_copy`, `vram_fill`, `vram_read` and `snes.palette` write and
 read at once, for when nothing is shown (`snes.screen_off()`).

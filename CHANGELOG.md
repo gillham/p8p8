@@ -45,6 +45,8 @@ Level with upstream's master at a68b7138e and the LLVM branch at 3ddf18aec
   `txt.getclr`).  Two layers of tiles with a draw queue that the vertical
   blank sends by DMA (`snes.queue_tiles`, `queue_tiles_down`, `queue_fill`,
   `queue_fill_down`, `queue_tile`, `queue_palette`, `await_draw_queue`),
+  or a copy of a layer's map in RAM that is sent whole after a change
+  (`snes.cell`, `cell_get`, `map_clear`),
   `snes.vram_copy`, `vram_fill`, `vram_read` and `palette` for when
   nothing is shown, scrolling (`snes.scroll1_x` ...), and 128 sprites
   (`snes.sprite_tile`, `sprite_position`, `sprite_large`, `sprite_hide`).
