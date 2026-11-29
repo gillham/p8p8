@@ -22,6 +22,11 @@
   the host; `make genesissound` checks the tones in MAME's recording.
   `docs/GENESIS.md` has the rest, and `lib/docs/genesis_sdk.md` is the
   guide for writing a game.
+- The 68000 code generator straightens a branch to a label where only a
+  jump is (the end of every loop that is left with `break` or by a
+  condition), on all 68000 machines.  On the Genesis the variables are
+  where an address of 16 bits reaches them.  Together: 236 frames become
+  220 for a loop over game objects in byte arrays.
 
 ## 0.8.0
 

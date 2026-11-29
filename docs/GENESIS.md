@@ -39,7 +39,13 @@ what `P8P8_GENESISRUN` names (an emulator, or `tests/genesisrun.sh`).
   on a computer, and nothing about a program has to be different here.  (An
   array of constants costs RAM for that; data that is only read can be
   labelled bytes in an `%asm` block instead, which stay in the ROM.)
-- 60 KB are the variables', the last 4 KB the stack's.  The last two bytes
+- The variables are in the RAM's upper half (`$ff8000`), where the 68000
+  reaches them with an address of 16 bits, which is shorter and faster:
+  28 KB, the last 4 KB being the stack's.  The lower half (`$ff0000` to
+  `$ff7fff`) is then the program's to use by address.  A program with more
+  than about 20 KB of variables is laid out from `$ff0000` instead
+  (`link_far.ld`: 60 KB) and uses long addresses; the compiler decides.
+- The last two bytes
   of the RAM are the library's: every printed character is also written to
   `$ffffff` and the program's exit code to `$fffffe`, which is how a test
   reads a program's output.
@@ -106,6 +112,20 @@ waves and noise).  `genesis.fm_tone` plays one of the FM chip's six voices
 with a plain instrument that the library sets up at the first call;
 `genesis.fm` writes any register of the chip.  The Z80 is not used.
 
+## Speed
+
+A 68000 instruction takes 8 to 20 of the processor's cycles, so code that
+works on bytes in arrays is not faster here than on the SNES.  A loop over
+game objects in byte arrays (the benchmark of `docs/SNES.md`) takes 220
+frames here, 288 on the NES and 152 on the SNES.  A game's stand-in with
+its busiest routines in 68000 assembly, as its 6502 versions have them in
+6502 assembly, needs about as much of a frame as on the SNES; with those
+routines in Prog8 about half as much again.  What helps: assembly for the
+few routines that scan the object tables, `uword` and `long` arithmetic
+where the 6502 machines would avoid it (it costs nothing extra here), and
+a cell routine of the program's own when every cell goes to the same
+layer.
+
 ## What is missing
 
 - A program for the Z80, a music player, samples.
@@ -130,7 +150,7 @@ picture of the screen at the end, `GENESIS_TIME` is the limit in seconds.
 
 `make genesiscmp` builds the test programs for the host and for the
 Genesis and compares what they print, with the script that does it for the
-Atari ST and the Macintosh (`tests/stcmp.sh`): 63 the same, 9 that a
+Atari ST and the Macintosh (`tests/stcmp.sh`): 64 the same, 9 that a
 68000 stops for an odd address.  The machine's own programs are in
 `tests/genesis` with what they must print.  `make genesissound` has MAME
 record `tests/genesis/sound.p8` and checks the tones in the recording.

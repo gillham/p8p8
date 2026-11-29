@@ -3102,7 +3102,10 @@ main {
                 buf.clear(cmd)
                 buf.add_str(cmd, "vlink -b rawbin1 -T \"")
                 buf.add_str(cmd, lib_root)
-                buf.add_str(cmd, "/targets/genesis/link.ld\" -o ")
+                if gen68k.near
+                    buf.add_str(cmd, "/targets/genesis/link.ld\" -o ")
+                else
+                    buf.add_str(cmd, "/targets/genesis/link_far.ld\" -o ")
                 add_output(name, ".gen")
                 buf.add_byte(cmd, ' ')
                 add_output(name, ".o")

@@ -60,6 +60,8 @@ gen68k {
     ^^ubyte fp_ind = "(a5)"
     bool mac = false                ; a 68000 Macintosh: built as a TOS program is (src/macapp.p8)
     bool genesis = false            ; the Sega Genesis: a cartridge, the stack is where the ROM's first vector says
+    bool near = false               ; its variables are in the last 32 KB of the address space, where the
+                                    ; 68000 reaches them with an address of 16 bits: (name).w
     bool tos = false                ; the Atari ST: a GEMDOS program, the stack is the library's to set
     long memtop = $00100000
 
@@ -125,7 +127,7 @@ gen68k {
                 ; only a cell or a data register: reading a device again is not the same
                 ^^ubyte place = cl + 12
                 long alen = clen - 16
-                if (alen == 2 and place[0] == 'd') or buf.bytes_equal(place, "p8_regfile", 10)
+                if (alen == 2 and place[0] == 'd') or buf.bytes_equal(place, "p8_regfile", 10) or buf.bytes_equal(place, "(p8_regfile", 11)
                         or (alen > 4 and buf.bytes_equal(place + alen - 4, fp_ind, 4)) {
                     o.len = cur
                     return
@@ -327,6 +329,11 @@ gen68k {
             putn(adjust + extra - cell_of[r])
             put(fp_ind)
         }
+        else if near {
+            put("(p8_regfile+")
+            putn(cell_of[r] + adjust + extra)
+            put(").w")
+        }
         else {
             put("p8_regfile+")
             putn(cell_of[r] + adjust + extra)
@@ -372,6 +379,10 @@ gen68k {
                 put(fp_ind)
                 return
             }
+            ; (a variable of the program's in the RAM, not a label of its assembly)
+            bool short = near and fv != 0 and (fv.kind == ir.V_VAR or fv.kind == ir.V_INSTANCE or fv.kind == ir.V_SLAB)
+            if short
+                putc('(')
             put(i.sym)
             long total = i.offset + extra
             if total > 0 {
@@ -380,6 +391,8 @@ gen68k {
             }
             else if total < 0
                 putn(total)
+            if short
+                put(").w")
         }
         else
             puthex(i.offset + extra)
@@ -1616,6 +1629,11 @@ gen68k {
         if framed {
             putn(0 - cell_of[r])
             put(fp_ind)
+        }
+        else if near {
+            put("(p8_regfile+")
+            putn(cell_of[r])
+            put(").w")
         }
         else {
             put("p8_regfile+")
@@ -4157,6 +4175,206 @@ gen68k {
         }
     }
 
+    ; ---- jumps to jumps ----
+    ; The IR's code for a loop's end or a break is a branch to a label where only a
+    ; jump is:
+    ;         bhi  p8_label_gen_7            bhi  p8_label_gen_3
+    ;         bra  p8_label_gen_4            (nothing: the label follows)
+    ;     p8_label_gen_7:                    (not named any more)
+    ;         bra  p8_label_gen_3            (never reached)
+    ;     p8_label_gen_4:                p8_label_gen_4:
+    ; When all the assembly is written, every branch to such a label is made a branch
+    ; to where its jump goes; then the labels that nothing names are left out, a jump
+    ; right behind a jump too, and a jump to the label that follows it.  Only the IR's
+    ; own labels are touched (p8_label_gen_N): what assembly text names stays.
+
+    str gen_prefix = "p8_label_gen_"
+
+    ; the number of the label that the text at p is, or -1; its end in gen_end
+    long gen_end = 0
+
+    sub gen_number(^^ubyte text, long at, long limit) -> long {
+        if at + 13 >= limit or not buf.bytes_equal(text + at, gen_prefix, 13)
+            return -1
+        long k = at + 13
+        long n = 0
+        if text[k] < '0' or text[k] > '9'
+            return -1
+        while k < limit and text[k] >= '0' and text[k] <= '9' {
+            n = n * 10 + (text[k] - '0')
+            k++
+        }
+        gen_end = k
+        return n
+    }
+
+    ; is the line at p a jump to one of those labels (its number), or -1
+    sub jump_line(^^ubyte text, long at, long limit) -> long {
+        if at + 9 < limit and buf.bytes_equal(text + at, "    bra  ", 9) {
+            long n = gen_number(text, at + 9, limit)
+            if n >= 0 and text[gen_end] == '\n'
+                return n
+        }
+        return -1
+    }
+
+    ; is the line at p one of those labels alone (its number), or -1
+    sub label_line(^^ubyte text, long at, long limit) -> long {
+        long n = gen_number(text, at, limit)
+        if n >= 0 and text[gen_end] == ':' and text[gen_end + 1] == '\n'
+            return n
+        return -1
+    }
+
+    sub thread_jumps() {
+        ^^ubyte text = o.data
+        long size = o.len
+        ; the largest label number
+        long top = -1
+        long at = 0
+        long n
+        while at < size {
+            n = gen_number(text, at, size)
+            if n >= 0 {
+                if n > top
+                    top = n
+                at = gen_end
+            }
+            else
+                at++
+        }
+        if top < 0
+            return
+        ^^long goes = mem.alloc((top + 2) * 4)
+        ^^long named = mem.alloc((top + 2) * 4)
+        long k
+        for k in 0 to top {
+            goes[k] = -1
+            named[k] = 0
+        }
+        ; which labels have only a jump behind them (several labels may stand together)
+        long first_label = -1           ; where the labels that stand together begin
+        at = 0
+        while at < size {
+            long line_end = at
+            while text[line_end] != '\n'
+                line_end++
+            n = label_line(text, at, size)
+            if n >= 0 {
+                if first_label < 0
+                    first_label = at
+            }
+            else {
+                long m = jump_line(text, at, size)
+                if m >= 0 and first_label >= 0 {
+                    long la = first_label
+                    while la < at {
+                        n = label_line(text, la, size)
+                        if n != m
+                            goes[n] = m
+                        la = gen_end + 2
+                    }
+                }
+                first_label = -1
+            }
+            at = line_end + 1
+        }
+        ; every branch goes to where the jumps end
+        ^^buf.Buf second = buf.new(size + 16)
+        at = 0
+        while at < size {
+            line_end = at
+            while text[line_end] != '\n'
+                line_end++
+            bool done = false
+            if buf.bytes_equal(text + at, "    b", 5) {
+                long q = at + 5
+                while text[q] != ' ' and text[q] != '\n'
+                    q++
+                if text[q] == ' ' and text[q + 1] == ' ' {
+                    n = gen_number(text, q + 2, size)
+                    if n >= 0 and text[gen_end] == '\n' and goes[n] >= 0 {
+                        ubyte hops = 0
+                        while goes[n] >= 0 and hops < 16 {
+                            n = goes[n]
+                            hops++
+                        }
+                        buf.add_bytes(second, text + at, q + 2 - at)
+                        buf.add_str(second, gen_prefix)
+                        ; (the number, written through the output's own routine)
+                        ^^buf.Buf keep = o
+                        o = second
+                        putn(n)
+                        o = keep
+                        buf.add_byte(second, '\n')
+                        done = true
+                    }
+                }
+            }
+            if not done
+                buf.add_bytes(second, text + at, line_end + 1 - at)
+            at = line_end + 1
+        }
+        ; which labels are still named (anywhere but at the start of their own line)
+        text = second.data
+        size = second.len
+        at = 0
+        bool line_start = true
+        while at < size {
+            n = gen_number(text, at, size)
+            if n >= 0 {
+                if not line_start or text[gen_end] != ':'
+                    named[n]++
+                at = gen_end
+                line_start = false
+            }
+            else {
+                line_start = text[at] == '\n'
+                at++
+            }
+        }
+        ; the labels that nothing names go, and a jump right behind a jump
+        buf.clear(o)
+        bool after_jump = false
+        at = 0
+        while at < size {
+            line_end = at
+            while text[line_end] != '\n'
+                line_end++
+            n = label_line(text, at, size)
+            if n >= 0 and named[n] == 0 {
+                at = line_end + 1
+                continue
+            }
+            m = jump_line(text, at, size)
+            if m >= 0 {
+                if after_jump {
+                    named[m]--
+                    at = line_end + 1
+                    continue
+                }
+                ; a jump to a label that stands right behind it
+                long look = line_end + 1
+                bool follows = false
+                while look < size {
+                    long ln = label_line(text, look, size)
+                    if ln < 0
+                        break
+                    if ln == m
+                        follows = true
+                    look = gen_end + 2
+                }
+                if follows {
+                    at = line_end + 1
+                    continue
+                }
+            }
+            after_jump = buf.bytes_equal(text + at, "    bra  ", 9)
+            buf.add_bytes(o, text + at, line_end + 1 - at)
+            at = line_end + 1
+        }
+    }
+
     sub generate(^^ir.Program p, ^^buf.Buf output) {
         prog = p
         o = output
@@ -4178,6 +4396,22 @@ gen68k {
             fp_ind = "(a6)"
         }
         genesis = strings.compare(p.target, "genesis") == 0
+        near = false
+        if genesis {
+            ; The variables go into the last 32 KB of the address space when they fit
+            ; there with room to spare (the cells of subroutines without a frame and
+            ; the library's own memory come on top, 4 KB are the stack's).
+            long ram = 0
+            ^^ir.Var rv = p.vars
+            while rv != 0 {
+                if rv.kind == ir.V_VAR
+                    ram += var_size(rv) + 1
+                else if rv.kind == ir.V_SLAB or rv.kind == ir.V_INSTANCE
+                    ram += rv.size + 1
+                rv = rv.next
+            }
+            near = ram <= 20000
+        }
         cpu68000 = strings.compare(p.target, "amiga500") == 0 or tos or genesis
         amiga = buf.bytes_equal(p.target, "amiga", 5)
         any_chip = false
@@ -4211,6 +4445,7 @@ gen68k {
             raw("    section  .data,data")
             raw("    even")
         }
+        thread_jumps()
         if genesis {
             ; (the cartridge's vectors and header: a macro of the library's, called
             ;  here so that it sees what the program's own assembly has defined)

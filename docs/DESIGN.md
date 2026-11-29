@@ -401,6 +401,17 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   game's name, "has save RAM").  `main.genesis_cartridge` then fills the
   file to a power of two and writes the ROM's end and the checksum into
   the header.  `docs/GENESIS.md` has the machine's side.
+  The variables are linked into the last 32 KB of the address space
+  (`$ffff8000`, which the 68000's 24 address lines make `$ff8000`) when
+  they fit: there the generator writes them as `(name).w`, an absolute
+  address of 16 bits (`gen68k.near`; it adds up the variables' sizes
+  before any code is written, and `main` takes `link_far.ld` otherwise).
+- All 68000 targets: when the assembly is complete, `gen68k.thread_jumps`
+  goes over it once.  The IR ends a loop or a `break` with a branch to a
+  label where only a jump is; every branch to such a label (the IR's own,
+  `p8_label_gen_N`) is made a branch to where the jump goes, and then the
+  labels that nothing names, a jump right behind a jump and a jump to the
+  label that follows it are left out.
 - The Atari ST (`atarist`, a target of p8p8's own) is the Amiga 500's 68000
   with another system: vasm's `-Ftos` writes the GEMDOS program with its
   relocations, so the code is what it is for the Amiga, absolute addresses
