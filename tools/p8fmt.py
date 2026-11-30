@@ -18,8 +18,11 @@ What it does, and nothing else (there are no options for the style):
     brackets, before a call's `(` or an index's `[`, after a prefix operator
   * no tabs, no spaces at the end of a line, at most two empty lines in a row
     (one after `{`, none before `}`), one line end at the end of the file
-  * a comment after code keeps its column where that leaves two spaces, and is
-    never rewritten; assembly (`%asm {{ ... }}`) and strings are never touched
+  * a comment after code keeps its column where that leaves two spaces; the
+    text of a comment is never rewritten; assembly (`%asm {{ ... }}`) and
+    strings are never touched
+  * code that was commented out with a ; in the first column: the ; moves to the
+    indentation and the text stays in its column
 
 It never joins or splits statements and never wraps a long line.  Between a
 comment line `; fmt: off` and the next `; fmt: on` nothing is changed: for a
@@ -289,7 +292,8 @@ def canonical(lines):
         if had:
             flat.append('\n')
         if line.comment is not None:
-            comments.append(line.comment)
+            # (the spaces between the ; and the text may change: moved_marker)
+            comments.append(re.sub(r'^;[ \t]+', ';', line.comment))
     tokens = []
     for i, t in enumerate(flat):
         if t == '\n' and i + 1 < len(flat):
@@ -458,6 +462,22 @@ def mark_verbatim(lines):
         line.verbatim = off
 
 
+RE_COMMENTED = re.compile(r';([ \t]+)(\S.*)$')
+
+
+def moved_marker(line, width):
+    """The comment of a line that is nothing else.  Code that was commented out
+    with a ; in the first column has its text at or behind the indentation: then
+    only the ; moves there, and the text stays in its column where it can."""
+    m = RE_COMMENTED.match(line.comment)
+    if not m or line.comment_col != 0:
+        return line.comment
+    at = len((';' + m.group(1)).expandtabs(TAB))    # the column of the text
+    if at < width:
+        return line.comment
+    return ';' + ' ' * max(0, at - width - 1) + m.group(2)
+
+
 def unix_lines(text):
     return text.replace('\r\n', '\n').replace('\r', '\n')
 
@@ -570,7 +590,7 @@ def format_text(text):
                         # it goes on below the comment of the line before
                         textline = ' ' * comment_at + line.comment
                     else:
-                        textline = pad + line.comment
+                        textline = pad + moved_marker(line, INDENT * level)
                         comment_from = None
                 else:
                     width = len(textline) - (textline.rfind('\n') + 1)

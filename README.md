@@ -430,6 +430,11 @@ column means something to some assemblers).  A comment behind code keeps its
 column when that leaves two spaces, so comments in a column stay in one.  It
 does not join or split statements, and it does not wrap long lines.
 
+Code that was commented out by a `;` in the first column, with the text
+still at its indentation (or one further, where the `;` was inserted), is not
+pushed to the right: only the `;` moves to the indentation, and the text
+stays in its column where there is room.
+
 Runs of spaces inside a statement become one, so a table that is laid out by
 hand loses its columns.  Put such lines between two comment lines:
 
