@@ -13,6 +13,9 @@
   tokens and comments as the original.  `--check` and `--diff` for a
   Makefile or a commit hook.  `make fmtcheck` runs it over every source
   here and has `p8c` compare the parse trees.
+- The Windows archive has `p8size` and `p8fmt` too (`bin\p8size.cmd`,
+  `bin\p8fmt.cmd`, which run the scripts with the `python` of the `PATH`),
+  as the archives for macOS and Linux have.
 - A target for the Sega Genesis / Mega Drive, a beginning: `-target genesis`
   builds a cartridge (`name.gen`) with the 68000 code generator, vasm and
   vlink.  The code is in the ROM; variables are in the machine's 64 KB of

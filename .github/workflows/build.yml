@@ -61,6 +61,17 @@ jobs:
           clang --version
           ./tools/build-windows.ps1 -Dist
           build/llvm64/p8c.exe -version
+      - name: The tools of the archive run
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-ChildItem dist\*.zip)[0].FullName -DestinationPath unpacked
+          $bin = (Get-ChildItem unpacked\*\bin)[0].FullName
+          & "$bin\p8fmt.cmd" --check tests\p8fmt\commented.expected
+          if ($LASTEXITCODE -ne 0) { throw "p8fmt of the archive: exit code $LASTEXITCODE" }
+          Get-Content tests\p8fmt\style.p8 -Raw | & "$bin\p8fmt.cmd" - | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "p8fmt of the archive on standard input: exit code $LASTEXITCODE" }
+          & "$bin\p8size.cmd" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "p8size of the archive: exit code $LASTEXITCODE" }
       - uses: actions/upload-artifact@v6
         with:
           name: p8p8-windows-latest

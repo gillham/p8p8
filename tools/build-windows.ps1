@@ -67,6 +67,12 @@ if ($Dist) {
         New-Item -ItemType Directory -Force $dir | Out-Null
     }
     Copy-Item "build\llvm64\p8c.exe" "$root\bin\"
+    # the tools that are Python scripts (p8size, p8fmt), each with a command file that
+    # runs it with the python of the PATH
+    foreach ($tool in "p8size", "p8fmt") {
+        Copy-Item "tools\$tool.py" "$root\bin\"
+        Set-Content -Path "$root\bin\$tool.cmd" -Encoding ascii -Value "@python `"%~dp0$tool.py`" %*"
+    }
     Copy-Item -Recurse "lib\prog8lib", "lib\common", "lib\targets", "lib\triples" "$root\lib\p8p8\"
     Copy-Item "lib\VERSION", "lib\LICENSE" "$root\lib\p8p8\"
     Copy-Item "runtime\windows-console.c", "runtime\hosted-keys.c", "runtime\mos-c64-support.c" "$root\lib\p8p8\runtime\"

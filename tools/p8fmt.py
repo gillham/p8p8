@@ -692,7 +692,9 @@ def main():
             status = 123
             continue
         if path == '-' and not (args.check or args.diff):
-            sys.stdout.write(result)
+            # (as bytes: the line ends are the file's, not this system's)
+            sys.stdout.flush()
+            sys.stdout.buffer.write(result.encode('utf-8'))
             continue
         if result == text:
             same += 1

@@ -114,6 +114,9 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
+The tools `p8size` and `p8fmt` are in `bin` too; they are Python scripts and
+need a Python 3 (on Windows `p8size.cmd` and `p8fmt.cmd` run them with the
+`python` of the `PATH`).
 What else you need depends on what you build:
 
 | To build | You need |
