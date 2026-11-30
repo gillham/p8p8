@@ -4,6 +4,15 @@
 
 ### Added
 
+- `p8fmt` (`tools/p8fmt.py`, installed beside `p8c` where there is a
+  `python3`): a formatter for Prog8 source with one fixed style, as `black`
+  is for Python: four spaces for each level, the brace at the end of the
+  line, `} else {`, one space around operators.  Comments, strings and
+  assembly are not touched, `; fmt: off` and `; fmt: on` keep a hand-made
+  table as it is, and no file is written unless the result has the same
+  tokens and comments as the original.  `--check` and `--diff` for a
+  Makefile or a commit hook.  `make fmtcheck` runs it over every source
+  here and has `p8c` compare the parse trees.
 - A target for the Sega Genesis / Mega Drive, a beginning: `-target genesis`
   builds a cartridge (`name.gen`) with the 68000 code generator, vasm and
   vlink.  The code is in the ROM; variables are in the machine's 64 KB of

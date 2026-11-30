@@ -1922,6 +1922,38 @@ region to the byte with nothing of the wrong kind in it.
 Not there: a program with overlays (its parts are assembled apart, at the
 same addresses), and the targets that `prog8c-llvm` or clang build.
 
+## The formatter
+
+`tools/p8fmt.py` (`p8fmt`) is a tool beside the compiler, not part of it: a
+Python script with no dependencies, like `p8size`.  It works on tokens, not
+on a parse tree, because what it changes is layout and what it must keep
+(comments, empty lines, the text of assembly) is exactly what a parse tree
+does not have.
+
+Its tokenizer follows upstream's grammar where layout depends on it: `%` is
+a directive, a binary number or the remainder; `^^` stands before a type and
+behind a pointer; `-`, `+` and `&` are prefix or binary by the token before
+them; `{{ ... }}` is one token.  A file becomes a list of lines, each with
+its tokens, its comment and the column it began in.  Three things cannot be
+known from tokens alone, and there the original's indentation decides: a
+line written deeper after an `if`, `else` or loop without braces is its
+statement; a line that begins with `-` or `+` and is written deeper is the
+rest of an expression (not a negative choice of `when`); and where a word
+such as `call` or `step` may be a name, the space before `(` stays as it
+was.
+
+Indentation comes from a stack of open braces (each with the level of the
+statement that opened it), the count of open brackets and whether the line
+before ended in an operator or a comma.
+
+The safety is in two layers.  The script itself compares the tokens and
+comments of its result with the original's (line ends count, except before a
+`{` and between `}` and `else`, where the grammar allows both and the
+formatter joins) and formats the result a second time; a difference means
+nothing is written.  That check shares the tokenizer, so `make fmtcheck`
+adds one that does not: every source here is formatted in memory and `p8c
+-parse -ast -nopos` must print the same tree for it as for the original.
+
 ## How it is tested
 
 p8p8 has a reference to be compared with, and nearly every test is such a

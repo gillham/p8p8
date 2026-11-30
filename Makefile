@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -194,6 +194,10 @@ install: $(P8P8)
 	@if command -v python3 > /dev/null 2>&1; then \
 		cp tools/p8size.py $(PREFIX)/bin/p8size && chmod +x $(PREFIX)/bin/p8size && echo "installed $(PREFIX)/bin/p8size"; \
 	else echo "p8size not installed: no python3"; fi
+	@# p8fmt (tools/p8fmt.py, the formatter for Prog8 source): the same
+	@if command -v python3 > /dev/null 2>&1; then \
+		cp tools/p8fmt.py $(PREFIX)/bin/p8fmt && chmod +x $(PREFIX)/bin/p8fmt && echo "installed $(PREFIX)/bin/p8fmt"; \
+	else echo "p8fmt not installed: no python3"; fi
 
 # make dist: an archive of the compiler for this machine, to unpack anywhere and use:
 # dist/p8p8-<version>-<system>-<cpu>.tar.gz, with bin/p8c and lib/p8p8 in it as make
@@ -753,6 +757,12 @@ cocosys:	$(P8P8)
 # left out.)
 mapcheck:	$(P8P8)
 	@tests/mapcheck.sh $(P8P8)
+
+# make fmtcheck: the formatter (tools/p8fmt.py, python3) against its samples in
+# tests/p8fmt, and on every Prog8 source here: what it writes must be the same program
+# (its own check, and p8c parses it to the same tree).  Nothing is rewritten.
+fmtcheck:	$(P8P8)
+	@python3 tests/fmtcheck.py $(P8P8)
 
 # make entropycheck: sys.entropy() (p8p8's own) is in every target's library.
 entropycheck:	$(P8P8)

@@ -71,6 +71,7 @@ Things that have bitten here:
 | `lib/` | the library programs are built with (a submodule; see its README) |
 | `runtime/` | support sources some programs are built with |
 | `tests/` | test programs, scripts, expected output |
+| `tools/p8fmt.py`, `tests/fmtcheck.py`, `tests/p8fmt/` | the formatter for Prog8 source, its check (`make fmtcheck`) and samples |
 | `tools/` | helper scripts for the tests and generated sources |
 
 ## Build and test

@@ -395,6 +395,57 @@ from there.
 The map is a text file with a line for each thing; its format is in
 [docs/DESIGN.md](docs/DESIGN.md), "The program's map".
 
+## One layout for the source: `p8fmt`
+
+`p8fmt` (`tools/p8fmt.py`, a Python script; `make install` puts it beside
+`p8c` when there is a `python3`) rewrites Prog8 source in one fixed style,
+the way `black` does for Python.  It is p8p8's own: the reference compiler
+has no formatter.
+
+```
+p8fmt main.p8 src/          # rewrite the files, and every *.p8 below a directory
+p8fmt --check src/          # change nothing; exit 1 when a file would change
+p8fmt --diff main.p8        # change nothing; show what would change
+p8fmt - < in.p8 > out.p8    # standard input to standard output
+```
+
+The style has no options:
+
+- four spaces for each level of braces, no tabs.  A line that continues a
+  statement is one level deeper (two when the statement is an `if` or a
+  loop, so that it does not look like the body), and so is the statement of
+  an `if`, `else` or loop that is written without braces on the next line.
+- The opening brace ends the line it belongs to; `} else {` is one line; an
+  empty pair is `{}`.
+- One space around binary operators, `=` and `->` and after a comma; none
+  inside brackets, before the `(` of a call or the `[` of an index, or after
+  a prefix operator (`-x`, `&name`, `^^Node`, `@A`).
+- No spaces at the end of a line, at most two empty lines in a row (one after
+  a `{`, none before a `}`), one line end at the end of the file.  The file
+  keeps the kind of line ends it has.
+
+What it never touches: the text of comments, strings, and assembly
+(`%asm {{ ... }}`, which also keeps its own indentation, since a label's
+column means something to some assemblers).  A comment behind code keeps its
+column when that leaves two spaces, so comments in a column stay in one.  It
+does not join or split statements, and it does not wrap long lines.
+
+Runs of spaces inside a statement become one, so a table that is laid out by
+hand loses its columns.  Put such lines between two comment lines:
+
+```
+; fmt: off
+ubyte[] wave = [   0,  49,  97, 141,
+                 180, 212, 235, 250 ]
+; fmt: on
+```
+
+Before a file is written, `p8fmt` reads its result back: it must have the
+same tokens and comments in the same order as the original, and formatting
+it again must change nothing.  If either fails the file is left as it was
+and the exit code is 123.  A file that it cannot read as Prog8 is left
+alone too (exit code 2).
+
 ## When something goes wrong
 
 If p8c rejects a program it should accept, builds one that misbehaves, or
@@ -469,6 +520,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make coco3ramcmp` | the same programs for `coco3ram`, on the 80 column screen |
 | `make dragoncmp` | the same programs for the `dragon32` target on XRoar's Dragon 32 and Dragon 64 |
 | `make cocosys` | files on the Color Computer, in XRoar with a disk image that toolshed's `decb` makes and reads back |
+| `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
 | `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |
 | `make z80bench` | the time and size of a benchmark for CP/M, against `prog8c-llvm`'s build |
 | `make irroundtrip` | a program built from the IR file that `p8c -ir` wrote is the same bytes as from its source |

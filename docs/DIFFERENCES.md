@@ -341,6 +341,8 @@ overlap; one block stays inside a 64 KB bank.
   CPU (the address and bytes of each block, subroutine and variable), and a
   tool that says from it where the program's size goes, per block,
   subroutine, variable or source file, and what changed between two builds.
+- `p8fmt`: a formatter that rewrites Prog8 source in one fixed style
+  (indentation, braces, spaces), described in the README.
 - It is written in Prog8 and compiles itself; it is built from its own
   earlier output with clang alone, on macOS, Linux and Windows.
 - It starts at once: there is no Java virtual machine to start.
