@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -607,11 +607,13 @@ emucmp:	$(P8P8)
 	@tests/emucmp.sh $(P8P8) .prog8-reference $(EMUTESTS)
 
 # the same for the c64, in VICE (needs x64sc): the text screen is compared when the program ends
+# (floatzp.p8 is not compared: the reference compiler's program does not survive it on this
+# machine; make c64zp runs p8p8's)
 # (bitshift.p8 waits for input, so it never ends)
 # (animalgame.p8 waits for input too: its cursor blinks)
 # (swirl-float.p8, numbergame.p8 and maze.p8 never end, and the last frame of a program that is
 #  stopped is not the same in both builds)
-EMUTESTS64=$(filter-out %/swirl-float.p8 %/numbergame.p8 %/maze.p8 %/bitshift.p8 %/animalgame.p8,$(EMUTESTS_COMMON)) \
+EMUTESTS64=$(filter-out %/swirl-float.p8 %/numbergame.p8 %/maze.p8 %/bitshift.p8 %/animalgame.p8 %/floatzp.p8,$(EMUTESTS_COMMON)) \
 	$(addprefix .prog8-reference/examples/c64/,banking.p8 charset.p8)
 # the 45GS02, on the MEGA65 in xmega65 (Xemu): p8p8's 6502 code for that machine (-cpu 6502)
 # against its code for the machine's own CPU; no other compiler has one to compare with
@@ -763,6 +765,17 @@ mapcheck:	$(P8P8)
 # (its own check, and p8c parses it to the same tree).  Nothing is rewritten.
 fmtcheck:	$(P8P8)
 	@python3 tests/fmtcheck.py $(P8P8)
+
+# make c64zp: variables in the zero page of a C64 program with floating point stay what they
+# are (tests/programs/floatzp.p8 in VICE)
+c64zp:	$(P8P8)
+	@python3 tests/c64zp.py $(P8P8)
+
+# make cbench: the benchmarks of C-Bench-64 that upstream has in Prog8, built for the C64 by
+# p8c, by prog8c-llvm and (where OSCAR64 names it and CBENCH_SRC the C sources) by Oscar64,
+# and timed in VICE to the cycle.  It prints a table; see tests/cbench.py.
+cbench:	$(P8P8)
+	@python3 tests/cbench.py $(P8P8) $(BENCH)
 
 # make entropycheck: sys.entropy() (p8p8's own) is in every target's library.
 entropycheck:	$(P8P8)

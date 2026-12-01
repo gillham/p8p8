@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed
+
+- C64: a program with floating point could have a variable in a zero page
+  cell that the BASIC ROM's float routines write to, and then never end or
+  compute nonsense (a loop counter at `$0d` is cleared whenever an integer
+  becomes a float).  The list of cells that are free with floats
+  (`%zeropage floatsafe`, the default when `floats` is imported) no longer
+  has `$07`, `$0d`, `$14`-`$15`, `$47`, `$4e`-`$52` and `$73`-`$8a`.
+
+### Added
+
+- `make cbench`: the benchmarks of C-Bench-64 that upstream has in Prog8,
+  for the C64, built by p8c, by the reference compiler and by Oscar64 where
+  it is installed, and timed to the cycle in VICE.
+
 ### Changed
 
 - README: where vasm and vlink come from, how they are built, an action

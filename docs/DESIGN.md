@@ -1978,6 +1978,20 @@ comparison:
 Size and speed are measured on whole programs against the reference
 compiler's output, not on fragments.
 
+### Speed against other compilers
+
+`make cbench` (`tests/cbench.py`) measures the 6502 code on the six
+benchmarks of C-Bench-64 that upstream has in Prog8, for the C64: p8c's
+program, the reference compiler's and, where it is installed, the C original
+compiled by Oscar64.  Every one of them sets the second CIA's clock to zero
+before the benchmark and reads it after, so VICE's monitor is told to note
+the cycle of a write to and of a read from the clock's tenths (`$dd08`): the
+time is the cycles between the last write and the first read, the same
+measure for every compiler and exact where the clock itself has tenths of a
+second.  The screen is dumped at the next write, which every program does
+when it is done, and must say `[OK]`.  The Prog8 sources are upstream's with
+a main block that brackets what the C program's `main.c` brackets.
+
 ## Building itself
 
 p8p8 is built from a **seed**: its own output for its own sources, as LLVM
