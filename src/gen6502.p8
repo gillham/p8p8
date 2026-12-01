@@ -5247,6 +5247,32 @@ gen6502 {
             }
             return
         }
+        if size == 4 and not loc_mem and count >= 8 and count < 32 and kind != 2 {
+            ; a long by eight or more: its bytes move, and what is left is a shift of fewer bits
+            ubyte whole = (count / 8) as ubyte
+            ubyte m
+            if kind == 0 {
+                for m in 3 downto whole {
+                    lda_reg(loc_reg, m - whole)
+                    sta_reg(loc_reg, m)
+                }
+                ins("lda", "#0")
+                for m in 0 to whole - 1
+                    sta_reg(loc_reg, m)
+            }
+            else {
+                for m in 0 to 3 - whole {
+                    lda_reg(loc_reg, m + whole)
+                    sta_reg(loc_reg, m)
+                }
+                ins("lda", "#0")
+                for m in 4 - whole to 3
+                    sta_reg(loc_reg, m)
+            }
+            count &= 7
+            if count == 0
+                return
+        }
         if count * size <= 6 {
             repeat count as ubyte
                 one_shift(size, kind)
@@ -7773,6 +7799,24 @@ gen6502 {
                 if word_step(i, "dew", size)
                     return
                 location(i)
+                if size == 2 and not loc_mem and i.next != 0 and i.next.op == ir.OP_CMPI and i.next.r1 == i.r1
+                        and i.next.value == 0 and i.next.type == i.type and i.next.next != 0
+                        and i.next.next.op == ir.OP_BSTNE and i.next.next.sym != 0 {
+                    ; a word that counts down to zero (repeat with a word): the high byte
+                    ; is touched once in 256 rounds, and the low byte's decrement says
+                    ; "not zero" by itself the other 255 times
+                    lda_reg(i.r1, 0)
+                    ins("bne", "+")
+                    loc_ins("dec", 1)
+                    anon_label("+")
+                    loc_ins("dec", 0)
+                    ins("bne", i.next.next.sym)
+                    lda_reg(i.r1, 1)
+                    ins("bne", i.next.next.sym)
+                    i.next.next.op = ir.OP_NOP
+                    i.next.op = ir.OP_NOP
+                    return
+                }
                 if size == 1 and not loc_mem {
                     lda_reg(i.r1, 0)
                     if c02

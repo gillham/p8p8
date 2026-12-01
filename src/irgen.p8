@@ -3600,8 +3600,12 @@ irgen {
         if (s.kind != symtab.K_VAR and s.kind != symtab.K_PARAM) or is_split(s) or types.is_pointer(s.type)
             return false
         ubyte t = irt(s.type)
-        if t != ir.T_BYTE and t != ir.T_WORD
-            return false
+        if t != ir.T_BYTE and t != ir.T_WORD {
+            ; a long too for a 6502, whose code generator works on a variable byte by
+            ; byte where it is: the copy into a register and back is most of the cost
+            if t != ir.T_LONG or not checker.for_6502() or importer.z80
+                return false
+        }
         ubyte op = augop(n.op)
         ubyte mop
         if op == token.T_SHL or op == token.T_SHR {
@@ -3649,6 +3653,13 @@ irgen {
         }
         uword r
         ubyte rt
+        if ok and t == ir.T_LONG {
+            ; a constant of the variable's size ($ffff00ff is a quad as a value)
+            r = ir.new_reg(t)
+            void ir.emit_ri(chunk, ir.OP_LOAD, t, r, truncate(cv, t))
+            void ir.emit_rm(chunk, mop, t, r, name, 0)
+            return true
+        }
         r, rt = expression(n.b)
         r = convert(r, rt, t, types.is_signed(n.b.type))
         void ir.emit_rm(chunk, mop, t, r, name, 0)

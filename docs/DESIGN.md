@@ -172,7 +172,14 @@ over each subroutine's lines before they are written out:
 - **Backward, with liveness** of A, X, Y, the flags, the carry and the
   scratch pointer: a load or transfer nobody uses goes, as does a store to
   a cell that is written again first.  What is known at each label is kept
-  from one pass to the next, so loops are understood on the second round.
+  from one pass to the next.  For loops that is not enough: a branch back
+  to a label the pass has not come by must assume that everything is
+  needed, and a loop inside a loop then needs everything for ever, because
+  its head says what its own branch back said.  So at the end the pass
+  runs on a copy of the lines with every label saying "nothing needed",
+  again and again until the labels say the same twice (the least that is
+  true), and then once for real with that (`loop_liveness`; if it does not
+  settle in twelve rounds, the old two rounds are done instead).
 - **Stores:** a value stored to a cell and then to a variable is stored to
   the variable; a value stored from both arms of a test is stored once.
 - **Operands in place:** a memory operand used where it is instead of by
@@ -181,6 +188,15 @@ over each subroutine's lines before they are written out:
 
 Lines the generator does not understand (inline assembly, a few runtime
 sequences) are opaque to the passes: everything is forgotten there.
+
+A **long** variable is changed where it is (`l <<= 1`, `l ^= constant`,
+`l += w`): for a 6502 the IR generator writes the in-memory instructions
+for it that bytes and words always had (`lslm.l`, `xorm.l`, `addm.l` ...),
+because the generator works byte by byte on the variable anyway and the
+copy into a register's cell and back was most of the cost.  (Not for the
+other CPUs: their generators have registers that hold a long.)  A long
+shifted by 8 bits or more has its bytes moved, and what is left is a shift
+of fewer than 8.
 
 ### What a call may change
 

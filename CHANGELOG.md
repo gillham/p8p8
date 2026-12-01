@@ -11,6 +11,16 @@
   (`%zeropage floatsafe`, the default when `floats` is imported) no longer
   has `$07`, `$0d`, `$14`-`$15`, `$47`, `$4e`-`$52` and `$73`-`$8a`.
 
+### Changed
+
+- Faster 6502 code, measured with `make cbench` on the C64 (seconds before
+  and after): crc32 14.46 to 4.24, crc8 2.44 to 1.95, crc16 2.62 to 2.38.
+  A long variable is changed where it is (`l <<= 1`, `l ^= value`,
+  `l += value`), a long is shifted by whole bytes with byte moves, loads
+  and stores that only a loop's first, pessimistic reading needed are
+  dropped in nested loops too, a word counts down to zero with one `dec`
+  most rounds, a test of the top bit is `bit`.
+
 ### Added
 
 - `make cbench`: the benchmarks of C-Bench-64 that upstream has in Prog8,

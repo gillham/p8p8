@@ -1085,7 +1085,17 @@ peep6502 {
 
     ; ---- the passes ----
 
+    const ubyte BIT_SIGN = 99       ; in lreg of a bit instruction: it is there for the sign alone
+    bool v_used = false             ; a line of the region branches on the overflow flag
+
     sub optimize() {
+        v_used = false
+        long vi = 0
+        while vi < count {
+            if lkind[vi] == L_RAW or (lkind[vi] == L_INS and (lmn[vi] == M_BVC or lmn[vi] == M_BVS))
+                v_used = true
+            vi++
+        }
         thread_jumps()
         repeat 3 {
             changed = false
@@ -1104,6 +1114,7 @@ peep6502 {
             forward_stores()
             fold_operands()
             fold_swapped()
+            shift_in_a()
             argument_order()
             word_increment()
             backward()
@@ -1120,14 +1131,112 @@ peep6502 {
         ; labels: a branch back to a label that comes earlier (a loop) then knows what
         ; the loop needs, where the first time it had to assume everything.  (Nothing
         ; else may run in between: the forward pass can make a register needed.)
-        repeat 2 {
-            changed = false
+        if not loop_liveness() {
+            repeat 2 {
+                changed = false
+                use_previous = true
+                backward()
+                use_previous = false
+                if not changed
+                    break
+            }
+        }
+    }
+
+    ; What a loop needs at its head, worked out from nothing upward: the backward pass
+    ; is run on a copy of the lines until the labels say the same twice.  A loop inside a
+    ; loop keeps what it has from its own first, pessimistic round otherwise (its branch
+    ; back says "everything", so its head says "everything", so its branch back does),
+    ; and a store to the scratch pointer or a load that only such a round needs stays.
+    ; Then one real pass with what the labels say now.  False: it did not settle.
+    ^^ubyte snap_kind = 0
+    ^^ubyte snap_mn = 0
+    ^^ubyte snap_ok = 0
+    ^^ubyte snap_reg = 0
+    ^^long snap_val = 0
+    ^^pointer snap_sym = 0
+    ^^ubyte snap_bits = 0
+    long snap_cap = 0
+
+    sub snapshot(bool restore) {
+        if restore {
+            mem.copy(snap_kind, lkind, count)
+            mem.copy(snap_mn, lmn, count)
+            mem.copy(snap_ok, lok, count)
+            mem.copy(snap_reg, lreg, count)
+            mem.copy(snap_val, lval, count * 4)
+            mem.copy(snap_sym, lsym, count * sizeof(pointer))
+            return
+        }
+        if snap_cap < cap {
+            snap_kind = mem.alloc(cap)
+            snap_mn = mem.alloc(cap)
+            snap_ok = mem.alloc(cap)
+            snap_reg = mem.alloc(cap)
+            snap_val = mem.alloc(cap * 4)
+            snap_sym = mem.alloc(cap * sizeof(pointer))
+            snap_bits = mem.alloc(cap)
+            snap_cap = cap
+        }
+        mem.copy(lkind, snap_kind, count)
+        mem.copy(lmn, snap_mn, count)
+        mem.copy(lok, snap_ok, count)
+        mem.copy(lreg, snap_reg, count)
+        mem.copy(lval, snap_val, count * 4)
+        mem.copy(lsym, snap_sym, count * sizeof(pointer))
+    }
+
+    sub loop_liveness() -> bool {
+        if count == 0
+            return true
+        snapshot(false)
+        long i
+        ^^strtab.Sym ls
+        ; every label of these lines needs nothing, as far as the pass before knows
+        for i in 0 to count - 1 {
+            snap_bits[i] = 0
+            if lkind[i] == L_LABEL {
+                ls = lsym[i]
+                if ls.mark & K_ANON == 0
+                    ls.live = bwseq << 8
+            }
+        }
+        bool settled = false
+        repeat 12 {
             use_previous = true
             backward()
             use_previous = false
-            if not changed
+            bool same = true
+            for i in 0 to count - 1 {
+                if snap_kind[i] == L_LABEL {
+                    ls = snap_sym[i]
+                    if ls.mark & K_ANON == 0 {
+                        ubyte bits = (ls.live & 127) as ubyte
+                        if (ls.live >> 8) != bwseq
+                            bits = 127          ; (a label that the pass did not come by)
+                        if bits != snap_bits[i] {
+                            snap_bits[i] = bits
+                            same = false
+                        }
+                    }
+                }
+            }
+            snapshot(true)
+            if same {
+                settled = true
                 break
+            }
         }
+        if not settled {
+            backward()              ; (the labels say what a pessimistic round finds again)
+            return false
+        }
+        ; the labels have what the last round found: the real pass
+        changed = false
+        use_previous = true
+        backward()
+        use_previous = false
+        return true
     }
 
     sub is_branch(ubyte m) -> bool {
@@ -1948,6 +2057,40 @@ peep6502 {
                             lval[use] = lval[from]
                             lsym[use] = lsym[from]
                             drop(i)
+                            ; the load itself has no use left (a load follows it), and m is
+                            ; read once, where it is used
+                            drop(from)
+                        }
+                    }
+                }
+            }
+            i++
+        }
+    }
+
+    sub same_operand(long a, long b) -> bool {
+        return lok[a] == lok[b] and lval[a] == lval[b] and lsym[a] == lsym[b]
+    }
+
+    ; "asl x / lda x / eor #k / sta x" (and, ora too; lsr as well): the shift is done in
+    ; A, "lda x / asl a / eor #k / sta x", which leaves the same in x, in A and in the flags
+    sub shift_in_a() {
+        long i = 0
+        while i < count {
+            if lkind[i] == L_INS and (lmn[i] == M_ASL or lmn[i] == M_LSR)
+                    and (lok[i] == O_VAR or lok[i] == O_CELL or lok[i] == O_POOL) {
+                long j = next_live(i)
+                if j < count and lkind[j] == L_INS and lmn[j] == M_LDA and same_operand(i, j) {
+                    long k = next_live(j)
+                    if k < count and lkind[k] == L_INS and (lmn[k] == M_EOR or lmn[k] == M_ORA or lmn[k] == M_AND) and lok[k] == O_NUM {
+                        long l = next_live(k)
+                        if l < count and lkind[l] == L_INS and lmn[l] == M_STA and same_operand(i, l) {
+                            lmn[j] = lmn[i]
+                            lok[j] = O_ACC
+                            lval[j] = 0
+                            lsym[j] = 0
+                            lmn[i] = M_LDA
+                            changed = true
                         }
                     }
                 }
@@ -2813,6 +2956,23 @@ peep6502 {
                 lc = tb & 64 != 0
                 continue
             }
+            if (m == M_BEQ or m == M_BNE) and not la and not lnz and tb & 9 == 0 and not v_used {
+                ; "lda x / and #$80 / beq" with neither A nor the flags wanted on either
+                ; way: "bit x / bpl" (bne: bmi)
+                long b1 = previous_live(i)
+                long b2 = previous_live(b1)
+                if b2 < b1 and b1 < i and lkind[b1] == L_INS and lmn[b1] == M_AND and lok[b1] == O_NUM and lval[b1] == 128
+                        and lkind[b2] == L_INS and lmn[b2] == M_LDA and (lok[b2] == O_VAR or lok[b2] == O_CELL or lok[b2] == O_POOL) {
+                    lmn[b2] = M_BIT
+                    lreg[b2] = BIT_SIGN
+                    drop(b1)
+                    if m == M_BEQ
+                        m = M_BPL
+                    else
+                        m = M_BMI
+                    lmn[i] = m
+                }
+            }
             if m >= M_BNE and m <= M_BVS {
                 ; what follows, and what the target needs
                 if tb & 1 != 0
@@ -2982,6 +3142,8 @@ peep6502 {
                 }
             }
             ubyte p = props[m]
+            if m == M_BIT and lreg[i] == BIT_SIGN
+                p = SNZ                 ; (only its N is looked at: what A holds does not matter)
             if m >= M_INC and m <= M_ROR and (ok == O_ACC or ok == O_NONE)
                 p |= RA | WA
             if p & WA != 0
