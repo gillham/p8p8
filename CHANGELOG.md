@@ -60,6 +60,12 @@
   in memory when the registers have run out.  The same 20000 calls: 68
   frames.
 
+### Fixed
+
+- `%assert` outside a block: a builtin function (`len("abc")`) or a name of
+  the program (`main.COUNT`) in it was "not a compile-time constant".
+  (Upstream fixed a crash of its own for the same lines in e901a5a35.)
+
 ### Known problems
 
 - `p8fmt` is experimental: its style may still change, so what it leaves

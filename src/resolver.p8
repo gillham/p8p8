@@ -40,6 +40,11 @@ resolver {
                     scope = bs.inner
                     statements(b.a)
                 }
+                else if b.kind == ast.N_DIRECTIVE {
+                    ; a module's own %assert: its names are those of the whole program
+                    scope = symtab.global
+                    statement(b)
+                }
                 b = b.next
             }
             m = m.next
