@@ -122,13 +122,48 @@ What else you need depends on what you build:
 | To build | You need |
 |---|---|
 | programs for 6502 machines | [64tass](https://sourceforge.net/projects/tass64/) |
-| programs for 68000 machines | [vasm](http://www.compilers.de/vasm.html) (`vasmm68k_mot`), and [vlink](http://www.compilers.de/vlink.html) for `-target qemu68k` |
+| programs for 68000 machines | [vasm](http://www.compilers.de/vasm.html) (`vasmm68k_mot`), and [vlink](http://www.compilers.de/vlink.html) for `-target genesis` and `-target qemu68k`: see [Getting vasm and vlink](#getting-vasm-and-vlink) |
 | programs for the host (`-target llvm64`) | clang.  On Windows clang links with Microsoft's tools: install LLVM, and the Visual Studio Build Tools with a Windows SDK |
 | and to run a 6502 program with `-emu` | [VICE](https://vice-emu.sourceforge.io/) or [x16emu](https://github.com/X16Community/x16-emulator) |
 
 The Linux archive is for x86-64 with glibc 2.39 or newer, the macOS one for
 Apple silicon, the Windows one for x86-64.  They have been tried on fresh
 installations of Debian 13 and Windows 11.
+
+### Getting vasm and vlink
+
+The two tools come as source from their authors, at
+<http://www.compilers.de/vasm.html> and
+<http://www.compilers.de/vlink.html> (other addresses for them that a
+search finds may refuse the download).  Each is one archive and builds in
+seconds with a C compiler and `make`; put the two programs in your `PATH`:
+
+```
+tar xzf vasm.tar.gz  && make -C vasm CPU=m68k SYNTAX=mot    # makes vasm/vasmm68k_mot
+tar xzf vlink.tar.gz && make -C vlink                       # makes vlink/vlink
+```
+
+On Windows build them with a MinGW gcc from Git's bash; vlink 0.18a needs
+`make -C vlink CONFIG="-include io.h"` there with a recent gcc.
+
+In a GitHub workflow, the action of
+[gillham/vbcc_vasm_vlink](https://github.com/gillham/vbcc_vasm_vlink) does
+this on your runner, from copies of the authors' archives, and keeps the
+result in your repository's cache:
+
+```yaml
+      - uses: gillham/vbcc_vasm_vlink@<commit>
+      - run: p8c -target genesis main.p8
+```
+
+p8p8 is tested with vasm 2.0d and 2.0f and vlink 0.18a.
+
+**Their licence is not p8p8's.**  vasm and vlink may be used for
+non-commercial purposes, and their archives may be passed on unmodified;
+commercial use is allowed only for programs for AmigaOS on the 68000
+family, and needs the authors' written consent otherwise.  That applies to
+a program you build with them for any of p8p8's 68000 targets and then
+sell.  The exact terms are in the tools' manuals.
 
 ## Building
 

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- README: where vasm and vlink come from, how they are built, an action
+  that builds them in a GitHub workflow, and what their licence means for
+  a program that is sold.
+
 ## 0.9.0
 
 Level with upstream's master at e901a5a35 (2026-11-30; the library is that
