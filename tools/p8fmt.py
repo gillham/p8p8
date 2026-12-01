@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """A formatter for Prog8 source: one layout for everybody's code.
 
+Experimental: the style may still change between versions of p8p8.
+
     p8fmt main.p8 lib/                # rewrite the files (and every *.p8 below a directory)
     p8fmt --check src/                # change nothing; exit 1 if a file would change
     p8fmt --diff main.p8              # change nothing; print what would change
@@ -659,7 +661,8 @@ def sources(paths):
 
 def main():
     ap = argparse.ArgumentParser(
-        prog='p8fmt', description='Formats Prog8 source files in one fixed style.',
+        prog='p8fmt', description='Formats Prog8 source files in one fixed style.  Experimental: '
+                    'the style may still change.',
         epilog='Between the comment lines "; fmt: off" and "; fmt: on" nothing is changed.')
     ap.add_argument('paths', nargs='+', metavar='file',
                     help='a .p8 file, a directory (every *.p8 below it), or - for standard input')

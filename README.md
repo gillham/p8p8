@@ -405,6 +405,11 @@ The map is a text file with a line for each thing; its format is in
 the way `black` does for Python.  It is p8p8's own: the reference compiler
 has no formatter.
 
+**`p8fmt` is experimental.**  It is new in 0.9.0 and its style may still
+change, so a file that it leaves alone today may be rewritten by a later
+version.  Look at `p8fmt --diff` before letting it rewrite files you care
+about, and say what you would have it do differently.
+
 ```
 p8fmt main.p8 src/          # rewrite the files, and every *.p8 below a directory
 p8fmt --check src/          # change nothing; exit 1 when a file would change

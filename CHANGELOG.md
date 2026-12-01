@@ -5,7 +5,7 @@
 ### Added
 
 - `p8fmt` (`tools/p8fmt.py`, installed beside `p8c` where there is a
-  `python3`): a formatter for Prog8 source with one fixed style, as `black`
+  `python3`), experimental: a formatter for Prog8 source with one fixed style, as `black`
   is for Python: four spaces for each level, the brace at the end of the
   line, `} else {`, one space around operators.  Comments, strings and
   assembly are not touched, `; fmt: off` and `; fmt: on` keep a hand-made
@@ -62,6 +62,10 @@
 
 ### Known problems
 
+- `p8fmt` is experimental: its style may still change, so what it leaves
+  alone today a later version may rewrite.
+- The Genesis target is new: the library's routines and memory layout may
+  still change.
 - Building p8p8 from its sources with `prog8c-llvm` needs one whose
   virtual registers do not stop at 99000 (the LLVM branch after
   2026-11-29): the sources need more than the 98999 that the compiler had
