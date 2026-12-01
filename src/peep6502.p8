@@ -1351,9 +1351,97 @@ peep6502 {
         }
     }
 
+    ; "bne + / inc hi / + / jmp top" (the end of a loop over a word): the branch goes to
+    ; where the jump goes, "bne top / inc hi / jmp top", which is a jump less most rounds.
+    ; True when the branch at line i was given the jump's target.
+    sub plus_to_jump(long i) -> bool {
+        pointer plus = lsym[i]
+        long at = i + 1
+        while at < count and not (lkind[at] == L_LABEL and lsym[at] == plus) {
+            if lkind[at] == L_RAW or lkind[at] == L_LABEL
+                return false
+            at++
+        }
+        if at >= count
+            return false
+        long jump = next_live(at)
+        if jump >= count or lkind[jump] != L_INS or lmn[jump] != M_JMP or lok[jump] != O_OTHER
+            return false
+        ^^strtab.Sym target = lsym[jump]
+        if target.mark & (K_INDIRECT | K_ANON) != 0
+            return false
+        lsym[i] = target
+        changed = true
+        ; the label goes when no other branch before it means it
+        long k = at
+        bool wanted = false
+        while k > 0 {
+            k--
+            if lkind[k] == L_DEAD
+                continue
+            if lkind[k] == L_RAW
+                wanted = true
+            if lkind[k] == L_LABEL and lsym[k] == plus
+                break
+            if lkind[k] == L_INS and lsym[k] == plus and lok[k] == O_OTHER
+                wanted = true
+        }
+        if not wanted
+            drop(at)
+        return true
+    }
+
+    ; "bne + / lda hi / cmp hi2 / + / beq done": who comes by the branch has Z clear and
+    ; will not take the beq, so the label goes behind it (the comparison of two words
+    ; at the end of a loop: two cycles most rounds).  Line at is the label.
+    sub label_past_branch(long at) {
+        pointer plus = lsym[at]
+        long after = next_live(at)
+        if after >= count or lkind[after] != L_INS or lok[after] != O_OTHER or (lmn[after] != M_BEQ and lmn[after] != M_BNE)
+            return
+        if lsym[after] == plus
+            return
+        ubyte comes = lmn[after] ^ 1        ; who branches here must be sure not to take it
+        long k = at
+        bool any = false
+        while k > 0 {
+            k--
+            if lkind[k] == L_DEAD
+                continue
+            if lkind[k] == L_RAW
+                return
+            if lkind[k] == L_LABEL {
+                if lsym[k] == plus
+                    break
+                continue
+            }
+            if lsym[k] == plus and lok[k] == O_OTHER {
+                if lmn[k] != comes
+                    return
+                any = true
+            }
+        }
+        if not any
+            return
+        ; the two lines change places
+        copy_line(after, at)
+        lkind[after] = L_LABEL
+        lmn[after] = 0
+        lok[after] = O_NONE
+        lreg[after] = 255
+        lval[after] = 0
+        lsym[after] = plus
+        changed = true
+    }
+
     sub jumps() {
         long i = 0
         while i < count {
+            if lkind[i] == L_LABEL {
+                ^^strtab.Sym pl = lsym[i]
+                if pl.mark & K_ANON != 0 and pl.text[0] == '+'
+                    label_past_branch(i)
+            }
             if lkind[i] == L_INS and lok[i] == O_OTHER {
                 ubyte m = lmn[i]
                 if m == M_JMP {
@@ -1368,6 +1456,8 @@ peep6502 {
                         i++
                         continue
                     }
+                    if bs.mark & K_ANON != 0 and bs.text[0] == '+' and plus_to_jump(i)
+                        continue        ; (once more, with its new target)
                     ; a branch around a jump (64tass makes a branch that is too far a long one)
                     long j = next_live(i)
                     if j < count and lkind[j] == L_INS and lmn[j] == M_JMP and lok[j] == O_OTHER {

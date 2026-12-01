@@ -19,7 +19,8 @@
   `l += value`), a long is shifted by whole bytes with byte moves, loads
   and stores that only a loop's first, pessimistic reading needed are
   dropped in nested loops too, a word counts down to zero with one `dec`
-  most rounds, a test of the top bit is `bit`.
+  most rounds, a test of the top bit is `bit`.  The end of a `for` loop
+  over a word is five cycles shorter each round (sieve 21.97 to 21.26).
 
 ### Added
 

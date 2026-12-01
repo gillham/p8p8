@@ -164,7 +164,11 @@ own it is poor code.  All of the quality comes from the passes that run
 over each subroutine's lines before they are written out:
 
 - **Jumps:** threading, branches around jumps, unreachable code, labels
-  nothing names, a call followed by a return as a jump.
+  nothing names, a call followed by a return as a jump.  A branch to a
+  local label that only jumps on goes where the jump goes (`bne + / inc hi
+  / + / jmp top`: the end of a loop over a word), and a local label moves
+  behind a branch that nobody who comes to it can take (`bne + / lda hi /
+  cmp / + / beq done`).
 - **Forward, with value numbers** for A, X, Y, the cells, plain variables,
   the virtual registers and the scratch pointer: a load of what a register
   already holds goes, a cell that is a copy of a variable is read as the
