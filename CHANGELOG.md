@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.9.0
+
+Level with upstream's master at e901a5a35 (2026-11-30; the library is that
+of e42f04c72, which the two commits since did not change) and the LLVM
+branch at 61da17e5b (2026-11-29; in its library only a comment changed
+since 3ddf18aec).
 
 ### Added
 
