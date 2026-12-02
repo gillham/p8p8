@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.9.1
+
+Level with upstream's master at 18f5e1875 (2026-12-02; the library is that
+of e42f04c72, which upstream has not changed since) and the LLVM branch at
+61da17e5b (2026-11-29).
 
 ### Fixed
 
@@ -32,18 +36,15 @@
   dropped in nested loops too, a word counts down to zero with one `dec`
   most rounds, a test of the top bit is `bit`.  The end of a `for` loop
   over a word is five cycles shorter each round (sieve 21.97 to 21.26).
+- README: where vasm and vlink come from, how they are built, an action
+  that builds them in a GitHub workflow, and what their licence means for
+  a program that is sold.
 
 ### Added
 
 - `make cbench`: the benchmarks of C-Bench-64 that upstream has in Prog8,
   for the C64, built by p8c, by the reference compiler and by Oscar64 where
   it is installed, and timed to the cycle in VICE.
-
-### Changed
-
-- README: where vasm and vlink come from, how they are built, an action
-  that builds them in a GitHub workflow, and what their licence means for
-  a program that is sold.
 
 ## 0.9.0
 
