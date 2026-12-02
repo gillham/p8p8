@@ -134,7 +134,32 @@ layer.
 - The window layer, the per-line scroll modes, shadow and highlight, the
   320 by 448 mode; a PAL header.
 - A controller of six buttons is read, but not tried in the tests.
-- A run on the machine itself.
+- A run on the machine itself.  (BlastEm, which is strict where MAME is
+  not, runs the programs; see below.)
+
+## What an emulator does not show
+
+MAME runs the tests, and it forgives what the machine does not.  The one
+that has bitten: the 68000's `clr` reads its operand before it writes it,
+and the picture chip never answers a read of its data port while it is set
+up for writing, so `clr.w $c00000` stops a real machine, an FPGA one and
+BlastEm, and nothing else.  The library's start cleared the chip's memory
+that way in 0.9.0.  Now:
+
+- the library writes zeros to the chip from a register;
+- the code generator uses `clr` only on the program's own variables: a zero
+  that goes to an address or through a pointer is `move #0,` (as fast on a
+  68000, two bytes longer), on every 68000 machine;
+- `make genesisports` builds programs that write zeros to the chips in
+  every way the language has and looks for a `clr` with a chip's address in
+  the ROMs.  A `clr` through an address register it cannot judge.
+
+BlastEm (`blastem -d prog.gen`, then `c`) is the emulator to try a program
+in before it goes to a machine: it reports such a read instead of going on.
+
+The start clears all of the RAM now (but its last four bytes, where a
+program's exit code goes), not only the part the variables are in: an FPGA
+machine starts with whatever was in its memory.
 
 ## Running unattended
 

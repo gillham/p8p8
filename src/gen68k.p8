@@ -475,6 +475,31 @@ gen68k {
         memo(i, 0)
     }
 
+    ; Is the instruction's memory operand a variable of the program, in RAM?  Not an
+    ; address that is a number, and not a variable that is laid over one: either may be
+    ; a chip's register.
+    sub own_ram(^^ir.Instr i) -> bool {
+        if i.sym == 0
+            return false
+        ^^ir.Var ov = var_of(i.sym)
+        return ov != 0 and ov.kind != ir.V_MEMVAR and ov.kind != ir.V_CONST
+    }
+
+    ; "clr" or "move #0," for a zero that goes to memory.  The 68000's clr reads the
+    ; operand before it writes it, and a chip's register may not take a read lightly:
+    ; the Genesis' picture chip stops the machine when its data port is read while it is
+    ; set up for writing.  So clr is for the program's own variables only; through a
+    ; pointer and at an address it is a move, which is as fast (and two bytes longer).
+    sub zero_op(^^ir.Instr i, ubyte t, bool named) {
+        if named and own_ram(i) {
+            op("clr", t)
+            return
+        }
+        op("move", t)
+        imm(0, t)
+        comma()
+    }
+
     ; for loadx, storex, storezx: the address in a0 and the scaled index in d1
     str index_operand = "(a0,d1.l)    "
 
@@ -2526,7 +2551,7 @@ gen68k {
             }
             ir.OP_STOREZX -> {
                 index_setup(i)
-                op("clr", t)
+                zero_op(i, t, true)
                 memop(i)
                 nl()
             }
@@ -2548,7 +2573,7 @@ gen68k {
             }
             ir.OP_STOREZI -> {
                 base_a0(i.r2)
-                op("clr", t)
+                zero_op(i, t, false)
                 through(i.r2, i.offset)
                 nl()
             }
@@ -2570,13 +2595,13 @@ gen68k {
                     nl()
                 }
                 else {
-                    op("clr", t)
+                    zero_op(i, t, true)
                     memop(i)
                     nl()
                 }
             }
             ir.OP_STOREIM -> {
-                if i.value == 0 and not mem_in_areg(i)
+                if i.value == 0 and not mem_in_areg(i) and own_ram(i)
                     op("clr", t)
                 else {
                     op("move", t)

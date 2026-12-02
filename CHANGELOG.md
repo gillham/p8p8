@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- Genesis: programs showed nothing on a real machine, on an FPGA one
+  (MiSTer) and in BlastEm, though they ran in MAME and RetroArch.  The
+  library's start and its text routines cleared the picture chip's memory
+  with `clr` on the data port; the 68000 reads before it clears, and the
+  chip never answers a read while it is set up for writing.  The library
+  writes the zeros from a register now, and the 68000 code generator (every
+  68000 machine) uses `clr` only on the program's own variables: a zero
+  to an address or through a pointer is `move #0,`.  A program built with
+  0.9.0 has to be built again.  `make genesisports` looks for such a `clr`
+  in built ROMs.  The start also clears all of the RAM.
+
 - C64: a program with floating point could have a variable in a zero page
   cell that the BASIC ROM's float routines write to, and then never end or
   compute nonsense (a loop counter at `$0d` is cleared whenever an integer
