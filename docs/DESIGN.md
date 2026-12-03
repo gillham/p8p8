@@ -255,6 +255,44 @@ so that assembly can use one as a pointer: `irgen.zeropage_registers` gives
 `virtual_registers_zp` before anything is declared, and those 32 bytes are
 not given to variables.
 
+### A walking pointer for `p[i]`
+
+`p[i]` with a word `i` is a 16-bit addition on the 6502, every time.  In a
+`for` loop over `i` the IR generator (`irgen.walker_wanted`, for the 6502
+family only) keeps the element's address in a hidden variable of the
+subroutine instead (`p8w_0`, `p8w_1` for a loop inside such a loop): `p +
+from` before the loop, one step further where the loop takes its next value,
+and each `p[i]` in the body is what that variable points at.  The variable
+asks for the zero page like one with `@zp`, where a pointer is followed as
+it is; outside it the loop is about three cycles a round slower than
+without.
+
+The address is the same number as `p + i` as long as nothing but the loop
+changes `i` and nothing changes `p`.  The loop gets the pointer only where
+that is certain:
+
+- `i` is a `uword` variable or parameter and `p` a pointer or `uword` one,
+  neither memory mapped, and the element is not a struct;
+- nothing in the body assigns to `i` or `p` (`=`, the operators with `=`,
+  `++`, `--`, `swap`, another `for`, several values of a call, `&`), and
+  neither is declared there (a declaration gives its value every round);
+- the body calls nothing but builtin functions that only compute a value
+  (`lsb`, `msb`, `abs`, `min`, `peek` ...) and holds no assembly, label,
+  `goto`, `defer` or subroutine, nor a `return` in a program that has a
+  `defer` (the deferred statements run at the `return`): no other code runs
+  that could assign;
+- nowhere in the program is the address of `i` or of `p` taken, and no
+  assembly names them outside a comment (`typer.address_known`): no pointer
+  that the body writes through was made from where they are.
+
+A write through a pointer can then only reach `i` or `p` by leaving the
+memory it was given, which no compiler here promises anything about (the
+reference compiler makes a variable that is never written a constant by the
+same reasoning).  With a byte for `i` the 6502 has Y for the index, and the
+other processors have index registers or were not measured: they get no
+walking pointer.  `tests/programs/walkptr.p8` has every shape of loop that
+gets one and the ones that must not.
+
 ### The order of the blocks
 
 `main` is first, then the blocks without an address in the order the program

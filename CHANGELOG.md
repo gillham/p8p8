@@ -4,6 +4,11 @@
 
 ### Changed
 
+- 6502: `p[i]` in a `for` loop over a word `i` no longer adds `i` to `p`
+  every time: the loop keeps the element's address in a hidden zero page
+  pointer that steps with `i`, where the body cannot change `p` or `i` (no
+  assignment to them, no call, their addresses taken nowhere).  C-Bench-64's
+  sieve on the C64: 21.26 s before, 18.87 s now.
 - GameTank: a switch of the cartridge's bank takes about 170 cycles (it was
   480), and 12 when the bank is there already.  The routine goes by its
   copy of the bank number at `$01`; `cartbank.always` is the entry that

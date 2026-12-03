@@ -195,12 +195,73 @@ typer {
     sub never_written(^^symtab.Sym s) -> bool {
         if (s.flags & SF_WRITTEN) != 0
             return false
+        return not asm_named(s)
+    }
+
+    sub asm_named(^^symtab.Sym s) -> bool {
         if (s.flags & SF_ASM_LOOKED) == 0 {
             s.flags |= SF_ASM_LOOKED
             if named_in_assembly(s.name)
                 s.flags |= SF_ASM_NAMED
         }
-        return (s.flags & SF_ASM_NAMED) == 0
+        return (s.flags & SF_ASM_NAMED) != 0
+    }
+
+    ; Can anything but the variable's own name reach it: is its address taken somewhere
+    ; in the program, or does assembly name it?  (Not known before mark_writes: yes.)
+    const ubyte M_ADDRESS = 2           ; symtab.Sym.marks: an & of the variable exists
+    const ubyte M_CODE_LOOKED = 4       ; the assembly's code was searched for the name
+    const ubyte M_CODE_NAMED = 8        ; and has it
+    sub address_known(^^symtab.Sym s) -> bool {
+        if not writes_known or (s.marks & M_ADDRESS) != 0
+            return true
+        if (s.marks & M_CODE_LOOKED) == 0 {
+            s.marks |= M_CODE_LOOKED
+            if named_in_assembly_code(s.name)
+                s.marks |= M_CODE_NAMED
+        }
+        return (s.marks & M_CODE_NAMED) != 0
+    }
+
+    ; named_in_assembly, without what is in a comment (from a ; that is not in a text to
+    ; the end of the line: "status flags" there names no variable)
+    sub named_in_assembly_code(^^ubyte name) -> bool {
+        if asm_count >= MAX_ASM
+            return true
+        long nlen = buf.cstr_len(name)
+        uword k = 0
+        while k < asm_count {
+            ^^ast.Node an = asm_nodes[k]
+            ^^ubyte text = an.extra
+            long tlen = an.value as long
+            long i = 0
+            ubyte quote = 0
+            while text != 0 and i + nlen <= tlen {
+                ubyte c = text[i]
+                if c == '\n'
+                    quote = 0
+                else if quote != 0 {
+                    if c == quote
+                        quote = 0
+                }
+                else if c == '"' or c == '\''
+                    quote = c
+                else if c == ';' {
+                    while i < tlen and text[i] != '\n'
+                        i++
+                    continue
+                }
+                else if c == name[0] and buf.bytes_equal(text + i, name, nlen) {
+                    bool before = i == 0 or not is_word_char(text[i - 1]) or text[i - 1] == '_'
+                    bool after = i + nlen == tlen or not is_word_char(text[i + nlen])
+                    if before and after
+                        return true
+                }
+                i++
+            }
+            k++
+        }
+        return false
     }
 
     sub set_written(^^ast.Node t) {
@@ -221,7 +282,14 @@ typer {
                         t = t.next
                     }
                 }
-                ast.N_AUGASSIGN, ast.N_INCDEC, ast.N_FOR, ast.N_ADDROF -> set_written(n.a)
+                ast.N_AUGASSIGN, ast.N_INCDEC, ast.N_FOR -> set_written(n.a)
+                ast.N_ADDROF -> {
+                    set_written(n.a)
+                    if n.a != 0 and n.a.kind == ast.N_IDENT and n.a.extra != 0 {
+                        ^^symtab.Sym taken = n.a.extra
+                        taken.marks |= M_ADDRESS
+                    }
+                }
                 ast.N_SWAP -> {
                     set_written(n.a)
                     set_written(n.b)

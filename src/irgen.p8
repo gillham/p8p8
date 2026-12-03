@@ -49,6 +49,17 @@ irgen {
     ^^ubyte[MAX_LOOPS] continue_labels
     ubyte loop_depth = 0
 
+    ; Walking pointers (walker_open): for loops in whose body p[i] is where the variable
+    ; walk_name points, which steps with the loop variable.
+    const ubyte MAX_WALKERS = 4
+    ^^symtab.Sym[MAX_WALKERS] walk_var      ; the loop variable
+    ^^symtab.Sym[MAX_WALKERS] walk_base     ; the pointer
+    ^^ubyte[MAX_WALKERS] walk_name          ; the hidden variable with the element's address
+    long[MAX_WALKERS] walk_size             ; of an element
+    ubyte walk_count = 0
+    ^^ast.Node walk_found = 0               ; walk_scan: the first p[i] of the body
+    bool walk_bad = false                   ; walk_scan: something in the body rules it out
+
     ; interned string literals
     struct IString {
         ^^IString next
@@ -3342,6 +3353,19 @@ irgen {
         uword pr
         ubyte pt
         long first = 0
+        if walk_count != 0 and base.kind == ast.N_IDENT and base.op != resolver.R_FIELDREF and base.extra != 0
+                and index.kind == ast.N_IDENT and index.op != resolver.R_FIELDREF and index.extra != 0 {
+            ; in a loop that has a walking pointer for this element
+            ubyte w = walk_count
+            while w != 0 {
+                w--
+                if walk_base[w] == base.extra and walk_var[w] == index.extra and walk_size[w] == elemsize {
+                    uword wpr = ir.new_reg(ir.T_POINTER)
+                    void ir.emit_rm(chunk, ir.OP_LOADM, ir.T_POINTER, wpr, walk_name[w], 0)
+                    return wpr, 0
+                }
+            }
+        }
         if base.kind == ast.N_IDENT and base.op == resolver.R_FIELDREF and types.is_array(base.type) {
             ; a field that is an array: its elements are in the struct, from the field's place on
             pr, first = field_address(base)
@@ -4361,11 +4385,20 @@ irgen {
             void ir.emit_m(chunk, ir.OP_STOREZM, lvt, lvname, lvoff)
         else
             void ir.emit_im(chunk, ir.OP_STOREIM, lvt, truncate(first, lvt), lvname, lvoff)
+        ubyte cwalk = 255
+        if walker_wanted(n, lv, lvt, signed)
+            cwalk = walker_open(lv, false, 0, truncate(first, lvt))
         label(top)
         push_loop(done, next)
         statements(n.c)
         pop_loop()
-        label(next)
+        if cwalk != 255 {
+            walk_count--
+            label(next)
+            walker_step(cwalk, stride)
+        }
+        else
+            label(next)
         if stride == 1
             void ir.emit_m(chunk, ir.OP_INCM, lvt, lvname, lvoff)
         else if stride == -1
@@ -4380,6 +4413,219 @@ irgen {
         void ir.emit_t(chunk, ir.OP_BSTNE, top)
         label(done)
         return true
+    }
+
+    ; ---- a walking pointer for p[i] in a for loop over i ----
+    ;
+    ; "for i in a to b" with p[i] in its body: each p[i] adds i to p.  On the 6502
+    ; that is a 16-bit addition for every use.  Where it is certain that the body
+    ; changes neither p nor i, a hidden variable of the subroutine holds the element's
+    ; address instead: p + a before the loop, and one element further wherever the loop
+    ; goes on to its next i.  (A variable and not a register: it asks for the zero page,
+    ; where the 6502 follows a pointer as it is.  Loops of one subroutine that are not
+    ; inside each other use the same one.)
+    ; The address is the same number then, every time round: i changes only by the loop's
+    ; own step and p not at all.
+    ;
+    ; The body changes neither when all of this holds (walker_open):
+    ; - i is a uword variable or parameter of the program, p a pointer or uword one;
+    ;   neither is at a fixed address;
+    ; - nothing in the body assigns to either of them (=, an operator with =, ++, --,
+    ;   swap, a for loop, several values from a call, &);
+    ; - the body calls nothing but builtin functions that only compute, and has no
+    ;   assembly, label, goto, defer or subroutine in it: no other code runs meanwhile
+    ;   that could assign to them;
+    ; - no & of either exists anywhere in the program and no assembly names them: so no
+    ;   pointer that the body writes through was made from their addresses.
+    ; What is left is a write through a pointer that lands on p or i without their
+    ; address having been asked for: outside an array or buffer of the program.
+    ;
+    ; With a byte for i the 6502 has its Y register for the index, and for the other
+    ; processors nothing was measured: neither gets a walking pointer.
+
+    sub walker_pure(^^ast.Node callee) -> bool {
+        if callee == 0 or callee.kind != ast.N_IDENT or callee.extra == 0
+            return false
+        ^^symtab.Sym cs = callee.extra
+        if cs.kind != symtab.K_BUILTIN
+            return false
+        ^^ubyte nm = cs.name
+        return strings.compare(nm, "abs") == 0 or strings.compare(nm, "sgn") == 0
+            or strings.compare(nm, "lsb") == 0 or strings.compare(nm, "msb") == 0
+            or strings.compare(nm, "lsw") == 0 or strings.compare(nm, "msw") == 0
+            or strings.compare(nm, "mkword") == 0 or strings.compare(nm, "mklong") == 0
+            or strings.compare(nm, "mklong2") == 0 or strings.compare(nm, "min") == 0
+            or strings.compare(nm, "max") == 0 or strings.compare(nm, "clamp") == 0
+            or strings.compare(nm, "len") == 0 or strings.compare(nm, "sizeof") == 0
+            or strings.compare(nm, "offsetof") == 0 or strings.compare(nm, "peek") == 0
+            or strings.compare(nm, "peekw") == 0 or strings.compare(nm, "peekbool") == 0
+    }
+
+    sub walker_plain(^^symtab.Sym s) -> bool {
+        return s != 0 and (s.kind == symtab.K_VAR or s.kind == symtab.K_PARAM) and not is_split(s)
+            and not typer.address_known(s)
+    }
+
+    ; looks through the body: sets walk_bad for what rules a walking pointer out, and
+    ; walk_found to the first p[lv] that could have one
+    sub walk_scan(^^ast.Node n, ^^symtab.Sym lv) {
+        while n != 0 and not walk_bad {
+            when n.kind {
+                ast.N_ASM, ast.N_LABEL, ast.N_GOTO, ast.N_ONGOTO, ast.N_DEFER, ast.N_SUB, ast.N_ASMSUB, ast.N_EXTSUB -> {
+                    walk_bad = true
+                    return
+                }
+                ast.N_RETURN -> {
+                    ; the deferred statements run here, inside the loop
+                    if program_defers {
+                        walk_bad = true
+                        return
+                    }
+                }
+                ast.N_CALL -> {
+                    if not walker_pure(n.a) {
+                        walk_bad = true
+                        return
+                    }
+                }
+                ast.N_INDEX -> {
+                    ^^ast.Node wb = n.a
+                    ^^ast.Node wi = n.b
+                    if walk_found == 0 and wb != 0 and wi != 0 and wi.next == 0
+                            and wb.kind == ast.N_IDENT and wb.op != resolver.R_FIELDREF
+                            and wi.kind == ast.N_IDENT and wi.op != resolver.R_FIELDREF and wi.extra == lv {
+                        ^^symtab.Sym ws = wb.extra
+                        if walker_plain(ws) and (types.is_pointer(ws.type) or ws.type == types.T_UWORD)
+                                and not far_address(wb) and n.type != 0 and not is_struct(n.type)
+                            walk_found = n
+                    }
+                }
+            }
+            walk_scan(n.a, lv)
+            walk_scan(n.b, lv)
+            walk_scan(n.c, lv)
+            walk_scan(n.d, lv)
+            n = n.next
+        }
+    }
+
+    sub walk_is(^^ast.Node t, ^^symtab.Sym s1, ^^symtab.Sym s2) -> bool {
+        return t != 0 and t.kind == ast.N_IDENT and t.extra != 0 and (t.extra == s1 or t.extra == s2)
+    }
+
+    ; does something in these statements assign to one of the two variables?  (The
+    ; places are those of typer.mark_written; a call that changes an argument is not
+    ; among the calls walk_scan lets through.)
+    sub walk_writes(^^ast.Node n, ^^symtab.Sym s1, ^^symtab.Sym s2) -> bool {
+        while n != 0 {
+            when n.kind {
+                ast.N_ASSIGN -> {
+                    ^^ast.Node t = n.a
+                    while t != 0 {
+                        if walk_is(t, s1, s2)
+                            return true
+                        t = t.next
+                    }
+                }
+                ast.N_AUGASSIGN, ast.N_INCDEC, ast.N_FOR, ast.N_ADDROF -> {
+                    if walk_is(n.a, s1, s2)
+                        return true
+                }
+                ast.N_SWAP -> {
+                    if walk_is(n.a, s1, s2) or walk_is(n.b, s1, s2)
+                        return true
+                }
+                ast.N_VARDECL -> {
+                    ; declared in the body: it gets its value there, every round
+                    if s1.decl == n or s2.decl == n
+                        return true
+                    ^^ast.Node id = n.c
+                    while id != 0 {
+                        if walk_is(id, s1, s2)
+                            return true
+                        id = id.next
+                    }
+                }
+            }
+            if walk_writes(n.a, s1, s2) or walk_writes(n.b, s1, s2) or walk_writes(n.c, s1, s2) or walk_writes(n.d, s1, s2)
+                return true
+            n = n.next
+        }
+        return false
+    }
+
+    ; Does this for loop get a walking pointer?  Then walk_found is the p[i] it is for.
+    sub walker_wanted(^^ast.Node n, ^^symtab.Sym lv, ubyte lvt, bool signed) -> bool {
+        if cursub == 0 or walk_count >= MAX_WALKERS or lvt != ir.T_WORD or signed or lv.type != types.T_UWORD
+            return false
+        if not checker.for_6502() or importer.z80 or not walker_plain(lv)
+            return false
+        walk_found = 0
+        walk_bad = false
+        walk_scan(n.c, lv)
+        if walk_bad or walk_found == 0
+            return false
+        ^^symtab.Sym ws = walk_found.a.extra
+        if ws == lv or walk_writes(n.c, lv, ws)
+            return false
+        return true
+    }
+
+    ; the hidden variable gets p + first * (an element's size), first being a register
+    ; of the loop variable's type (in_reg) or the constant cfirst; the loop's body comes
+    ; next.  Gives the walker's number.
+    sub walker_open(^^symtab.Sym lv, bool in_reg, uword first, quad cfirst) -> ubyte {
+        ^^ast.Node use = walk_found
+        long esize = types.size_of(use.type)
+        if esize == 0
+            esize = 1
+        buf.clear(nb)
+        buf.add_str(nb, cursub.name)
+        buf.add_str(nb, ".p8w_")
+        buf.add_long(nb, walk_count)
+        buf.add_byte(nb, 0)
+        ^^ubyte wname = strtab.intern_cstr(nb.data)
+        if find_var(wname) == 0 {
+            ^^ir.Var wv = ir.add_var(prog, ir.V_VAR, wname, "uword", 0)
+            wv.zp = "PREFER_ZEROPAGE"
+            wv.noprefix = true
+        }
+        uword pr
+        ubyte pt
+        pr, pt = expression(use.a)
+        pr = convert(pr, pt, ir.T_POINTER, false)
+        uword wr = ir.new_reg(ir.T_POINTER)
+        void ir.emit_rr(chunk, ir.OP_LOADR, ir.T_POINTER, wr, pr)
+        if in_reg {
+            uword fcopy = ir.new_reg(ir.T_WORD)
+            void ir.emit_rr(chunk, ir.OP_LOADR, ir.T_WORD, fcopy, first)
+            fcopy = convert(fcopy, ir.T_WORD, ir.T_POINTER, false)
+            if esize != 1
+                void ir.emit_ri(chunk, scale_op(), address_irt, fcopy, esize)
+            void ir.emit_rr(chunk, ir.OP_ADDR, ir.T_POINTER, wr, fcopy)
+        }
+        else if cfirst != 0
+            void ir.emit_ri(chunk, ir.OP_ADD, ir.T_POINTER, wr, ((cfirst as long) * esize) & $ffff)
+        void ir.emit_rm(chunk, ir.OP_STOREM, ir.T_POINTER, wr, wname, 0)
+        walk_var[walk_count] = lv
+        walk_base[walk_count] = use.a.extra
+        walk_name[walk_count] = wname
+        walk_size[walk_count] = esize
+        walk_count++
+        return walk_count - 1
+    }
+
+    ; the loop goes on to its next value: stride elements further
+    sub walker_step(ubyte w, quad stride) {
+        long by = (stride as long) * walk_size[w]
+        if by == 1
+            void ir.emit_m(chunk, ir.OP_INCM, ir.T_WORD, walk_name[w], 0)
+        else if by == -1
+            void ir.emit_m(chunk, ir.OP_DECM, ir.T_WORD, walk_name[w], 0)
+        else if by > 0
+            void ir.emit_im(chunk, ir.OP_ADDIM, ir.T_WORD, by & $ffff, walk_name[w], 0)
+        else
+            void ir.emit_im(chunk, ir.OP_SUBIM, ir.T_WORD, (-by) & $ffff, walk_name[w], 0)
     }
 
     sub forstmt(^^ast.Node n) {
@@ -4430,6 +4676,16 @@ irgen {
             tr, tt = expression(iter.b)
             tr = convert(tr, tt, lvt, types.is_signed(iter.b.type))
             void ir.emit_rm(chunk, ir.OP_STOREM, lvt, fr, lvname, lvoff)
+            ubyte rwalk = 255
+            if walker_wanted(n, lv, lvt, signed) {
+                bool fok
+                quad fv
+                fok, fv = typer.const_eval(iter.a)
+                if fok
+                    rwalk = walker_open(lv, false, 0, truncate(fv, lvt))
+                else
+                    rwalk = walker_open(lv, true, fr, 0)
+            }
             ; an empty range runs no iteration: from > to when counting up
             if stride > 0
                 void ir.emit_rrt(chunk, reg_branch_op(token.T_GT, signed), lvt, fr, tr, done)
@@ -4439,6 +4695,8 @@ irgen {
             push_loop(done, next)
             statements(n.c)
             pop_loop()
+            if rwalk != 255
+                walk_count--
             label(next)
             ; the last value was done when the variable equals the end
             uword cur = ir.new_reg(lvt)
@@ -4453,6 +4711,8 @@ irgen {
                 void ir.emit_im(chunk, ir.OP_ADDIM, lvt, stride, lvname, lvoff)
             else
                 void ir.emit_im(chunk, ir.OP_SUBIM, lvt, -stride, lvname, lvoff)
+            if rwalk != 255
+                walker_step(rwalk, stride)
             jump(top)
             label(done)
             return
