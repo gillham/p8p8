@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- GameTank: a switch of the cartridge's bank takes about 170 cycles (it was
+  480), and 12 when the bank is there already.  The routine goes by its
+  copy of the bank number at `$01`; `cartbank.always` is the entry that
+  does not.  The far call no longer saves X around it, and `xcartbank`,
+  the first version of the routine in Prog8, is gone from `syslib.p8`.
+
 ## 0.9.1
 
 Level with upstream's master at 18f5e1875 (2026-12-02; the library is that
