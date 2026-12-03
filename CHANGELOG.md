@@ -15,8 +15,11 @@
   and sprites from a sheet with a transparent colour, drawn by DMA jobs),
   `mega65_audio` (the four SIDs' twelve voices as `tone` and `noise`, the
   sample channels), `mega65_files` (a file of the SD card to any address,
-  by the hypervisor).  `mega65_tiles` scrolls over a map larger than the
-  picture.  In `syslib`:
+  by the hypervisor), `mega65_music` (a song and effects from tables, at
+  one speed on PAL and NTSC), `mega65_random`.  `mega65_tiles` scrolls
+  over a map larger than the picture; it and `mega65_fb` write strings
+  and numbers.  `mega65.await_frame` and `await_ticks` are a game loop's
+  wait.  In `syslib`:
   `mega65.on_vblank`, `mega65.frames`, `wait_frame`, `wait_frames`,
   `is_ntsc`, `screen_off`, `screen_on`, and the names of the DMA
   controller's, the arithmetic unit's and the hypervisor's registers.
