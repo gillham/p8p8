@@ -886,7 +886,8 @@ window and calls the support code only when it is not (20,000 calls: 150
 jiffies; 398 through the general routine; 76 for a plain call).
 
 The MEGA65 has the same arrangement with its own memory: the overlays are
-kept from `overlay_store` on ($40000, bank 4) and the DMA controller copies
+kept from `overlay_store` on ($8000000, the attic RAM; $40000, bank 4, works
+the same for a machine without it) and the DMA controller copies
 one into the window at $a000-$bfff (`overlay_dma.asm`).  Nothing is banked
 or mapped, so the ROM stays where it is.
 

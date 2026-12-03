@@ -94,6 +94,7 @@ Which suite after which change (see the Makefile for all of them):
 | 68000 code generator | `make qemucmp` (needs vasmm68k_mot, vlink, qemu-system-m68k), `make amigacmp`, `make amigacmp500` (vamos), `make coppercmp`, `make amigacmpfloat` (Copperline) |
 | 8086 code generator | `make doscmp`, `make dosexecmp`; floats: `make dossoftcmp`, `make dosnofpucmp` (need nasm and dosbox-x) |
 | the 45GS02 code (`-target mega65`) | `make emucmp65` (needs xmega65; 6502 code against 45GS02 code on the MEGA65) |
+| the MEGA65's library (`lib/targets/mega65`) | `make m65lib`, and `make emucmp65` |
 | assembly by hand with long addresses | `make farcheck` (x16emu, xscpu64, xmega65) |
 | what programs draw | `GFXCMP_CODEGEN=own make gfxcmp` |
 | the Apple II's library (`lib/targets/appleii`) | `make a2cmp` (bobbin); its `diskio`: `make a2dos A2DOS33=<a DOS 3.3 disk image>`; the `prodos` target: `make a2prodos A2PRODOS=<a ProDOS disk image>` |

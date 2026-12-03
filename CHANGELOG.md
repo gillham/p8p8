@@ -2,7 +2,28 @@
 
 ## Unreleased
 
+### Added
+
+- MEGA65: the first modules for games.  `mega65_dma` (copies and fills by
+  the DMA controller with a transparent value, steps on either side and
+  lists of jobs), `mega65_palette` (colours, tables of them, dimmed for
+  fades, the four palettes), `mega65_tiles` (a screen of 40 or 80 columns
+  of full colour tiles and text, with flips), `mega65_sprites` (the eight
+  sprites in 16 colours, any height, pictures anywhere in chip RAM),
+  `mega65_input` (joysticks and keys as two pads, with the GameTank
+  library's names).  In `syslib`:
+  `mega65.on_vblank`, `mega65.frames`, `wait_frame`, `wait_frames`,
+  `is_ntsc`, `screen_off`, `screen_on`, and the names of the DMA
+  controller's, the arithmetic unit's and the hypervisor's registers.
+  `lib/docs/mega65_sdk.md` describes them.
+
 ### Changed
+
+- MEGA65: overlays are kept in the attic RAM (from `$8000000`), not in
+  banks 4 and 5, which are the picture's now.  A machine without attic RAM
+  needs `overlay_store = $40000` in the target file.
+- MEGA65: a program runs at 40 MHz whatever BASIC's `SPEED` was, and the
+  speed, the interrupt vector and Z are put back at its end.
 
 - 6502: `p[i]` in a `for` loop over a word `i` no longer adds `i` to `p`
   every time: the loop keeps the element's address in a hidden zero page
@@ -14,6 +35,19 @@
   copy of the bank number at `$01`; `cartbank.always` is the entry that
   does not.  The far call no longer saves X around it, and `xcartbank`,
   the first version of the routine in Prog8, is gone from `syslib.p8`.
+
+### Fixed
+
+- MEGA65: `txt.setchr`, `setclr`, `setcc`, `getchr`, `getclr`, the four
+  scrolls and the fills are right in every screen of the KERNAL's (40 by
+  25, 80 by 25, 80 by 50): they take the screen's place and width from the
+  picture chip.  `txt.width()` and `txt.height()` were one too small.
+- MEGA65: `sys.set_irq` and `sys.set_rasterirq` left the interrupt with
+  three pulls where this KERNAL pushes five, went on to an address of one
+  ROM version, and `sys.restore_irq` turned off the raster interrupt that
+  this KERNAL's clock and keyboard hang on.  A handler that returns false
+  now tells the picture chip that its interrupt was seen to.
+- MEGA65: `cbm.COLOR` is `$f1`.
 
 ## 0.9.1
 

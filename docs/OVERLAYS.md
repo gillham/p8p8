@@ -197,7 +197,7 @@ An overlay that does not fit is an error from the assembler that names it:
 | Commander X16 (`-target cx16`, also `-cpu 65816`) | RAM bank n of high memory | $a000-$bfff, by choosing the bank | 8 KB |
 | C64 (`-target c64`) | a RAM Expansion Unit | $c000-$cfdf, copied in | 4 KB |
 | C128 (`-target c128`) | a RAM Expansion Unit | $b000-$bfff, copied in | 4 KB |
-| MEGA65 (`-target mega65`) | memory from $40000 on (banks 4 and 5) | $a000-$bfff, copied in by DMA | 8 KB |
+| MEGA65 (`-target mega65`) | the attic RAM, from $8000000 on | $a000-$bfff, copied in by DMA | 8 KB |
 | GameTank (`-target gametank`) | bank n of the cartridge, 128 to 254 | $8000-$bfff, by choosing the bank | 16 KB |
 | NES with the MMC1 (`-target nesmmc1`) | bank n-1 of the cartridge, n from 1 to 15 | $8000-$bfff, by choosing the bank | 16 KB less 16 bytes |
 | SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
@@ -250,9 +250,13 @@ the REU from its start; a gap in the numbers is a gap there.
 **MEGA65.**  As on the C64, with the machine's own memory in place of an
 REU: `game.prg` is the program, and the first call into an overlay reads
 `game.non` from drive 8.  Nothing is banked or mapped, so the ROM is where
-it always is.  The main program has up to $a000.  Sixteen overlays fit in
-banks 4 and 5; a program that keeps data of its own there has to stay clear
-of them.
+it always is.  The main program has up to $a000.  The sixteen overlays
+are kept in the first 128 KB of the attic RAM ($8000000 to $801ffff); a
+program that keeps data of its own in the attic RAM starts above them.  A
+machine without attic RAM (a core on a Nexys board) cannot run a program
+with overlays built for this target; the target file's `overlay_store` is
+the one line that says where they are kept ($40000, banks 4 and 5, is the
+other place that works).
 
 **GameTank.**  Overlay n is bank n of the cartridge, so the numbers are 128
 to 254; the main program is in the fixed bank (255) at $c000.  `p8c` writes
