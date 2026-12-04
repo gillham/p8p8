@@ -1,0 +1,49 @@
+-- overlays
+  overlay   1
+  overlay   2
+main first 42 second first 1238 2
+1234 3000000 true the title
+77 3825 102
+-- words
+  overlay   1
+  overlay   2
+1296 14677 33340 8616
+-- subs
+  overlay   1
+  overlay   2
+  overlay   3
+hello 42 54 report 4 20 12 210
+-- listed
+  overlay   1
+  overlay   2
+listed 42 123 report 7 5
+-- data
+  overlay   2
+  overlay   3
+data in the overlay a literal too 15 2000 14 in main memory
+-- named
+  overlay   2
+  overlay   3
+  overlay   5
+named constants 343 42 5
+-- calls
+  overlay   1
+  overlay   2
+  overlay   3
+  overlay   4
+  overlay   5
+calls true 115 15129 210004 truefalse
+820 610 21 15129 4242 15129
+110 6 77 88 0 1126
+-- ovfloats
+  overlay   1
+  overlay   2
+floats 3.5 13.066371 2
+-- calls, without overlays
+calls true 115 15129 210004 truefalse
+820 610 21 15129 4242 15129
+110 6 77 88 0 1126
+-- calls, not optimised
+calls true 115 15129 210004 truefalse
+820 610 21 15129 4242 15129
+110 6 77 88 0 1126

@@ -959,7 +959,9 @@ values and the strings that follow in the assembly stay with the program.
 A `.cerror` at the end refuses a block that lies where the program is.
 
 Not there: an overlay of more than the window, code of the library in an
-overlay, overlays in an IR file (`-ir` does not write the directive).
+overlay, overlays in an IR file (`-ir` does not write the directive).  (All
+of the above is the 6502 generator's; the Z80's overlays are described
+with the Z80, below.)
 Assembly in an overlay block that calls another overlay by its label is not
 seen by the compiler.  `make overlaycheck` runs programs in x64sc and x128
 with an REU, in xmega65 (as 45GS02 and as 6502 code), and three programs in x16emu, as
@@ -1052,6 +1054,55 @@ to the port to a file, so the BASIC line and the tape file are part of
 every run.  78 the same, none different.  `make zxscreen` reads back what
 the screen routines drew.  MAME needs the Spectrum's ROM, which is not
 part of the repository (`ZX_ROMS`).
+
+`zxspectrum128` is the same machine with more memory (the 128, the +2 and
+the +3), made from `zxspectrum` by `base`: the program at $6000 with a stack
+of its own (BASIC's, below the program, has some 700 bytes left there), and
+overlays.  The two targets' `textio` and `zx` are one file each in the Z80
+machines' library (`shared_zx_textio.p8`, `shared_zx.p8`).
+
+**Overlays on the Z80** (`genz80`, "overlays") are done differently from the
+6502's.  `overlay_prepare` gives every subroutine its overlay as there.  An
+overlay is a section of the one assembly file, `p8ov_N`, with the window's
+address as its `org`: z80asm writes such a section as a file of its own
+(`name_p8ov_N.bin`), so the assembler runs once.  The main program is the
+section `code_user`, which has no address of its own and so follows the
+first lines in the main file.  While the code is written nothing knows
+about overlays but `section()`, which names the section of each subroutine
+and block.  When all the text is there, `overlay_finish` goes over it line
+by line and looks every name up among the overlays' subroutines (the name
+itself and `p8e` + name, the way in with arguments in registers): where it
+is not being defined and is not the target of a `call`, `jp` or `jr` in
+the same overlay, it gets `p8t` in front, the name of a stub.  So a call
+from outside, an address taken, an array of addresses and assembly of the
+library or the program are all the same case.  The stubs that something
+named are written before the variables: `call p8ov_call`, the overlay's
+bank, the subroutine's address.  `p8ov_call` is the target's
+(`overlay_call`): it takes its two operands from behind the call, brings
+the bank to $c000 when it is not there, calls, and puts back the bank that
+was there, keeping A, HL, DE and the flags both ways (BC is free at a
+call).  The address it calls is written into its own `call` instruction;
+a second call comes only after the first has used it.  A call out of an
+overlay is a plain call.  The bank that is chosen is read from the ROM's
+copy of the port ($5b5c), which is also what a program's own choice of a
+bank writes, so the two agree without a variable.
+
+The target's `overlay_load` lines come after its first instructions: they
+test for the banks (a byte written to bank 1 must not show in bank 0) and
+load each overlay of `p8ov_table` (bank, length) with the ROM's LD_BYTES.
+`tap_file` puts the overlays' files after the program as blocks without
+headers, in the table's order.  `overlay_banks` maps overlays 1 to 5 to
+banks 1, 3, 4, 6 and 7, so that a source with `%overlay 2` builds here as
+anywhere (bank 2 is the memory at $8000).  A program with floats is linked
+by zcc, where the overlays are sections with an address just the same; the
+target's `zcc_platform` has no `-create-app`, so p8c makes the tape, and
+bounds the C library's heap below $c000.  `z80_memory` in `main.p8` reads
+the assembler's map: the main program with its variables must end below
+the window and an overlay must fit, and `-meminfo` prints the numbers.
+`make zxoverlay` runs the six programs of `make overlaycheck` and two of
+its own (`tests/zxoverlay`: recursion from one overlay into another,
+pointers, results of every size, a bank of data, floats) on MAME's +2,
+loaded from their tapes.
 
 For the front end and the IR a Z80 machine follows llvm16's rules
 (`importer.family`): 16-bit addresses, register numbers used again in

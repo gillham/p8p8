@@ -4,6 +4,16 @@
 
 ### Added
 
+- `-target zxspectrum128`: the ZX Spectrum 128, +2 and +3, and overlays on
+  a Z80 machine.  `%overlay 1` to `%overlay 5` put code into the RAM banks
+  beyond 64 KB (banks 1, 3, 4, 6 and 7, 16 KB each), which are at $c000
+  while their code runs; the program itself is at $6000 with a stack of its
+  own.  The tape file has the overlays after the program, and the program
+  loads them into their banks when it starts (on a 48K machine it says that
+  it needs a 128).  Floats work with overlays.  `zx128` chooses a bank for
+  a program's data.  `-meminfo` reports a Z80 program too, and
+  `-nooverlays` builds it in one piece.  On MAME's +2: `make zxoverlay`
+  (the X16's overlay test programs and two more), `make zx128cmp`.
 - `-target zxspectrum`: the Sinclair ZX Spectrum (48K).  The program is a
   tape file (`.tap`) with a BASIC line in front that loads and starts it:
   `LOAD ""`.  Text of 32 by 24 characters drawn into the picture with a

@@ -1,4 +1,5 @@
--- MAME's script for tests/zxrun.sh: types LOAD "" and starts the tape, writes what the
+-- MAME's script for tests/zxrun.sh: types LOAD "" (or what ZX_KEYS has: ENTER at the
+-- menu of a 128) and starts the tape, writes what the
 -- program sends to port $3f to the file that ZX_OUT names, and stops MAME when the
 -- program writes to port $bf (or after ZX_SECONDS seconds of the machine's time, with
 -- the text "(not ended)" at the end).
@@ -20,7 +21,8 @@ emu.register_periodic(function()
     local t = manager.machine.time:as_double()
     if not typed and t >= 3 then
         typed = true
-        manager.machine.natkeyboard:post('j""\n')
+        local keys = (os.getenv("ZX_KEYS") or 'j""\\n'):gsub("\\n", "\n")
+        manager.machine.natkeyboard:post(keys)
         for tag, c in pairs(manager.machine.cassettes) do c:play() end
     end
     if ended or t >= limit then

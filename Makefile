@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	zxcmp zxscreen m65lib genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	zxcmp zxscreen zx128cmp zxoverlay m65lib genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -813,6 +813,15 @@ zxcmp:	$(P8P8)
 # make zxscreen: the screen, the colours, the pixels and the clock of the zxspectrum target
 zxscreen:	$(P8P8)
 	@tests/zxscreen.sh $(P8P8) | diff -u tests/expected/zxscreen.txt - && echo "zx spectrum screen: as expected"
+
+# make zx128cmp: make zxcmp for the zxspectrum128 target, on MAME's +2 (specpls2)
+zx128cmp:	$(P8P8)
+	@Z80CMP_MACHINE=zxspectrum128 tests/z80cmp.sh $(P8P8) $(wildcard tests/programs/*.p8 tests/conformance/*.p8 tests/z80/*.p8)
+
+# make zxoverlay: programs with overlays (%overlay n) on the ZX Spectrum 128, loaded from
+# their tape files and run in MAME's +2
+zxoverlay:	$(P8P8)
+	@tests/zxoverlay.sh $(P8P8) | diff -u tests/expected/zxoverlay.txt - && echo "zx spectrum overlays: as expected"
 
 # make trs80screen: the screen routines of the TRS-80 targets, on the three models
 trs80screen:	$(P8P8)

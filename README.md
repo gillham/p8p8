@@ -52,7 +52,9 @@ The command is `p8c`.
   `LOAD ""` loads and starts: text of 32 by 24 in colours, the keys, the
   ROM's clock, pixels, the border and the speaker (module `zx`); no files
   yet.  The test programs print in MAME's Spectrum what they print on the
-  host.
+  host.  `-target zxspectrum128` is for the 128, the +2 and the +3: code
+  with `%overlay n` is in the RAM banks beyond 64 KB, loaded from the same
+  tape file, and the `zx128` module chooses banks for data.
 - For the 6809 there is a first code generator: `-target coco2` and
   `-target coco3` build a Color Computer program (a DECB file for `LOADM`
   and `EXEC`) with lwasm of lwtools, and `-target sim6809` one for a bare
@@ -394,7 +396,7 @@ Options p8p8 has that the reference compiler does not:
 | `-noimage` | on a machine whose program file is the image of a whole cartridge (the GameTank: a 2 MB `.gtr`): write the program alone (a `.bin`) |
 | `-nooverlays` | take no notice of `%overlay`: the program is built in one piece, as on a machine without overlays |
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
-| `-meminfo` | after a 6502 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
+| `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |
 | `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable.  `p8size` reads it (see below) |
 | `-libpath` | print the library directory that is used |
@@ -566,6 +568,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
 | `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
 | `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
+| `make zx128cmp`, `make zxoverlay` | the same programs built for `zxspectrum128` on MAME's +2 (`specpls2`, whose ROMs `ZX_ROMS` must have too), and programs with overlays in its RAM banks |
 | `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
 | `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |
 | `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |

@@ -159,7 +159,7 @@ trs80gp variants are made this way.
 
 `cpu = z80` makes the target a Z80 machine: p8p8's Z80 code generator
 writes the program (assembly for z88dk's z80asm), and none of the 6502 keys
-above apply.  `cpm`, `trs80`, `trs80m4` and `zxspectrum` are such targets.  The routines are lines of
+above apply.  `cpm`, `trs80`, `trs80m4`, `zxspectrum` and `zxspectrum128` are such targets.  The routines are lines of
 assembly that end by returning; a line that ends with a colon is a label.
 `tests/z80/trs80gp.properties` is a target file of one's own made from
 `trs80`: its console also prints, and its end stops the emulator, which is
@@ -169,7 +169,7 @@ how the tests see what a program does in trs80gp.  The keys it reads:
 |-----|---------|
 | `load_address` | where the program begins (`$0100` for CP/M) |
 | `output_extension` | of the program file (`.com`, `.cmd`, `.tap`) |
-| `output_format` | `cmd`: a TRS-80 command file (load records and a start address), which p8c makes of the assembler's plain image; `tap`: a ZX Spectrum tape file, the plain image behind a BASIC program of one line that makes room for it (`CLEAR` to the load address less one), loads it and calls it; without it the plain image |
+| `output_format` | `cmd`: a TRS-80 command file (load records and a start address), which p8c makes of the assembler's plain image; `tap`: a ZX Spectrum tape file, the plain image behind a BASIC program of one line that makes room for it (`CLEAR` to the load address less one), loads it and calls it, and after it the overlays as blocks without headers; without it the plain image |
 | `startup_code` | the first instructions, when the machine needs any: where the stack is (`\n` between lines) |
 | `stack_size` | the program gets a stack of its own of this many bytes (the TRS-80, whose DOS calls a program on a small stack) |
 | `exit_code` | how the program ends; `sys.exit` comes here too |
@@ -182,6 +182,10 @@ how the tests see what a program does in trs80gp.  The keys it reads:
 | `wait_jiffy` | a routine that takes a 60th of a second, for `sys.wait` (without it there is no wait) |
 | `ticks` | a routine: HL = the clock in 60ths of a second (without it `sys.ticks()` is 0) |
 | `command_line` | a routine: HL = the command line, a text that ends with 0 (without it there are no arguments).  With it the program has a word `p8_entry_hl`, for what the first instructions are given, and 82 bytes at `p8_line` to copy a line to |
+| `overlay_window_start`, `overlay_window_end` | (optional) where an overlay's code is while it runs; with `overlay_call` this gives the machine overlays (`%overlay n`).  Each overlay is a section of the assembly at that address, which the assembler writes as a file of its own |
+| `overlay_call` | lines that are part of a program with overlays: the routine `p8ov_call`, which every call into an overlay from outside it goes through.  It is called from a stub of six bytes (`call p8ov_call`, a byte with the overlay's bank, the subroutine's address) and has to keep A, HL and DE both ways |
+| `overlay_load` | (optional) lines after the first instructions of a program with overlays: what brings the overlays into their memory.  The table `p8ov_table` has a byte with the bank and a word with the length for each, and a 0 at its end |
+| `overlay_banks` | (optional) the bank of each overlay, the first for overlay 1 (`1, 3, 4, 6, 7`): the number in the stubs and the table, and as many overlays as the machine has.  Without it overlay n is bank n |
 | `run_command` | what `-run` runs, with `{file}` for the program (p8p8) |
 | `zcc_platform` | z88dk's platform for a program with floats, which `zcc` links (`+cpm`) |
 | `library` | for a Z80 machine the target's own directory is searched before it: `trs80` has its own `textio.p8` and takes the rest from `../z80` |

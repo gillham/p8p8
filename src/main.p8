@@ -837,7 +837,7 @@ main {
         out.nl()
         out.puts("  -overlayinfo   for a 6502 machine: list the blocks and main's subroutines with their sizes, and what stands against moving each into an overlay")
         out.nl()
-        out.puts("  -meminfo       for a 6502 machine: print what the program takes of main memory and of each overlay, and what is left")
+        out.puts("  -meminfo       for a 6502 or Z80 machine: print what the program takes of main memory and of each overlay, and what is left")
         out.nl()
         out.puts("  -ir            generate the IR and write it as <module>.p8ir (-out dir: where, default .)")
         out.nl()
@@ -1862,7 +1862,153 @@ main {
         ; (bytes: where they go, and 32768 as the ROM's SAVE writes it)
         tap_header(tb, 3, name, size, address, 32768)
         tap_block(tb, 255, image, size)
+        ; (the overlays, each a block without a header, in the order of their numbers:
+        ; the program's first instructions load them into their memory)
+        if genz80.overlay_max != 0 {
+            ubyte n
+            for n in 1 to genz80.overlay_max {
+                long osize = io_platform.file_size(z80_overlay_path(name, n))
+                if osize > 0 {
+                    ^^ubyte obytes
+                    obytes, osize = file_bytes(z80_overlay_path(name, n))
+                    tap_block(tb, 255, obytes, osize)
+                }
+                if n == 255
+                    break
+            }
+        }
         write_output(name, extension, tb)
+    }
+
+    ; the file that the assembler writes for overlay n of a Z80 program: name_p8ov_n.bin
+    sub z80_overlay_path(^^ubyte name, ubyte n) -> ^^ubyte {
+        if z80_path == 0
+            z80_path = buf.new(1024)
+        buf.clear(z80_path)
+        if outdir != 0 {
+            buf.add_str(z80_path, outdir)
+            buf.add_byte(z80_path, '/')
+        }
+        buf.add_str(z80_path, name)
+        buf.add_str(z80_path, "_p8ov_")
+        buf.add_long(z80_path, n)
+        buf.add_str(z80_path, ".bin")
+        buf.add_byte(z80_path, 0)
+        return z80_path.data
+    }
+    ^^buf.Buf z80_path = 0
+
+    ; A Z80 program with overlays, after the assembler: does the main program end below
+    ; the window, and does each overlay fit?  With -meminfo (and -verbose), what each
+    ; takes and leaves.  The assembler's map has the addresses.
+    sub z80_memory(^^ubyte name) {
+        if ov_front == 0 {
+            ov_front = buf.new(4096)
+            ov_path = buf.new(1024)
+            ov_ext = buf.new(64)
+            ov_file = buf.new(65536)
+        }
+        ^^ubyte data
+        long size
+        data, size = map_file(name, ".map", not opt_map)
+        sizemap.read_z80asm(data, size)
+        long first = target.number("load_address", $0100)
+        long last = sizemap.value("p8_bss_end")
+        ; (a program that zcc links: the last byte of all its sections outside the overlays)
+        long zcc_end = sizemap.value("__BSS_END_tail")
+        if zcc_end > last and zcc_end <= 65536
+            last = zcc_end
+        long window = genz80.overlay_end - genz80.overlay_start
+        bool show = opt_meminfo or opt_verbose
+        bool failed = false
+        if show {
+            out.puts("memory of ")
+            out.puts(name)
+            out.puts(" (")
+            out.puts(importer.target)
+            out.puts("):")
+            out.nl()
+            out.puts("  main program  ")
+            report_hex(first)
+            out.putc('-')
+            report_hex(last - 1)
+            report_number(last - first, 7)
+            out.puts(" bytes with its variables")
+            if genz80.overlay_max != 0 and last <= genz80.overlay_start {
+                out.puts(", ")
+                report_number(genz80.overlay_start - last, 1)
+                out.puts(" free below ")
+                report_hex(genz80.overlay_start)
+            }
+            out.nl()
+        }
+        if genz80.overlay_max == 0
+            return
+        if last > genz80.overlay_start and first < genz80.overlay_start {
+            out.err()
+            out.puts("error: the main program and its variables reach the overlays' memory by ")
+            report_number(last - genz80.overlay_start, 1)
+            out.puts(" bytes\n")
+            out.std()
+            failed = true
+        }
+        ubyte n
+        for n in 1 to genz80.overlay_max {
+            long osize = io_platform.file_size(z80_overlay_path(name, n))
+            if osize > 0 {
+                if show {
+                    out.puts("  overlay ")
+                    report_number(n, 3)
+                    out.puts("   ")
+                    report_hex(genz80.overlay_start)
+                    out.putc('-')
+                    report_hex(genz80.overlay_start + osize - 1)
+                    report_number(osize, 7)
+                    out.puts(" bytes")
+                    if osize <= window {
+                        out.puts(", ")
+                        report_number(window - osize, 1)
+                        out.puts(" free of ")
+                        report_number(window, 1)
+                    }
+                    out.nl()
+                }
+                if osize > window {
+                    out.err()
+                    out.puts("error: overlay ")
+                    report_number(n, 1)
+                    out.puts(" is too large by ")
+                    report_number(osize - window, 1)
+                    out.puts(" bytes\n")
+                    out.std()
+                    failed = true
+                }
+            }
+            if n == 255
+                break
+        }
+        if show {
+            long stubs_from = sizemap.value("p8ov_ways")
+            long stubs_to = sizemap.value("p8ov_ways_end")
+            if stubs_from >= 0 and stubs_to >= stubs_from {
+                out.puts("  for them in main memory ")
+                report_number(stubs_to - stubs_from, 1)
+                out.puts(" bytes\n")
+            }
+        }
+        if failed
+            out.exit(1)
+    }
+
+    ; the files of the overlays are in the tape file now
+    sub z80_overlay_files_remove(^^ubyte name) {
+        ubyte n
+        for n in 1 to genz80.overlay_max {
+            if io_platform.file_size(z80_overlay_path(name, n)) >= 0
+                io_platform.delete_file(z80_overlay_path(name, n))
+            if n == 255
+                break
+        }
     }
 
     ; a number in a BASIC line: its digits, then 14 and the five bytes of its value
@@ -3078,6 +3224,8 @@ main {
             ^^ubyte zmade = zext
             if as_cmd
                 zmade = ".bin"
+            ; (the assembler's map, for a program with overlays and for -meminfo)
+            bool zmem = genz80.overlay_max != 0 or opt_meminfo
             if genz80.linked() {
                 ; A program with floats, or one that calls routines of z88dk's C library,
                 ; is linked by z88dk's zcc for the machine (zcc_platform); with floats
@@ -3099,7 +3247,7 @@ main {
                     buf.add_byte(cmd, ' ')
                     buf.add_bytes(cmd, xlink.data, xlink.len)
                 }
-                if opt_map
+                if opt_map or zmem
                     buf.add_str(cmd, " -m")
                 buf.add_str(cmd, " -o ")
                 add_output(name, zmade)
@@ -3116,16 +3264,24 @@ main {
                     buf.add_str(cmd, "\"")
                 }
                 run_cmd("linking the program with z88dk")
+                if zmem
+                    z80_memory(name)
+                ; (a tape file that zcc does not make itself: -create-app knows nothing
+                ; of overlays)
+                if as_tap and not genz80.text_has(zplat, "-create-app")
+                    tap_file(name, zext, target.number("load_address", $8000))
             }
             else {
                 buf.add_str(cmd, "\"${Z88DK:+$Z88DK/bin/}z88dk-z80asm\" -b ")
-                if opt_map
+                if opt_map or zmem
                     buf.add_str(cmd, "-m ")
                 buf.add_str(cmd, "-o=")
                 add_output(name, zmade)
                 buf.add_byte(cmd, ' ')
                 add_output(name, ".asm")
                 run_cmd("assembling the program")
+                if zmem
+                    z80_memory(name)
                 if as_tap
                     tap_file(name, zext, target.number("load_address", $8000))
                 else if as_cmd
@@ -3142,6 +3298,8 @@ main {
                 buf.add_str(cmd, ".bin")
                 buf.add_byte(cmd, 0)
                 io_platform.delete_file(cmd.data)
+                if genz80.overlay_max != 0
+                    z80_overlay_files_remove(name)
             }
             built_ext = zext
             if opt_map

@@ -10,7 +10,8 @@
 #
 # With Z80CMP_MACHINE=zxspectrum it is built for the ZX Spectrum (the zxspectrum target as
 # tests/z80/zxmame.properties has it) and run in MAME by tests/zxrun.sh (ZX_ROMS names
-# the directory with the Spectrum's ROM for MAME).
+# the directory with the Spectrum's ROM for MAME).  With Z80CMP_MACHINE=zxspectrum128 it
+# is the zxspectrum128 target (tests/z80/zx128mame.properties) on MAME's +2.
 #
 # Usage: tests/z80cmp.sh <p8c> <program.p8>...
 #        (needs clang, z88dk-z80asm (Z88DK names z88dk's directory) and tnylpo,
@@ -24,6 +25,7 @@ where="CP/M in tnylpo"
 [ "$machine" = trs80 ] && where="TRS-80 in trs80gp ${TRS80_MODEL:--m1}"
 [ "$machine" = trs80m4 ] && where="TRS-80 Model 4 in trs80gp"
 [ "$machine" = zxspectrum ] && where="ZX Spectrum in MAME"
+[ "$machine" = zxspectrum128 ] && where="ZX Spectrum +2 in MAME"
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_z80cmp.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/host" "$work/z80"
@@ -43,6 +45,9 @@ for f in "$@"; do
         built="$work/z80/$name.cmd"
     elif [ "$machine" = zxspectrum ]; then
         "$p8c" -lib "$lib" -srcdirs "$lib/targets/zxspectrum" -target "$here/z80/zxmame.properties" -out "$work/z80" "$f" > "$work/z80.err" 2>&1
+        built="$work/z80/$name.tap"
+    elif [ "$machine" = zxspectrum128 ]; then
+        "$p8c" -lib "$lib" -srcdirs "$lib/targets/zxspectrum128" -target "$here/z80/zx128mame.properties" -out "$work/z80" "$f" > "$work/z80.err" 2>&1
         built="$work/z80/$name.tap"
     else
         "$p8c" -lib "$lib" -target cpm -out "$work/z80" "$f" > "$work/z80.err" 2>&1
@@ -65,6 +70,8 @@ for f in "$@"; do
         TRS80_MODEL=-m4 "$here/trs80run.sh" "$built" > "$work/z80/$name.out" 2>&1
     elif [ "$machine" = zxspectrum ]; then
         "$here/zxrun.sh" "$built" > "$work/z80/$name.out" 2>&1
+    elif [ "$machine" = zxspectrum128 ]; then
+        ZX_MACHINE=specpls2 "$here/zxrun.sh" "$built" > "$work/z80/$name.out" 2>&1
     else
         (cd "$work/z80" && cp "$name.com" t.com && timeout 20 tnylpo t.com < /dev/null > "$name.out" 2>&1)
     fi

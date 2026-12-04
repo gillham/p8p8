@@ -491,6 +491,7 @@ genz80 {
         uses_floats = false
         uses_c = false
         extern_count = 0
+        overlay_prepare()
         put("p8_init_globals:")
         nl()
         previous = 0
@@ -506,6 +507,8 @@ genz80 {
         while bl != 0 {
             ^^ir.Chunk c = bl.chunks
             part++
+            if c != 0
+                section(bl.overlay)
             while c != 0 {
                 chunk(c)
                 c = c.next
@@ -518,8 +521,12 @@ genz80 {
             }
             bl = bl.next
         }
+        section(0)
         runtime()
+        long values_from = o.len
         variables()
+        if overlay_max != 0
+            overlay_finish(values_from)
         o = output
         head()
         buf.add_bytes(o, body.data, body.len)
@@ -539,7 +546,10 @@ genz80 {
                 ; (lines of the target for the start of zcc's first instructions)
                 line("SECTION  code_crt_init")
                 target_lines("zcc_init")
+                if overlay_max != 0 and target.text("overlay_load") != 0
+                    target_lines("overlay_load")
             }
+            overlay_sections()
             line("SECTION  code_user")
             line("PUBLIC  _main")
             ubyte e
@@ -559,9 +569,20 @@ genz80 {
             put("    org  ")
             putn(target.number("load_address", $0100))
             nl()
+            if overlay_max != 0 {
+                ; (the main program's section has a name, so that the text can come
+                ; back to it; without an address of its own it follows these lines in
+                ; the assembler's file, and each overlay is a file of its own)
+                line("SECTION  code_user")
+                overlay_sections()
+                line("SECTION  code_user")
+            }
             ; (the machine's first instructions, when it needs any: where the stack is)
             if target.text("startup_code") != 0
                 target_lines("startup_code")
+            ; (and what brings the overlays into their memory)
+            if overlay_max != 0 and target.text("overlay_load") != 0
+                target_lines("overlay_load")
             own_stack()
         }
         ; the variables without values are zero
@@ -642,6 +663,7 @@ genz80 {
             error("the IR text of a subroutine could not be read", s.name)
             return
         }
+        section(s.overlay)
         put("; ---- ")
         put(s.name)
         nl()
@@ -705,6 +727,370 @@ genz80 {
             buf.add_str(cells, ":  defs  1\n")
         }
         carry_cell = false
+    }
+
+    ; ---- overlays ----
+    ;
+    ; A block or a subroutine with %overlay n has its code in overlay n, on a machine
+    ; whose target file has them (overlay_window_start, overlay_call): the ZX Spectrum
+    ; 128, where an overlay is a RAM bank in the window at $c000.  Each overlay is a
+    ; section of the assembly with the window's address, which the assembler writes as a
+    ; file of its own.  Only code is there: the variables, the strings and the arrays are
+    ; with the main program's.
+    ;
+    ; A call within an overlay, and one out of it into the main program, is a plain call.
+    ; Anything else that names a subroutine of an overlay (a call from the main program
+    ; or from another overlay, its address in a pointer or in an array) names a stub in
+    ; main memory instead: "call p8ov_call", the overlay's bank, the subroutine's
+    ; address.  p8ov_call is the target's (overlay_call): it keeps A, HL and DE both
+    ; ways, brings the overlay into the window, calls, and puts back what was there.
+    ; Nothing in the code that is written knows about it: when everything is there,
+    ; overlay_finish goes over the text and changes the names.
+
+    ubyte overlay_max = 0           ; the highest overlay with code in it (0: a program in one piece)
+    long overlay_start = 0          ; the window
+    long overlay_end = 0
+    ubyte cur_overlay = 0           ; the overlay whose section is being written (0: the main program's)
+    ^^buf.Buf ovl_names = 0         ; the names of the overlays' subroutines as the assembler has them
+    ^^long ovl_at = 0               ; where each begins in ovl_names
+    ^^ubyte ovl_of = 0              ; its overlay
+    ^^ubyte ovl_stub = 0            ; something names its stub
+    long ovl_count = 0
+
+    ; the subroutine that s is declared in (the innermost one), or 0
+    sub parent_of(^^ir.Block bl, ^^ir.Sub s) -> ^^ir.Sub {
+        ^^ir.Sub other = bl.subs
+        ^^ir.Sub parent = 0
+        while other != 0 {
+            if other != s and gen6502.nested_in(s.name, other.name) {
+                if parent == 0 or buf.cstr_len(other.name) > buf.cstr_len(parent.name)
+                    parent = other
+            }
+            other = other.next
+        }
+        return parent
+    }
+
+    ; The bank that overlay n is in, where the target's overlays are banks that are not
+    ; numbered one after the other (overlay_banks: "1, 3, 4, 6, 7", the first for overlay
+    ; 1); -1 when there are fewer.  Without the key overlay n is bank n.
+    sub overlay_bank(ubyte n) -> long {
+        ^^ubyte list = target.text("overlay_banks")
+        if list == 0
+            return n
+        long k = 0
+        ubyte item = 0
+        while list[k] != 0 {
+            if list[k] >= '0' and list[k] <= '9' {
+                long v = 0
+                while list[k] >= '0' and list[k] <= '9' {
+                    v = v * 10 + (list[k] - '0')
+                    k++
+                }
+                item++
+                if item == n
+                    return v
+            }
+            else
+                k++
+        }
+        return -1
+    }
+
+    sub overlay_used(ubyte n) -> bool {
+        ^^ir.Block bl = prog.blocks
+        while bl != 0 {
+            if bl.overlay == n and bl.chunks != 0
+                return true
+            ^^ir.Sub s = bl.subs
+            while s != 0 {
+                if s.overlay == n and not s.is_external
+                    return true
+                s = s.next
+            }
+            bl = bl.next
+        }
+        return false
+    }
+
+    ; Every subroutine gets the overlay that its code is in: its own, or its block's; one
+    ; that is declared in another goes where that one goes.  On a machine without
+    ; overlays, and with -nooverlays, nothing is in one.
+    sub overlay_prepare() {
+        overlay_max = 0
+        cur_overlay = 0
+        overlay_start = target.number("overlay_window_start", 0)
+        overlay_end = target.number("overlay_window_end", 0)
+        bool possible = overlay_start != 0 and target.text("overlay_call") != 0 and not gen6502.overlays_off
+        ^^ir.Block bl = prog.blocks
+        while bl != 0 {
+            if not possible
+                bl.overlay = 0
+            else if bl.overlay != 0 and strings.compare(bl.name, "main") == 0 {
+                error("the main block cannot be in an overlay (its subroutines can, one by one)", 0)
+                bl.overlay = 0
+            }
+            ^^ir.Sub s = bl.subs
+            while s != 0 {
+                if not possible
+                    s.overlay = 0
+                else if parent_of(bl, s) == 0 {
+                    if s.overlay == 0
+                        s.overlay = bl.overlay
+                    else if strings.compare(s.name, "main.start") == 0 {
+                        error("main.start cannot be in an overlay", 0)
+                        s.overlay = 0
+                    }
+                }
+                s = s.next
+            }
+            s = bl.subs
+            while s != 0 {
+                ^^ir.Sub outer = parent_of(bl, s)
+                if outer != 0 {
+                    if possible and s.overlay != 0
+                        error("%overlay is for a subroutine at block level; one inside another goes with it", s.name)
+                    ^^ir.Sub top = outer
+                    while outer != 0 {
+                        top = outer
+                        outer = parent_of(bl, outer)
+                    }
+                    s.overlay = top.overlay
+                }
+                s = s.next
+            }
+            bl = bl.next
+        }
+        if not possible
+            return
+        ubyte wanted = 1
+        repeat 255 {
+            if ir.overlay_wanted[wanted] {
+                buf.clear(nb)
+                buf.add_long(nb, wanted)
+                buf.add_byte(nb, 0)
+                if overlay_bank(wanted) < 0 {
+                    out.err()
+                    out.puts("Z80 code generator: this machine has no overlay ")
+                    out.puts(nb.data)
+                    out.puts(": its overlays are numbered from 1, one for each of the banks ")
+                    out.puts(target.text("overlay_banks"))
+                    out.nl()
+                    errors++
+                }
+                else if not overlay_used(wanted) {
+                    out.err()
+                    out.puts("warning: overlay ")
+                    out.puts(nb.data)
+                    out.puts(" has nothing in it: none of its subroutines is used")
+                    out.nl()
+                }
+                else
+                    overlay_max = wanted
+            }
+            wanted++
+        }
+    }
+
+    ; the lines that name the section of the code that follows
+    sub section(ubyte ov) {
+        if overlay_max == 0 or ov == cur_overlay
+            return
+        cur_overlay = ov
+        if ov == 0
+            line("SECTION  code_user")
+        else {
+            put("    SECTION  p8ov_")
+            putn(ov)
+            nl()
+        }
+    }
+
+    ; in the first lines: each overlay's section, at the window's address
+    sub overlay_sections() {
+        ubyte n
+        for n in 1 to overlay_max {
+            if overlay_used(n) {
+                put("    SECTION  p8ov_")
+                putn(n)
+                nl()
+                put("    org  ")
+                putn(overlay_start)
+                nl()
+            }
+            if n == 255
+                break
+        }
+    }
+
+    sub name_char(ubyte c) -> bool {
+        return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_'
+    }
+
+    ; the subroutine of an overlay that these characters name, as a number, or -1
+    sub overlay_name(^^ubyte text, long length) -> long {
+        long k = 0
+        while k < ovl_count {
+            if ovl_at[k + 1] - ovl_at[k] == length and buf.bytes_equal(ovl_names.data + ovl_at[k], text, length)
+                return k
+            k++
+        }
+        return -1
+    }
+
+    ; The text is complete (o is the body; the variables begin at position values_from).
+    ; Every name of a subroutine in an overlay becomes its stub's, except where it is
+    ; defined and in a call or a jump from the same overlay; then the stubs that
+    ; something names are written before the variables, with the table of the overlays
+    ; (bank and length, for what loads them) and the target's routine.
+    sub overlay_finish(long values_from) {
+        ; the names: each subroutine's, and its way in with registers
+        if ovl_names == 0
+            ovl_names = buf.new(4096)
+        buf.clear(ovl_names)
+        ovl_at = mem.alloc((sub_count * 2 + 2) * sizeof(long))
+        ovl_of = mem.alloc(sub_count * 2 + 2)
+        ovl_stub = mem.alloc(sub_count * 2 + 2)
+        ovl_count = 0
+        ^^buf.Buf body_text = o
+        long k
+        for k in 0 to sub_count - 1 {
+            ^^ir.Sub s = all_subs[k] as ^^ir.Sub
+            if s.overlay != 0 and not s.is_external {
+                ubyte form
+                for form in 0 to 1 {
+                    ovl_at[ovl_count] = ovl_names.len
+                    ovl_of[ovl_count] = s.overlay
+                    ovl_stub[ovl_count] = 0
+                    o = ovl_names
+                    if form == 1
+                        put("p8e")
+                    name(s.name)
+                    o = body_text
+                    ovl_count++
+                }
+            }
+        }
+        ovl_at[ovl_count] = ovl_names.len
+        ^^buf.Buf done = buf.new(o.len + o.len / 8 + 8192)
+        ubyte cur = 0
+        long insert_at = -1
+        long p = 0
+        while p < o.len {
+            if p >= values_from and insert_at < 0
+                insert_at = done.len
+            long stop = p
+            while stop < o.len and o.data[stop] != '\n'
+                stop++
+            if stop - p > 13 and buf.bytes_equal(o.data + p, "    SECTION  ", 13) {
+                cur = 0
+                if stop - p > 18 and buf.bytes_equal(o.data + p + 13, "p8ov_", 5) {
+                    long d = p + 18
+                    while d < stop and o.data[d] >= '0' and o.data[d] <= '9' {
+                        cur = cur * 10 + (o.data[d] - '0')
+                        d++
+                    }
+                }
+            }
+            long q = p
+            while q < stop and o.data[q] == ' '
+                q++
+            bool jump = false
+            if stop - q > 5 and buf.bytes_equal(o.data + q, "call ", 5)
+                jump = true
+            else if stop - q > 3 and (buf.bytes_equal(o.data + q, "jp ", 3) or buf.bytes_equal(o.data + q, "jr ", 3))
+                jump = true
+            bool quoted = false
+            k = p
+            while k < stop {
+                ubyte ch = o.data[k]
+                if ch == '"'
+                    quoted = not quoted
+                if ch == ';' and not quoted {
+                    buf.add_bytes(done, o.data + k, stop - k)
+                    k = stop
+                }
+                else if not quoted and name_char(ch) {
+                    long e = k
+                    while e < stop and name_char(o.data[e])
+                        e++
+                    long which = -1
+                    if ch == '_' or (e - k > 4 and buf.bytes_equal(o.data + k, "p8e_", 4))
+                        which = overlay_name(o.data + k, e - k)
+                    if which >= 0 {
+                        bool defined = k == p and e < stop and o.data[e] == ':'
+                        if not defined and not (jump and ovl_of[which] == cur) {
+                            buf.add_str(done, "p8t")
+                            ovl_stub[which] = 1
+                        }
+                    }
+                    buf.add_bytes(done, o.data + k, e - k)
+                    k = e
+                }
+                else {
+                    buf.add_byte(done, ch)
+                    k++
+                }
+            }
+            buf.add_byte(done, '\n')
+            p = stop + 1
+        }
+        if insert_at < 0
+            insert_at = done.len
+        ; the lines that go in before the variables
+        buf.clear(o)
+        buf.add_bytes(o, done.data, insert_at)
+        raw("; ---- the ways into the overlays")
+        raw("p8ov_ways:")
+        for k in 0 to ovl_count - 1 {
+            if ovl_stub[k] != 0 {
+                put("p8t")
+                buf.add_bytes(o, ovl_names.data + ovl_at[k], ovl_at[k + 1] - ovl_at[k])
+                put(":")
+                nl()
+                line("call  p8ov_call")
+                put("    defb  ")
+                putn(overlay_bank(ovl_of[k]))
+                nl()
+                put("    defw  ")
+                buf.add_bytes(o, ovl_names.data + ovl_at[k], ovl_at[k + 1] - ovl_at[k])
+                nl()
+            }
+        }
+        raw("p8ov_table:")
+        ubyte n
+        for n in 1 to overlay_max {
+            if overlay_used(n) {
+                put("    defb  ")
+                putn(overlay_bank(n))
+                nl()
+                put("    defw  p8ov_")
+                putn(n)
+                put("_end-")
+                putn(overlay_start)
+                nl()
+            }
+            if n == 255
+                break
+        }
+        line("defb  0")
+        target_lines("overlay_call")
+        raw("p8ov_ways_end:")
+        for n in 1 to overlay_max {
+            if overlay_used(n) {
+                put("    SECTION  p8ov_")
+                putn(n)
+                nl()
+                put("p8ov_")
+                putn(n)
+                put("_end:")
+                nl()
+            }
+            if n == 255
+                break
+        }
+        line("SECTION  code_user")
+        buf.add_bytes(o, done.data + insert_at, done.len - insert_at)
     }
 
     ; ---- the IR's carry ----
