@@ -48,6 +48,11 @@ The command is `p8c`.
   command line and the I/O ports are there; a clock and `asmsub` are not.
   The test programs print what they print on the host, in tnylpo and
   trs80gp, and an editor of 30 KB runs on the Model 4.
+  `-target zxspectrum` builds a tape file (`.tap`) for the ZX Spectrum that
+  `LOAD ""` loads and starts: text of 32 by 24 in colours, the keys, the
+  ROM's clock, pixels, the border and the speaker (module `zx`); no files
+  yet.  The test programs print in MAME's Spectrum what they print on the
+  host.
 - For the 6809 there is a first code generator: `-target coco2` and
   `-target coco3` build a Color Computer program (a DECB file for `LOADM`
   and `EXEC`) with lwasm of lwtools, and `-target sim6809` one for a bare
@@ -560,6 +565,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make a2prodos A2PRODOS=image` | the `prodos` target's file routines, run in bobbin with ProDOS started from a copy of the image |
 | `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
 | `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
+| `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
 | `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
 | `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |
 | `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |

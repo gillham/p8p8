@@ -1027,6 +1027,32 @@ also writes to the printer and whose end tells the emulator to stop, and
 run in trs80gp by `tests/trs80run.sh`, which prints the emulator's printer
 file.  65 the same, none different.
 
+`zxspectrum` is the ZX Spectrum.  The program is a tape file
+(`output_format = tap`, `main.tap_file`): a BASIC program of one line,
+`10 CLEAR 32767: LOAD "" CODE: RANDOMIZE USR 32768`, and the machine code,
+which is at $8000, above the memory that the picture chip slows down.  It
+runs on BASIC's stack with the ROM's interrupt going on, so the keys
+(`LAST_K`) and the clock (`FRAMES`: fifty a second, which `sys.wait` and
+`sys.ticks` make 60ths of) are the ROM's, and it returns to BASIC with the
+registers the ROM wants (IY, HL'): the code generator uses neither.  The
+ROM's printing is not used: it has 22 lines and asks "scroll?".  The
+target file's console routine draws the font's characters into the
+picture's memory, 32 by 24, with the cell's colours, and moves the screen
+up itself; the routines are in `machine_cells` under labels that the
+target's `textio` and `zx` modules call from `%asm` (`p8con_draw`,
+`p8con_cell`, `p8con_attr`).  `txt.getchr` finds the character whose
+picture is in a cell.  A program with floats is linked by zcc for `+zx`,
+which makes the tape file itself; BASIC's stack pointer is then taken in
+zcc's init section.  `make zxcmp` is `make z80cmp` for this target: the
+programs are built with `tests/z80/zxmame.properties`, a variant whose
+console also writes to a port that nothing answers to and whose end writes
+to another, and run in MAME's `spectrum` by `tests/zxrun.sh`: a script
+(`tests/zxrun.lua`) types `LOAD ""`, starts the tape and writes what comes
+to the port to a file, so the BASIC line and the tape file are part of
+every run.  78 the same, none different.  `make zxscreen` reads back what
+the screen routines drew.  MAME needs the Spectrum's ROM, which is not
+part of the repository (`ZX_ROMS`).
+
 For the front end and the IR a Z80 machine follows llvm16's rules
 (`importer.family`): 16-bit addresses, register numbers used again in
 every subroutine, no 6502 conventions.  Its library is `lib/targets/z80`,

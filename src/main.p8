@@ -1804,6 +1804,127 @@ main {
         write_output(name, extension, cb)
     }
 
+    ; A ZX Spectrum tape file (.tap) of a Z80 program (output_format = tap): the plain
+    ; image name.bin behind a BASIC program of one line that makes room for it, loads
+    ; it and calls it:
+    ;     10 CLEAR address-1: LOAD "" CODE: RANDOMIZE USR address
+    ; A tape file is blocks, each its length (2 bytes), a flag (0 a header, 255 data),
+    ; the bytes, and all of them from the flag on combined with exclusive or.  A file
+    ; on tape is two blocks: a header of 17 bytes and the data.
+    sub tap_file(^^ubyte name, ^^ubyte extension, long address) {
+        ^^buf.Buf pathb = buf.new(256)
+        if outdir != 0 {
+            buf.add_str(pathb, outdir)
+            buf.add_byte(pathb, '/')
+        }
+        buf.add_str(pathb, name)
+        buf.add_str(pathb, ".bin")
+        buf.add_byte(pathb, 0)
+        ^^ubyte image
+        long size
+        image, size = file_bytes(pathb.data)
+        if image == 0 {
+            out.err()
+            out.puts("can't read ")
+            out.puts(pathb.data)
+            out.nl()
+            out.exit(1)
+        }
+        if address + size > 65536 {
+            out.err()
+            out.puts("error: the program does not fit in the memory above its load address\n")
+            out.exit(1)
+        }
+        ; the BASIC line
+        ^^buf.Buf line = buf.new(96)
+        buf.add_byte(line, $fd)                     ; CLEAR
+        tap_number(line, address - 1)
+        buf.add_byte(line, ':')
+        buf.add_byte(line, $ef)                     ; LOAD
+        buf.add_byte(line, '"')
+        buf.add_byte(line, '"')
+        buf.add_byte(line, $af)                     ; CODE
+        buf.add_byte(line, ':')
+        buf.add_byte(line, $f9)                     ; RANDOMIZE
+        buf.add_byte(line, $c0)                     ; USR
+        tap_number(line, address)
+        buf.add_byte(line, 13)
+        ^^buf.Buf basic = buf.new(128)
+        buf.add_byte(basic, 0)                      ; line 10 (the high byte first)
+        buf.add_byte(basic, 10)
+        buf.add_byte(basic, (line.len & 255) as ubyte)
+        buf.add_byte(basic, (line.len >> 8) as ubyte)
+        buf.add_bytes(basic, line.data, line.len)
+        ^^buf.Buf tb = buf.new(size + 256)
+        ; (a BASIC program: it starts by itself at line 10; its variables begin at its end)
+        tap_header(tb, 0, name, basic.len, 10, basic.len)
+        tap_block(tb, 255, basic.data, basic.len)
+        ; (bytes: where they go, and 32768 as the ROM's SAVE writes it)
+        tap_header(tb, 3, name, size, address, 32768)
+        tap_block(tb, 255, image, size)
+        write_output(name, extension, tb)
+    }
+
+    ; a number in a BASIC line: its digits, then 14 and the five bytes of its value
+    sub tap_number(^^buf.Buf b, long value) {
+        ubyte[6] digits
+        ubyte n = 0
+        long v = value
+        repeat {
+            digits[n] = '0' + (v % 10) as ubyte
+            n++
+            v /= 10
+            if v == 0
+                break
+        }
+        while n != 0 {
+            n--
+            buf.add_byte(b, digits[n])
+        }
+        buf.add_byte(b, 14)
+        buf.add_byte(b, 0)
+        buf.add_byte(b, 0)
+        buf.add_byte(b, (value & 255) as ubyte)
+        buf.add_byte(b, ((value >> 8) & 255) as ubyte)
+        buf.add_byte(b, 0)
+    }
+
+    ; a tape header: the kind of file (0 a program, 3 bytes), its name in ten
+    ; characters, its length and two numbers that depend on the kind
+    sub tap_header(^^buf.Buf b, ubyte kind, ^^ubyte name, long length, long first, long second) {
+        ^^buf.Buf h = buf.new(32)
+        buf.add_byte(h, kind)
+        ubyte i = 0
+        while i < 10 and name[i] != 0 {
+            buf.add_byte(h, name[i])
+            i++
+        }
+        while i < 10 {
+            buf.add_byte(h, ' ')
+            i++
+        }
+        buf.add_byte(h, (length & 255) as ubyte)
+        buf.add_byte(h, ((length >> 8) & 255) as ubyte)
+        buf.add_byte(h, (first & 255) as ubyte)
+        buf.add_byte(h, ((first >> 8) & 255) as ubyte)
+        buf.add_byte(h, (second & 255) as ubyte)
+        buf.add_byte(h, ((second >> 8) & 255) as ubyte)
+        tap_block(b, 0, h.data, h.len)
+    }
+
+    sub tap_block(^^buf.Buf b, ubyte flag, ^^ubyte bytes, long count) {
+        long total = count + 2
+        buf.add_byte(b, (total & 255) as ubyte)
+        buf.add_byte(b, ((total >> 8) & 255) as ubyte)
+        buf.add_byte(b, flag)
+        buf.add_bytes(b, bytes, count)
+        ubyte sum = flag
+        long k
+        for k in 0 to count - 1
+            sum ^= bytes[k]
+        buf.add_byte(b, sum)
+    }
+
     ; A DECB file of a program with code above the ROMs' address (gen6809, "Code in
     ; that memory"): LOADM can only load what is below, so the records for the memory
     ; above are taken out and put after the record that ends the file, where LOADM
@@ -2949,9 +3070,11 @@ main {
                 zext = ".bin"
             ; (output_format = cmd: a TRS-80 command file, the program in load records;
             ; the assembler writes name.bin and cmd_file makes name.cmd of it, zcc's
-            ; -create-app does the same)
+            ; -create-app does the same.  output_format = tap: a ZX Spectrum tape file,
+            ; made the same way by tap_file, or by zcc)
             ^^ubyte zfmt = target.text("output_format")
-            bool as_cmd = zfmt != 0 and strings.compare(zfmt, "cmd") == 0
+            bool as_tap = zfmt != 0 and strings.compare(zfmt, "tap") == 0
+            bool as_cmd = (zfmt != 0 and strings.compare(zfmt, "cmd") == 0) or as_tap
             ^^ubyte zmade = zext
             if as_cmd
                 zmade = ".bin"
@@ -3003,7 +3126,9 @@ main {
                 buf.add_byte(cmd, ' ')
                 add_output(name, ".asm")
                 run_cmd("assembling the program")
-                if as_cmd
+                if as_tap
+                    tap_file(name, zext, target.number("load_address", $8000))
+                else if as_cmd
                     cmd_file(name, zext, target.number("load_address", $5200))
             }
             if as_cmd {

@@ -4,6 +4,17 @@
 
 ### Added
 
+- `-target zxspectrum`: the Sinclair ZX Spectrum (48K).  The program is a
+  tape file (`.tap`) with a BASIC line in front that loads and starts it:
+  `LOAD ""`.  Text of 32 by 24 characters drawn into the picture with a
+  colour for every cell, the screen moving up at its end, `txt.getchr`
+  reading a character back from its picture; the ROM's keys and clock
+  (`sys.wait`, `sys.ticks`); a `zx` module with the border, ink, paper,
+  bright and flash, pixels, the speaker, the keyboard's rows and a Kempston
+  joystick; floats by z88dk.  The program returns to BASIC.  No files yet.
+  The test programs print on a Spectrum in MAME what they print on the
+  host (`make zxcmp`: 78 the same, none different; `make zxscreen`).
+  `output_format = tap` in a Z80 target file.
 - MEGA65: the first modules for games.  `mega65_dma` (copies and fills by
   the DMA controller with a transparent value, steps on either side and
   lists of jobs), `mega65_palette` (colours, tables of them, dimmed for

@@ -1,0 +1,38 @@
+Abc~ 09Zz
+65 98 99 126 32 48 57 90 122 32 
+20 5 7 x9 32 
+56 114 42 5 35 32 
+16384 22527 19594 16 true false false
+a
+b
+c
+d
+e
+f
+g
+h
+i
+j
+k
+l
+m
+n
+o
+p
+q
+r
+s
+t
+u
+v
+w
+x
+y
+z
+{
+|
+}
+~
+104 126 32 23 49 
+true true
+0 0 false
