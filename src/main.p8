@@ -1804,6 +1804,50 @@ main {
         write_output(name, extension, cb)
     }
 
+    ; The overlays of a Z80 program as files of their own beside it (the target's
+    ; overlay_files is their extension without the number: "ov" gives name.ov1,
+    ; name.ov2): each in the load records of a command file, at the window's address,
+    ; for the DOS's own loader to put into the memory that the program has brought there.
+    sub overlay_cmd_files(^^ubyte name) {
+        ^^ubyte ext = target.text("overlay_files")
+        ubyte n
+        for n in 1 to genz80.overlay_max {
+            long size = io_platform.file_size(z80_overlay_path(name, n))
+            if size > 0 {
+                ^^ubyte image
+                image, size = file_bytes(z80_overlay_path(name, n))
+                ^^buf.Buf cb = buf.new(size + size / 60 + 16)
+                long start = target.number("overlay_window_start", $8000)
+                long address = start
+                long at = 0
+                while at < size {
+                    long count = size - at
+                    if count > 254
+                        count = 254
+                    buf.add_byte(cb, 1)
+                    buf.add_byte(cb, ((count + 2) & 255) as ubyte)
+                    buf.add_byte(cb, (address & 255) as ubyte)
+                    buf.add_byte(cb, ((address >> 8) & 255) as ubyte)
+                    buf.add_bytes(cb, image + at, count)
+                    at += count
+                    address += count
+                }
+                buf.add_byte(cb, 2)
+                buf.add_byte(cb, 2)
+                buf.add_byte(cb, (start & 255) as ubyte)
+                buf.add_byte(cb, ((start >> 8) & 255) as ubyte)
+                ^^buf.Buf eb = buf.new(32)
+                buf.add_byte(eb, '.')
+                buf.add_str(eb, ext)
+                buf.add_long(eb, n)
+                buf.add_byte(eb, 0)
+                write_output(name, eb.data, cb)
+            }
+            if n == 255
+                break
+        }
+    }
+
     ; A ZX Spectrum tape file (.tap) of a Z80 program (output_format = tap): the plain
     ; image name.bin behind a BASIC program of one line that makes room for it, loads
     ; it and calls it:
@@ -3232,6 +3276,9 @@ main {
                 ; also with its 32-bit maths library and the target's float source, a C
                 ; file beside the target file.
                 ^^ubyte zplat = target.text("zcc_platform")
+                ; (a machine whose programs with overlays are linked another way)
+                if genz80.overlay_max != 0 and target.text("overlay_zcc_platform") != 0
+                    zplat = target.text("overlay_zcc_platform")
                 ^^ubyte zsrc = target.text("float_source")
                 if zplat == 0 or target.dir == 0 or (genz80.uses_floats and zsrc == 0) {
                     out.err()
@@ -3270,6 +3317,8 @@ main {
                 ; of overlays)
                 if as_tap and not genz80.text_has(zplat, "-create-app")
                     tap_file(name, zext, target.number("load_address", $8000))
+                else if as_cmd and not as_tap and not genz80.text_has(zplat, "-create-app")
+                    cmd_file(name, zext, target.number("load_address", $5200))
             }
             else {
                 buf.add_str(cmd, "\"${Z88DK:+$Z88DK/bin/}z88dk-z80asm\" -b ")
@@ -3298,8 +3347,11 @@ main {
                 buf.add_str(cmd, ".bin")
                 buf.add_byte(cmd, 0)
                 io_platform.delete_file(cmd.data)
-                if genz80.overlay_max != 0
+                if genz80.overlay_max != 0 {
+                    if target.text("overlay_files") != 0
+                        overlay_cmd_files(name)
                     z80_overlay_files_remove(name)
+                }
             }
             built_ext = zext
             if opt_map

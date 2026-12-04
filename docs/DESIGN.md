@@ -1104,6 +1104,24 @@ target's `zcc_platform` has no `-create-app`, so p8c makes the tape, and
 bounds the C library's heap below $c000.  `z80_memory` in `main.p8` reads
 the assembler's map: the main program with its variables must end below
 the window and an overlay must fit, and `-meminfo` prints the numbers.
+The Model 4 (`trs80m4`) is the second machine, with the same generator and
+other lines in its target file.  Its two banks come to $8000 by the DOS's
+`@BANK`, which wants the stack below $8000 and keeps the DOS working while
+a bank is there (it brings bank 0 back itself for device and disk work and
+for interrupt tasks); so `p8ov_call` is two supervisor calls around the
+call, with the bank that is there in a byte of its own, `p8ov_now`.  The
+overlays are files (`overlay_files`: `overlay_cmd_files` in `main.p8`
+writes each as load records at $8000), because a command file is loaded
+into one 64 KB and cannot hold more than fits there: `overlay_load`
+reserves each bank, brings it in and has the DOS's `@LOAD` fill it from
+`NAME/OVn` (`p8ov_name` is the program's name); `overlay_exit` gives the
+banks back.  `overlay_zcc_platform` and `overlay_zcc_init` link a program
+with floats with its stack inside the program.  The target's `ticks`
+routine looks at the DOS's copy of port $84: with an overlay's bank in, it
+goes through bank 0, where the count is.  `make m4overlay` runs programs
+from a disk in trs80gp, which `tests/m4disk.sh` fills through the
+emulator's `IMPORT2`.
+
 `make zxoverlay` runs the six programs of `make overlaycheck` and two of
 its own (`tests/zxoverlay`: recursion from one overlay into another,
 pointers, results of every size, a bank of data, floats) on MAME's +2,

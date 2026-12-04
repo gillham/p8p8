@@ -21,6 +21,15 @@
   - `mega65_machine`: `mega65.model()`, `has_attic()`, `attic_megabytes()`
     and `rom_version()`.
   All of it was run in Xemu only (`make m65lib`, `make m65assets`).
+- Overlays on the TRS-80 Model 4 with 128 KB (`-target trs80m4`):
+  `%overlay 1` and `%overlay 2` are the two banks of the second 64 KB,
+  29 KB each at $8000, brought there by the DOS's `@BANK`; the main program
+  stays below $8000.  Each overlay is a file beside the program
+  (`name.ov1`, `name.ov2`, for the disk as `NAME/OV1`, `NAME/OV2`) that the
+  program loads at its start.  `%option overlay_data` and floats work.  On
+  a 64 KB machine, with a bank in use, or without the files the program
+  says so and ends.  `sys.ticks()` works from an overlay.  `make m4overlay`
+  runs it in trs80gp from a disk.
 - `-target zxspectrum128`: the ZX Spectrum 128, +2 and +3, and overlays on
   a Z80 machine.  `%overlay 1` to `%overlay 5` put code into the RAM banks
   beyond 64 KB (banks 1, 3, 4, 6 and 7, 16 KB each), which are at $c000

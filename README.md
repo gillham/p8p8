@@ -46,6 +46,8 @@ The command is `p8c`.
   CP/M program and TRS-80 command files with z88dk (its assembler; for a
   program with floats or calls of its C library, its `zcc`).  Files, the
   command line and the I/O ports are there; a clock and `asmsub` are not.
+  On a Model 4 with 128 KB `%overlay 1` and `%overlay 2` put code into the
+  two extra banks, each a file beside the program (docs/OVERLAYS.md).
   The test programs print what they print on the host, in tnylpo and
   trs80gp, and an editor of 30 KB runs on the Model 4.
   `-target zxspectrum` builds a tape file (`.tap`) for the ZX Spectrum that
@@ -587,6 +589,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
 | `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
 | `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
+| `make m4overlay` | programs with overlays on a TRS-80 Model 4 with 128 KB, run from a disk in trs80gp with their overlay files, and what they say without the banks or the files |
 | `make zx128cmp`, `make zxoverlay` | the same programs built for `zxspectrum128` on MAME's +2 (`specpls2`, whose ROMs `ZX_ROMS` must have too), and programs with overlays in its RAM banks |
 | `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
 | `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |

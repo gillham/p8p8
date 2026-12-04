@@ -1,0 +1,38 @@
+-- overlays
+  overlay   1
+  overlay   2
+main first 42 second first 1238 2
+1234 3000000 true the title
+77 3825 102
+-- words
+  overlay   1
+  overlay   2
+1296 14677 33340 8616
+-- listed
+  overlay   1
+  overlay   2
+listed 42 123 report 7 5
+-- calls
+  overlay   1
+  overlay   2
+calls 115 15129 210004 truefalse
+820 610 21 15129 4242 15129 1027
+falsefalsetruefalse true space man by many hands99 6004 *pace man by many hands101
+-- ovfloats
+  overlay   1
+  overlay   2
+floats 3.5 13.066371 2
+-- calls, without overlays
+calls 115 15129 210004 truefalse
+820 610 21 15129 4242 15129 1027
+falsefalsefalsefalse true space man by many hands99 6004 *pace man by many hands101
+-- calls, not optimised
+calls 115 15129 210004 truefalse
+820 610 21 15129 4242 15129 1027
+falsefalsetruefalse true space man by many hands99 6004 *pace man by many hands101
+-- calls on a machine of 64 KB
+This program needs the memory banks of a 128K machine, free
+-- calls without its second overlay file
+This program's overlay files (/OV1, /OV2) are not on the disks
+-- calls twice, back at the DOS each time
+2

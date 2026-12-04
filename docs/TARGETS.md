@@ -186,6 +186,9 @@ how the tests see what a program does in trs80gp.  The keys it reads:
 | `overlay_call` | lines that are part of a program with overlays: the routine `p8ov_call`, which every call into an overlay from outside it goes through.  It is called from a stub of six bytes (`call p8ov_call`, a byte with the overlay's bank, the subroutine's address) and has to keep A, HL and DE both ways |
 | `overlay_load` | (optional) lines after the first instructions of a program with overlays: what brings the overlays into their memory.  The table `p8ov_table` has a byte with the bank and a word with the length for each, and a 0 at its end |
 | `overlay_banks` | (optional) the bank of each overlay, the first for overlay 1 (`1, 3, 4, 6, 7`): the number in the stubs and the table, and as many overlays as the machine has.  Without it overlay n is bank n |
+| `overlay_files` | (optional) the overlays are files of their own beside the program, with this extension and the overlay's number (`ov`: `name.ov1`), each in a command file's load records at the window's address; the program then has its name in capitals at `p8ov_name`, ended by 0, for the lines that load them.  Without it the overlays are part of the program's file (a tape) |
+| `overlay_exit` | (optional) lines at the end of a program with overlays, before `exit_hook` and `exit_code` |
+| `overlay_zcc_platform`, `overlay_zcc_init` | (optional) what `zcc_platform` and `zcc_init` are for a program with overlays, when it must be linked another way (the stack and the heap below the window) |
 | `run_command` | what `-run` runs, with `{file}` for the program (p8p8) |
 | `zcc_platform` | z88dk's platform for a program with floats, which `zcc` links (`+cpm`) |
 | `library` | for a Z80 machine the target's own directory is searched before it: `trs80` has its own `textio.p8` and takes the rest from `../z80` |

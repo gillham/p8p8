@@ -544,10 +544,14 @@ genz80 {
         nl()
         line("; written by p8p8's Z80 code generator, for z88dk-z80asm")
         if linked() {
-            if target.text("zcc_init") != 0 {
-                ; (lines of the target for the start of zcc's first instructions)
+            if zcc_init() != 0 {
+                ; (lines of the target for the start of zcc's first instructions; a
+                ; machine may have others for a program with overlays)
                 line("SECTION  code_crt_init")
-                target_lines("zcc_init")
+                if overlay_max != 0 and target.text("overlay_zcc_init") != 0
+                    target_lines("overlay_zcc_init")
+                else
+                    target_lines("zcc_init")
                 if overlay_max != 0 and target.text("overlay_load") != 0
                     target_lines("overlay_load")
             }
@@ -608,6 +612,9 @@ genz80 {
         ; on the TRS-80 those leave the cursor at the top of the screen.)  Before the
         ; end, what the target wants done there (exit_hook), when it has that.
         raw("p8_exit:")
+        ; (what a machine does about its overlays' memory at the end)
+        if overlay_max != 0 and target.text("overlay_exit") != 0
+            target_lines("overlay_exit")
         if target.text("exit_hook") != 0
             target_lines("exit_hook")
         target_lines("exit_code")
@@ -623,6 +630,12 @@ genz80 {
 
     ; A stack of the program's own, when the target file gives it a size (stack_size):
     ; for a machine whose system calls the program on a stack that is too small for it.
+    sub zcc_init() -> ^^ubyte {
+        if overlay_max != 0 and target.text("overlay_zcc_init") != 0
+            return target.text("overlay_zcc_init")
+        return target.text("zcc_init")
+    }
+
     sub own_stack() {
         if target.number("stack_size", 0) > 0
             line("ld  sp,p8_stack_top")
@@ -1075,6 +1088,36 @@ genz80 {
         return -1
     }
 
+    ; Where the overlays are files of their own (the target's overlay_files), the
+    ; program's name for what loads them: in capitals, as the machine's DOS has it.
+    sub overlay_file_name() {
+        long k = 0
+        bool good = prog.name[0] != 0
+        while prog.name[k] != 0 {
+            ubyte c = prog.name[k]
+            bool letter = (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z')
+            if not letter and not (k != 0 and c >= '0' and c <= '9')
+                good = false
+            k++
+        }
+        if not good or k > 8 {
+            error("with overlays in files of their own the program's name is a file name of the machine: a letter, then letters and digits, 8 at most", prog.name)
+            return
+        }
+        put("p8ov_name:  defm  \"")
+        k = 0
+        while prog.name[k] != 0 {
+            c = prog.name[k]
+            if c >= 'a' and c <= 'z'
+                c -= 32
+            buf.add_byte(o, c)
+            k++
+        }
+        put("\"")
+        nl()
+        line("defb  0")
+    }
+
     ; The text is complete (o is the body; the variables begin at position values_from).
     ; Every name of a subroutine in an overlay becomes its stub's, except where it is
     ; defined and in a call or a jump from the same overlay; then the stubs that
@@ -1211,6 +1254,8 @@ genz80 {
                 break
         }
         line("defb  0")
+        if target.text("overlay_files") != 0
+            overlay_file_name()
         target_lines("overlay_call")
         raw("p8ov_ways_end:")
         for n in 1 to overlay_max {
@@ -4974,7 +5019,7 @@ genz80 {
         buf.add_bytes(o, cells.data, cells.len)
         ; (a stack of the program's own: for a program that the assembler alone makes,
         ; and for one that zcc links when the target's zcc_init lines use it)
-        if target.number("stack_size", 0) > 0 and (not linked() or (target.text("zcc_init") != 0 and text_has(target.text("zcc_init"), "p8_stack_top"))) {
+        if target.number("stack_size", 0) > 0 and (not linked() or (zcc_init() != 0 and gen6502.text_has(zcc_init(), "p8_stack_top"))) {
             put("p8_stack:  defs  ")
             putn(target.number("stack_size", 0))
             nl()
