@@ -30,7 +30,7 @@ for program in overlays words subs listed data named; do
     echo "-- $program"
     run "$here/overlay/$program.p8" -meminfo
 done
-for program in calls ovfloats; do
+for program in calls ovfloats ovdata; do
     echo "-- $program"
     run "$here/zxoverlay/$program.p8" -meminfo
 done

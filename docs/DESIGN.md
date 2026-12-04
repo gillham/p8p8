@@ -1083,7 +1083,12 @@ the bank to $c000 when it is not there, calls, and puts back the bank that
 was there, keeping A, HL, DE and the flags both ways (BC is free at a
 call).  The address it calls is written into its own `call` instruction;
 a second call comes only after the first has used it.  A call out of an
-overlay is a plain call.  The bank that is chosen is read from the ROM's
+overlay is a plain call.  That is also why `%option overlay_data` needs
+nothing but placement here: `overlay_data_homes` (as gen6502's) gives the
+strings and arrays of such a block, and the string literals that only its
+code names, their overlay in `v.home`; `overlay_data` writes their values
+in the overlay's section after the code, and `variables` leaves them out.
+Whatever the block calls finds the overlay still in the window.  The bank that is chosen is read from the ROM's
 copy of the port ($5b5c), which is also what a program's own choice of a
 bank writes, so the two agree without a variable.
 

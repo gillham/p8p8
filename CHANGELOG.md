@@ -27,10 +27,12 @@
   while their code runs; the program itself is at $6000 with a stack of its
   own.  The tape file has the overlays after the program, and the program
   loads them into their banks when it starts (on a 48K machine it says that
-  it needs a 128).  Floats work with overlays.  `zx128` chooses a bank for
-  a program's data.  `-meminfo` reports a Z80 program too, and
+  it needs a 128).  Floats work with overlays.  `%option overlay_data`
+  puts a block's strings and arrays into its overlay beside the code; the
+  library and the main program can be handed them, and what is written to
+  them stays.  `zx128` chooses a bank for a program's data.  `-meminfo` reports a Z80 program too, and
   `-nooverlays` builds it in one piece.  On MAME's +2: `make zxoverlay`
-  (the X16's overlay test programs and two more), `make zx128cmp`.
+  (the X16's overlay test programs and three more), `make zx128cmp`.
 - `-target zxspectrum`: the Sinclair ZX Spectrum (48K).  The program is a
   tape file (`.tap`) with a BASIC line in front that loads and starts it:
   `LOAD ""`.  Text of 32 by 24 characters drawn into the picture with a

@@ -250,8 +250,14 @@ The main program, its variables and its stack (1 KB) are at $6000 to $bfff,
 
 What is different from the machines above:
 
-- An overlay is code only, as on the SNES: `%option overlay_data` says
-  nothing, and strings and arrays are with the main program's.
+- `%option overlay_data` puts a block's strings and arrays into its
+  overlay, as described below, with these differences.  Every call out of
+  the overlay leaves it at $c000, so its data can be handed to the library
+  and to any subroutine of the main program, and `%option overlay_safe` is
+  not needed (it says nothing here).  The banks are RAM that is loaded
+  once, so what is written to such data stays.  What does not see it: code
+  of another overlay, and code that chose another bank with `zx128.bank()`.
+  An overlay's 16 KB are then for its code and its data together.
 - A call out of an overlay into the main program is a plain call, and the
   overlay stays at $c000.  So a subroutine of the main program that chooses
   a bank for data has to put back the bank that was there before it returns
@@ -534,5 +540,4 @@ and ENTER at the menu (the tape loader), then start the tape.
   MEGA65 has room for sixteen, and a higher number is an error).
 - Another drive than 8 on the X16 and the MEGA65.
 - Overlays in an IR file (`-ir` does not write the directive).
-- On the Z80, any machine but the Spectrum 128; `-overlayinfo`; data in an
-  overlay.
+- On the Z80, any machine but the Spectrum 128; `-overlayinfo`.

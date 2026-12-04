@@ -39,6 +39,12 @@ calls true 115 15129 210004 truefalse
   overlay   1
   overlay   2
 floats 3.5 13.066371 2
+-- ovdata
+  overlay   1
+  overlay   2
+data space man by many hands99 6004 12 12
+truetruefalsefalsetrue
+6009 *pace man by many hands101 33
 -- calls, without overlays
 calls true 115 15129 210004 truefalse
 820 610 21 15129 4242 15129
