@@ -68,6 +68,7 @@ Things that have bitten here:
 | `src/llvmgen.p8` | LLVM IR for the host |
 | `src/target.p8`, `triple.p8`, `importer.p8`, `main.p8` | target files, triple profiles of llvm32, module lookup, the driver |
 | `src/sizemap.p8`, `tools/p8size.py` | the program's map (`-map`) and the tool that reports from it |
+| `tools/p8m65assets.py` | pictures and sounds for the MEGA65's library modules (`make m65assets`) |
 | `lib/` | the library programs are built with (a submodule; see its README) |
 | `runtime/` | support sources some programs are built with |
 | `tests/` | test programs, scripts, expected output |

@@ -72,6 +72,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "p8fmt of the archive on standard input: exit code $LASTEXITCODE" }
           & "$bin\p8size.cmd" --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "p8size of the archive: exit code $LASTEXITCODE" }
+          & "$bin\p8m65assets.cmd" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "p8m65assets of the archive: exit code $LASTEXITCODE" }
       - uses: actions/upload-artifact@v6
         with:
           name: p8p8-windows-latest

@@ -4,6 +4,23 @@
 
 ### Added
 
+- MEGA65, what most games would otherwise write themselves:
+  - `p8m65assets` (`tools/p8m65assets.py`, installed beside `p8c`): PNG files
+    to tiles with a map and colours, to sheets for `mega65_fb`, and to the
+    machine's 16 colour sprites; WAV files to 8 bit samples.  Python 3 and
+    nothing else.  `mega65_tiles.cells` puts such a map on the screen.
+  - `mega65_sprites`: collisions.  `check()` once a frame, then `hit(n)`,
+    `hit_background(n)`, `touching(a, b)`; `overlap(a, b)` compares the
+    sprites' rectangles without the chip.
+  - `mega65_palette`: `fade_in`, `fade_out` and `fade_step` for a fade over
+    a number of frames, from the game's loop or the frame interrupt, and
+    `cycle` to move a run of colours one place.
+  - `mega65_save`: `read`, `write` and `erase` for a small file on the disk
+    with a mark and a checksum; `read` says true only for a file that is
+    whole and of the size asked for.
+  - `mega65_machine`: `mega65.model()`, `has_attic()`, `attic_megabytes()`
+    and `rom_version()`.
+  All of it was run in Xemu only (`make m65lib`, `make m65assets`).
 - `-target zxspectrum128`: the ZX Spectrum 128, +2 and +3, and overlays on
   a Z80 machine.  `%overlay 1` to `%overlay 5` put code into the RAM banks
   beyond 64 KB (banks 1, 3, 4, 6 and 7, 16 KB each), which are at $c000

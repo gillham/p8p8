@@ -67,9 +67,9 @@ if ($Dist) {
         New-Item -ItemType Directory -Force $dir | Out-Null
     }
     Copy-Item "build\llvm64\p8c.exe" "$root\bin\"
-    # the tools that are Python scripts (p8size, p8fmt), each with a command file that
+    # the tools that are Python scripts (p8size, p8fmt, p8m65assets), each with a command file that
     # runs it with the python of the PATH
-    foreach ($tool in "p8size", "p8fmt") {
+    foreach ($tool in "p8size", "p8fmt", "p8m65assets") {
         Copy-Item "tools\$tool.py" "$root\bin\"
         Set-Content -Path "$root\bin\$tool.cmd" -Encoding ascii -Value "@python `"%~dp0$tool.py`" %*"
     }

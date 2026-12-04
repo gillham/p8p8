@@ -1,0 +1,94 @@
+== tiles arena.png -o arena
+arena.tiles: 192 bytes, 3 tiles
+arena.map: 30 bytes, 5 by 3 cells
+arena.pal: 12 bytes, 4 colours from 32 on
+-- arena.map
+00 00 01 00 01 00 01 00 00 40 01 00 02 00 02 00
+02 00 01 00 00 80 01 00 01 00 01 00 00 c0 
+-- arena.pal
+28 c8 3c f0 dc 28 dc 28 28 32 50 e6 
+-- arena.tiles
+20 20 20 20 20 20 20 20 23 20 20 20 20 20 20 20
+23 23 20 20 20 20 20 20 23 23 23 20 20 20 20 20
+23 23 23 23 20 20 20 20 23 23 23 23 23 20 20 20
+23 23 23 23 23 23 23 23 23 23 23 23 23 23 23 23
+21 21 21 21 21 21 21 22 21 21 21 21 21 21 21 22
+21 21 21 21 21 21 21 22 22 22 22 22 22 22 22 22
+== tiles arena.png -o plain --no-flips --base 16 --first 100
+plain.tiles: 384 bytes, 6 tiles
+plain.map: 30 bytes, 5 by 3 cells
+plain.pal: 12 bytes, 4 colours from 100 on
+-- plain.map
+10 00 11 00 11 00 11 00 12 00 11 00 13 00 13 00
+13 00 11 00 14 00 11 00 11 00 11 00 15 00 
+-- plain.pal
+28 c8 3c f0 dc 28 dc 28 28 32 50 e6 
+== sprite ship.png -o ship --height 12
+ship.spr: 256 bytes, 2 frames of 16 by 12, 128 bytes each
+ship.pal: 48 bytes, 16 colours from 0 on
+-- ship.spr
+00 00 00 00 00 00 33 33 00 00 00 00 00 22 33 33
+00 00 00 00 22 22 33 33 00 00 00 22 22 22 33 33
+00 00 11 22 22 22 33 33 00 11 11 22 22 22 33 33
+41 11 11 22 22 22 33 33 00 11 11 22 22 22 33 33
+00 00 11 22 22 22 33 33 00 00 00 22 22 22 33 33
+00 00 00 00 22 22 33 33 00 00 00 00 00 22 33 33
+-- ship.pal
+00 00 00 ff ff ff ff 00 00 00 ff 00 00 00 ff ff
+ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+== sprite squares.png -o sq
+sq.spr: 128 bytes, 2 frames of 16 by 8, 64 bytes each
+sq.pal: 48 bytes, 16 colours from 0 on
+-- sq.spr
+11 11 11 11 22 22 22 22 11 11 11 11 22 22 22 22
+11 11 11 11 22 22 22 22 11 11 11 11 22 22 22 22
+11 11 11 11 22 22 22 22 11 11 11 11 22 22 22 22
+11 11 11 11 22 22 22 22 11 11 11 11 22 22 22 22
+33 33 33 33 11 11 11 11 33 33 33 33 11 11 11 11
+33 33 33 33 11 11 11 11 33 33 33 33 11 11 11 11
+-- sq.pal
+00 00 00 ff 00 ff 00 ff ff 80 80 80 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+== sheet squares.png -o squares --first 48
+squares.sheet: 256 bytes, 32 by 8 pixels, 32 bytes a row
+squares.pal: 9 bytes, 3 colours from 48 on
+-- squares.sheet
+30 30 30 30 30 30 30 30 31 31 31 31 31 31 31 31
+32 32 32 32 32 32 32 32 30 30 30 30 30 30 30 30
+30 30 30 30 30 30 30 30 31 31 31 31 31 31 31 31
+32 32 32 32 32 32 32 32 30 30 30 30 30 30 30 30
+30 30 30 30 30 30 30 30 31 31 31 31 31 31 31 31
+32 32 32 32 32 32 32 32 30 30 30 30 30 30 30 30
+-- squares.pal
+ff 00 ff 00 ff ff 80 80 80 
+== sheet ship.png -o shipsheet
+shipsheet.sheet: 384 bytes, 32 by 12 pixels, 32 bytes a row
+shipsheet.pal: 18 bytes, 6 colours from 32 on
+-- shipsheet.pal
+00 00 00 ff ff ff ff 00 00 00 ff 00 00 00 ff ff
+ff 00 
+== sample beep.wav -o beep.raw --rate 8000
+beep.raw: 800 bytes, 8000 samples a second, 0.10 seconds
+-- beep.raw
+08 25 3d 4b 4d 43 2f 13 f4 d7 c0 b4 b4 bf d5 f2
+11 2d 42 4d 4b 3e 27 0a eb cf bc b3 b6 c5 dd fb
+19 34 46 4e 49 38 1f 01 e2 c9 b8 b2 b9 cb e5 04
+22 3a 4a 4d 45 32 16 f8 da c3 b5 b3 bd d2 ee 0d
+2a 40 4c 4c 40 2a 0d ef d2 be b3 b5 c2 da f7 16
+31 45 4d 4a 3b 22 04 e6 cb b9 b2 b8 c8 e2 00 1e
+== sample beep.wav -o full.raw
+full.raw: 1600 bytes, 16000 samples a second, 0.10 seconds
+== sheet arena.png -o x --first 253
+p8m65assets: arena.png: its colours would be 253 to 256, and 255 is the highest there is here
+== tiles ship.png -o x
+p8m65assets: ship.png is 32 by 12 pixels: tiles want multiples of 8
+== sprite arena.png -o x
+p8m65assets: arena.png is 40 by 24 pixels: frames are 16 across and 24 down
+== tiles arena.png -o x --most 2
+p8m65assets: arena.png has more than 2 different tiles
+== sheet nothere.png -o x
+p8m65assets: cannot read nothere.png
+== sample arena.png -o x
+p8m65assets: arena.png is not a WAV file that can be read

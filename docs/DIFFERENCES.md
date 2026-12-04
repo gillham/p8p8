@@ -343,6 +343,8 @@ overlap; one block stays inside a 64 KB bank.
   subroutine, variable or source file, and what changed between two builds.
 - `p8fmt`: a formatter that rewrites Prog8 source in one fixed style
   (indentation, braces, spaces), described in the README.
+- `p8m65assets`: a tool that makes tiles, maps, sheets, sprites, palettes and
+  samples for the MEGA65's library modules out of PNG and WAV files.
 - It is written in Prog8 and compiles itself; it is built from its own
   earlier output with clang alone, on macOS, Linux and Windows.
 - It starts at once: there is no Java virtual machine to start.

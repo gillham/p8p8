@@ -121,9 +121,9 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size` and `p8fmt` are in `bin` too; they are Python scripts and
-need a Python 3 (on Windows `p8size.cmd` and `p8fmt.cmd` run them with the
-`python` of the `PATH`).
+The tools `p8size`, `p8fmt` and `p8m65assets` are in `bin` too; they are
+Python scripts and need a Python 3 (on Windows `p8size.cmd`, `p8fmt.cmd` and
+`p8m65assets.cmd` run them with the `python` of the `PATH`).
 What else you need depends on what you build:
 
 | To build | You need |
@@ -501,6 +501,24 @@ it again must change nothing.  If either fails the file is left as it was
 and the exit code is 123.  A file that it cannot read as Prog8 is left
 alone too (exit code 2).
 
+## Pictures and sounds for the MEGA65: `p8m65assets`
+
+`p8m65assets` (`tools/p8m65assets.py`, a Python script; `make install` puts
+it beside `p8c`) makes what the MEGA65's library modules take out of PNG and
+WAV files: tiles with their map and colours, sheets for the picture of
+pixels, the machine's 16 colour sprites, and 8 bit samples.
+
+```
+p8m65assets tiles  arena.png  -o arena      # arena.tiles, arena.map, arena.pal
+p8m65assets sheet  ships.png  -o ships      # ships.sheet, ships.pal
+p8m65assets sprite player.png -o player --height 21
+p8m65assets sample shot.wav   -o shot.raw --rate 8000
+```
+
+`p8m65assets --help` describes the formats and how the colours are numbered;
+[lib/docs/mega65_sdk.md](lib/docs/mega65_sdk.md) (section 5.14) shows the
+files in a program.
+
 ## When something goes wrong
 
 If p8c rejects a program it should accept, builds one that misbehaves, or
@@ -558,7 +576,8 @@ suites need 64tass, x16emu and VICE as well.
 | `make emucmp`, `make emucmp64` | programs built by both compilers print the same in x16emu and in VICE |
 | `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
 | `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
-| `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files |
+| `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
+| `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
 | `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
 | `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |
 | `make z80cmp`, `make z80ref` | programs built for CP/M print in tnylpo what they print on the host, and what `prog8c-llvm`'s CP/M build prints |

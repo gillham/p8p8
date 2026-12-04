@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	zxcmp zxscreen zx128cmp zxoverlay m65lib genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	zxcmp zxscreen zx128cmp zxoverlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -198,6 +198,10 @@ install: $(P8P8)
 	@if command -v python3 > /dev/null 2>&1; then \
 		cp tools/p8fmt.py $(PREFIX)/bin/p8fmt && chmod +x $(PREFIX)/bin/p8fmt && echo "installed $(PREFIX)/bin/p8fmt"; \
 	else echo "p8fmt not installed: no python3"; fi
+	@# p8m65assets (tools/p8m65assets.py, pictures and sounds for the MEGA65): the same
+	@if command -v python3 > /dev/null 2>&1; then \
+		cp tools/p8m65assets.py $(PREFIX)/bin/p8m65assets && chmod +x $(PREFIX)/bin/p8m65assets && echo "installed $(PREFIX)/bin/p8m65assets"; \
+	else echo "p8m65assets not installed: no python3"; fi
 
 # make dist: an archive of the compiler for this machine, to unpack anywhere and use:
 # dist/p8p8-<version>-<system>-<cpu>.tar.gz, with bin/p8c and lib/p8p8 in it as make
@@ -624,6 +628,11 @@ emucmp65:	$(P8P8)
 # jobs, tiles and colours), as 45GS02 code and as 6502 code in xmega65
 m65lib:	$(P8P8)
 	@tests/m65lib.sh $(P8P8) tests/m65lib/*.p8 | diff -u tests/expected/m65lib.txt - && echo "mega65 library: as expected"
+
+# tools/p8m65assets.py (python3): pictures and a sound converted for the MEGA65, and
+# what it refuses
+m65assets:
+	@tests/m65assets.sh | diff -u tests/expected/m65assets.txt - && echo "p8m65assets: as expected"
 
 # addresses of more than 16 bits, in assembly written by hand: the 65816's four long
 # addressing modes (x16emu -c816, xscpu64) and the 45GS02's [zp],z (xmega65)
