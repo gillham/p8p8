@@ -6,10 +6,12 @@
 #
 # Usage: tests/m65lib.sh <p8c> <file.p8>...
 # Needs 64tass, xmega65, python3 and VICE's c1541 in the path.  M65LIB_SECONDS: how long a program may run (30).
+# M65LIB_MODEL: the board xmega65 is to be (its -model: 1, 2 and 64 have no attic RAM).
 p8c=$1
 shift
 lib=${P8P8_LIB:-lib}
 seconds=${M65LIB_SECONDS:-30}
+model=${M65LIB_MODEL:+-model $M65LIB_MODEL}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_m65lib.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # what files.p8 reads: two files in a directory that stands for the SD card, and an
@@ -31,7 +33,7 @@ for f in "$@"; do
         fi
         rm -f "$work/save.d81"
         c1541 -format "save,p8" d81 "$work/save.d81" > /dev/null 2>&1
-        (cd "$work" && timeout "$seconds" xmega65 -headless -sleepless -besure -hdosvirt -hdosdir "$work/sd" \
+        (cd "$work" && timeout "$seconds" xmega65 -headless -sleepless -besure $model -hdosvirt -hdosdir "$work/sd" \
             -8 "$work/save.d81" -prg "$name.prg" -prgexit \
             -dumpscreen "$name.scr" > "$name.log" 2>&1 < /dev/null)
         if [ -f "$work/$name.scr" ]; then
