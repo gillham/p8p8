@@ -52,8 +52,8 @@
   The 8x8 font is p8p8's own, a text file of glyphs by Unicode code point
   (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
   and draws the frame lines, blocks and accented letters itself.  A first
-  version: run on macOS (a window, a controller and the sound by hand) and
-  without a display on Linux and Windows (x86-64; `make hostsdk` and
+  version: run on macOS and Linux with a window and the sound tried by
+  hand, and without a display on Windows (`make hostsdk` and
   `tests\hostsdk-windows.cmd` give the same pictures and logs on all
   three); 34 glyphs of the two pages not drawn.  On Windows `SDL2_DIR`
   names SDL2's folder (`link_args_windows` in the target file).  See the library's `docs/host_sdk.md`.
