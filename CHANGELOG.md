@@ -1,5 +1,7 @@
 # Changes
 
+## Unreleased
+
 ## 0.10.0
 
 Level with upstream's master at 3ed627e5c (2026-12-04; the library is that
