@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.10.0
+
+Level with upstream's master at 3ed627e5c (2026-12-04; the library is that
+of e42f04c72, which upstream has not changed since) and the LLVM branch at
+61da17e5b (2026-11-29).
 
 ### Added
 

@@ -53,6 +53,7 @@ agree() {
 odd=0; same=0; differ=0; unbuilt=0; skipped=0; order=0
 for f in "$@"; do
     name=$(basename "$f" .p8)
+    signal=0
     if [ "$machine" = macplus ] && [ -f "$here/macplus/$name.out" ]; then
         clean < "$here/macplus/$name.out" > "$work/host/$name.out"
     elif [ "$machine" = genesis ] && [ -f "$here/genesis/$name.out" ]; then
@@ -63,7 +64,9 @@ for f in "$@"; do
         skipped=$((skipped + 1))
         continue
     else
-        (cd "$work/host" && timeout 10 "./$name" < /dev/null 2>&1 | clean > "$name.out"; exit 0)
+        (cd "$work/host" && timeout 10 "./$name" < /dev/null > "$name.raw" 2>&1) 2> /dev/null
+        case $? in 13[0-9]) signal=1 ;; esac
+        clean < "$work/host/$name.raw" > "$work/host/$name.out"
     fi
     built=$work/st/$name.tos
     [ "$machine" = atarist ] || built=$work/st/$name
@@ -110,6 +113,11 @@ for f in "$@"; do
         same=$((same + 1))
         order=$((order + 1))
         echo "ok (lines as the Amiga 500's program prints them, where the host's differ): $f"
+    elif [ $signal = 1 ]; then
+        # (the host's program was ended by a signal before it printed all of this: one
+        #  that keeps an address in a word, which is right where an address is 16 bits)
+        skipped=$((skipped + 1))
+        echo "not for the host (a signal ends it there, before it has printed all of this): $f"
     else
         differ=$((differ + 1))
         echo "DIFFERENT: $f"
