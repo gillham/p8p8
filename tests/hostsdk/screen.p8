@@ -1,5 +1,5 @@
-; The SDL window's text screen (the library's targets/sdl): colours, the frame characters of
-; CP437, cells set and read back, a line typed, a scroll, the ISO page.  tests/sdltext.sh
+; The host library's text screen (the library's targets/host): colours, the frame characters of
+; CP437, cells set and read back, a line typed, a scroll, the ISO page.  tests/hostsdk.sh
 ; runs it without a display and compares the picture it saves.
 %import textio
 main {

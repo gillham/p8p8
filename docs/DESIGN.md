@@ -2218,29 +2218,37 @@ branch is not strict but stores pointers, which p8c's generators do not.
 `sys.ticks()` on the 64 bit hosts is a helper function in the module,
 `.sys.ticks`, around `timespec_get` (`llvmgen.ticks_helper`).
 
-## A text screen in a window
+## The host as a machine for games
 
-The library's `targets/sdl` is not a target of the compiler: it is a
+The library's `targets/host` is not a target of the compiler: it is a
 directory of modules that goes before the host's with `-srcdirs`, and the
-compiler knows nothing of it.  Its `textio.p8` keeps the screen as cells
-(a character and two colours each) and as pixels, draws a cell's 64 pixels
-when it changes, and hands the pixels to SDL2 as one texture when the
-window is shown.  That happens when the program waits (a key is read,
-`sys.wait`, `sys.waitvsync`, which the module replaces with a merged `sys`
-block) and at most sixty times a second from `chrout`.  SDL2 is declared
-there by hand, the two dozen routines that are used, as `extsub` with
+compiler knows nothing of it.  The modules describe a small machine and
+keep SDL2, which is underneath, out of what a program calls, so that
+another back end would be other modules with the same routines.
+
+`host.p8` owns the window and the picture: a byte a pixel, an index into a
+palette of 256 colours.  `present()` turns the picture into the window's
+colours through the palette and hands it to SDL2 as one texture, so a
+palette entry that changes changes what is on the screen.  That happens
+when the program waits (`wait_frame`, a key read, `sys.wait` and
+`sys.waitvsync`, which the module replaces with a merged `sys` block) and
+at most sixty times a second from `refresh`.  SDL2 is declared there by
+hand, the two dozen routines that are used, as `extsub` with
 `%link "SDL2"`; the events are read as bytes at their places in SDL's
-structure.
+structure.  `textio.p8` keeps the text screen as cells (a character and two
+colours each) and draws a cell's 64 pixels into the picture when it
+changes.  `host_input.p8` reads SDL's game controllers and keyboard state
+into words of buttons.
 
 A cell's character is a byte, so the screen has a page of 256 glyphs.  The
 font is a text file keyed by Unicode code point (`font8x8.txt`);
-`tools/sdlfont.py` writes the module with a table of 2048 bytes for each
+`tools/hostfont.py` writes the module with a table of 2048 bytes for each
 page (CP437, ISO 8859-15), taking each code's glyph from the file, or
 making it: frame lines by geometry (a double line is the outline of a bar
 four pixels wide, so its corners and crossings need no table), blocks and
 shades, a letter with an accent from the two.  `make test` checks that the
-module is what the file gives; `make sdltext` runs a program with SDL's
-dummy video driver and compares the picture it saves.
+module is what the file gives; `make hostsdk` runs programs with SDL's
+dummy video driver and compares the pictures they save.
 
 ## A 32-bit host
 

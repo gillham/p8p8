@@ -582,7 +582,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
 | `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
 | `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
-| `make sdltext` | the text screen in an SDL window (the library's `targets/sdl`): a program draws without a display and the picture it saves is compared; needs SDL2 |
+| `make hostsdk` | the host library (the library's `targets/host`: a window with a text screen, pads): programs draw without a display and the pictures they save are compared; needs SDL2 |
 | `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
 | `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
 | `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |

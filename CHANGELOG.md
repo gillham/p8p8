@@ -4,24 +4,29 @@
 
 ### Added
 
-- A text screen in a window for programs of the host: the library's
-  `targets/sdl` is a `textio` that draws 80 by 25 character cells (up to 80
-  by 50) with sixteen colours into a window that SDL2 makes, with the
-  frame characters, shades and symbols of CP437 or the letters of
-  ISO 8859-15, `setchr`/`getchr`/`setclr` and the rest of `txt`, keys from
-  the window, and `txt.save_bmp`.  A program that keeps to `txt` is built
-  with `-target llvm64 -srcdirs <lib>/targets/sdl` and nothing else
-  changed.  The 8x8 font is p8p8's own, a text file of glyphs by Unicode
-  code point (`font8x8.txt`); `tools/sdlfont.py` makes the library's module
-  from it and draws the frame lines, blocks and accented letters itself.
-  A first version: run on macOS only (`make sdltext`, without a display),
-  no sound, 34 glyphs of the two pages not drawn yet.  See the library's
-  `docs/sdl.md`.
-- `sdl_input` beside it: game controllers through SDL's game controller
-  interface, and the keyboard, as pads: `update()` once a frame, then
-  `pads[n]` and `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START
-  SELECT L R`, `connected`, `count`, `name`, `axis` and `key`.  Controllers
-  may come and go while the program runs.  Not tried with a controller yet.
+- The host as a machine for games: the library's `targets/host`, with
+  SDL2 underneath and nothing of it in what a program calls.
+  - `host`: a window with a picture of palette colours (256, changed at any
+    time: what is drawn in a colour changes with it), `wait_frame()` and a
+    frame counter at 60 a second, typed keys, `quit_requested()`,
+    `save_bmp()`.
+  - `textio`: `txt` as a text screen in that window, 80 by 25 character
+    cells (up to 80 by 50) with sixteen colours, the frame characters,
+    shades and symbols of CP437 or the letters of ISO 8859-15,
+    `setchr`/`getchr`/`setclr` and the rest.  A program that keeps to `txt`
+    needs no change.
+  - `host_input`: game controllers (SDL's game controller interface) and
+    the keyboard as pads: `update()` once a frame, then `pads[n]` and
+    `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START SELECT L R`,
+    `connected`, `count`, `name`, `axis` and `key`.  Controllers may come
+    and go while the program runs.
+  A program is built with `-target llvm64 -srcdirs <lib>/targets/host`.
+  The 8x8 font is p8p8's own, a text file of glyphs by Unicode code point
+  (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
+  and draws the frame lines, blocks and accented letters itself.  A first
+  version: run on macOS only (`make hostsdk`, without a display; a
+  controller by hand), no sound, no tiles yet, 34 glyphs of the two pages
+  not drawn.  See the library's `docs/host.md`.
 
 ### Fixed
 

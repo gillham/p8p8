@@ -80,7 +80,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	sdltext zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -387,8 +387,8 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target sim6809 -check tests/bad_m6809.p8 2>&1 | diff -u tests/expected/bad_m6809.txt -
 	@echo "test bad_i8086 (the 8086's registers in the declaration of a routine in assembly)"
 	@$(P8P8) -lib lib -target dos -check tests/bad_i8086.p8 2>&1 | diff -u tests/expected/bad_i8086.txt -
-	@echo "test sdlfont (the SDL text screen's font module is what the font file gives)"
-	@if command -v python3 > /dev/null 2>&1; then python3 tools/sdlfont.py check lib/targets/sdl/font8x8.txt lib/targets/sdl/sdl_font.p8; else echo "(no python3: not checked)"; fi
+	@echo "test hostfont (the host library's font module is what the font file gives)"
+	@if command -v python3 > /dev/null 2>&1; then python3 tools/hostfont.py check lib/targets/host/font8x8.txt lib/targets/host/host_font.p8; else echo "(no python3: not checked)"; fi
 	@echo "test bad_address64 (addresses and words where a pointer is wider than a word: what is refused, llvm64 and a 68000)"
 	@$(P8P8) -lib lib -target llvm64 -check tests/bad_address64.p8 2>&1 | diff -u tests/expected/bad_address64.txt -
 	@$(P8P8) -lib lib -target qemu68k -check tests/bad_address64.p8 2>&1 | diff -u tests/expected/bad_address68k.txt -
@@ -650,10 +650,10 @@ m65lib:	$(P8P8)
 m65assets:
 	@tests/m65assets.sh | diff -u tests/expected/m65assets.txt - && echo "p8m65assets: as expected"
 
-# the text screen in an SDL window (the library's targets/sdl): a program draws without a
-# display and its picture is compared; needs SDL2 (sdl2-config)
-sdltext:	$(P8P8)
-	@tests/sdltext.sh $(P8P8) | diff -u tests/expected/sdltext.txt - && echo "sdl text screen: as expected"
+# the host library (the library's targets/host: a window with a text screen, pads): programs
+# draw without a display and their pictures are compared; needs SDL2 (sdl2-config)
+hostsdk:	$(P8P8)
+	@tests/hostsdk.sh $(P8P8) | diff -u tests/expected/hostsdk.txt - && echo "host library: as expected"
 
 # addresses of more than 16 bits, in assembly written by hand: the 65816's four long
 # addressing modes (x16emu -c816, xscpu64) and the 45GS02's [zp],z (xmega65)

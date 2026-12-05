@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The font of the SDL window's text screen (the library's targets/sdl).
+"""The font of the host library's text screen (the library's targets/host).
 
-  tools/sdlfont.py build   font8x8.txt -o sdl_font.p8    the module the library imports
-  tools/sdlfont.py check   font8x8.txt sdl_font.p8       is that module what build would write?
-  tools/sdlfont.py missing font8x8.txt                   code points of the pages without a glyph
-  tools/sdlfont.py chart   font8x8.txt -o page.png [--page cp437] [--scale 4]
+  tools/hostfont.py build   font8x8.txt -o host_font.p8    the module the library imports
+  tools/hostfont.py check   font8x8.txt host_font.p8       is that module what build would write?
+  tools/hostfont.py missing font8x8.txt                   code points of the pages without a glyph
+  tools/hostfont.py chart   font8x8.txt -o page.png [--page cp437] [--scale 4]
 
 The font file has one glyph per block, keyed by its Unicode code point: a line
 "U+hhhh  name" and eight rows of 0 and 1.  A page is a character set of 256 codes
@@ -261,11 +261,11 @@ def page_rows(name, glyphs):
 
 
 def module_text(glyphs, source):
-    lines = ["; The glyphs of the SDL window's text screen: 256 of 8 bytes for each page, a byte a row,",
-             "; its highest bit the leftmost pixel.  Written by tools/sdlfont.py from " + source + ":",
+    lines = ["; The glyphs of the host library's text screen: 256 of 8 bytes for each page, a byte a row,",
+             "; its highest bit the leftmost pixel.  Written by tools/hostfont.py from " + source + ":",
              "; change that file and run the tool, not this one.",
              "",
-             "sdl_font {",
+             "host_font {",
              "    %option ignore_unused",
              ""]
     for name in PAGES:
@@ -309,7 +309,7 @@ def chart(glyphs, name, path, scale):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="The font of the SDL window's text screen.")
+    parser = argparse.ArgumentParser(description="The font of the host library's text screen.")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build", help="write the module the library imports")
     build.add_argument("font")
@@ -333,7 +333,7 @@ def main():
     elif args.command == "check":
         with open(args.module, encoding="utf-8") as f:
             if f.read() != module_text(glyphs, source):
-                sys.exit("%s is not what %s gives: run tools/sdlfont.py build" % (args.module, args.font))
+                sys.exit("%s is not what %s gives: run tools/hostfont.py build" % (args.module, args.font))
     elif args.command == "missing":
         seen = set()
         for name in PAGES:
