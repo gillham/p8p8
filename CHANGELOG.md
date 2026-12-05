@@ -17,6 +17,11 @@
   A first version: run on macOS only (`make sdltext`, without a display),
   no sound, 34 glyphs of the two pages not drawn yet.  See the library's
   `docs/sdl.md`.
+- `sdl_input` beside it: game controllers through SDL's game controller
+  interface, and the keyboard, as pads: `update()` once a frame, then
+  `pads[n]` and `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START
+  SELECT L R`, `connected`, `count`, `name`, `axis` and `key`.  Controllers
+  may come and go while the program runs.  Not tried with a controller yet.
 
 ### Fixed
 
