@@ -43,6 +43,7 @@ directories and before the host's own.  One more key is read:
 | Key | What |
 |---|---|
 | `link_args` | added to the end of the command that links, as it is: the shell reads it, so `$(...)` can ask a tool where a library is.  Not used on Windows |
+| `link_args_windows` | the same for Windows, whose command line has `%NAME%` for a variable of the environment and no `$(...)` |
 
 ## A library in parts
 
