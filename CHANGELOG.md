@@ -36,20 +36,23 @@
 
 ### Changed
 
-- The host (llvm64), where a pointer has 8 bytes, refuses an address that
-  would be cut to fit, with the errors of upstream's LLVM branch: a string
-  or a typed pointer assigned to a `uword`, `word`, `ubyte` or `long`,
-  returned as one or stored in an element of such an array ("an address
-  doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an
-  explicit cast to truncate it"), a string or an array as the argument for
-  a `uword` parameter, and a `uword` assigned to a typed pointer ("explicit
-  typecast is needed to convert a non-long value to a pointer").  p8c took
-  all of these without a word and the program crashed when it used the
-  address.  One error is p8p8's own: a string or pointer among the values of
-  a `uword` or `long` array (`uword[] names = ["a", "b"]`).  The LLVM branch
-  stores such an array with whole pointers; p8c does not, so it says to
-  declare the array `pointer[...]`.  Programs for the other targets are as
-  they were.
+- Where a pointer is wider than a word (the host, llvm32 and the 68000
+  targets), an address that would be cut to fit is refused.  p8c took these
+  without a word, and the program went wrong when it used the address:
+  - a string or a typed pointer assigned to a `uword`, `word` or `ubyte`
+    (on the host to a `long` too), returned as one or stored in an element
+    of such an array: "an address doesn't fit in a uword, pointers have 8
+    bytes here: use uquad, or an explicit cast to truncate it";
+  - a string or an array as the argument for a `uword` parameter;
+  - a `uword` assigned to a typed pointer: "explicit typecast is needed to
+    convert a non-long value to a pointer";
+  - a string or pointer among the values of a `uword` or `long` array
+    (`uword[] names = ["a", "b"]`): declare the array `pointer[...]`.
+  On the host the first three are the errors of upstream's LLVM branch, word
+  for word.  Two are stricter than upstream: it takes a string into a
+  `uword` on its 68000 targets, and on the host it stores a word array of
+  addresses with whole pointers, which p8c does not do.  A program for a
+  6502, where an address is a word, is as it was.
 - The 68000 targets refuse a `defer` that names a variable or a parameter
   of its subroutine, or has assembly in it, when the subroutine can be
   entered a second time (it calls itself, straight or by way of others, its

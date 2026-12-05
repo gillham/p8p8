@@ -779,15 +779,14 @@ typer {
     bool in_array_value = false         ; check_assign looks at an element of an array's value
 
     sub address_into_small(^^ast.Node v, uword vt, uword tt) -> bool {
-        ; (Upstream refuses the uword into a typed pointer on its 68000 targets too.  Not
-        ;  here yet: programs that p8c has built for them so far would stop building.)
-        if types.POINTER_SIZE != 8
+        ; (the virtual machine's addresses are words, whatever size a pointer variable has)
+        if types.POINTER_SIZE <= 2 or strings.compare(importer.family, "virtual") == 0
             return false
         if vt == types.T_UWORD and types.is_pointer(tt) and tt != types.ADDRESS_TYPE {
             error(v, "explicit typecast is needed to convert a non-long value to a pointer")
             return true
         }
-        if tt != types.T_UWORD and tt != types.T_WORD and tt != types.T_UBYTE and tt != types.T_BYTE and tt != types.T_LONG
+        if tt != types.T_UWORD and tt != types.T_WORD and tt != types.T_UBYTE and tt != types.T_BYTE and (tt != types.T_LONG or types.POINTER_SIZE != 8)
             return false
         bool held = vt == types.T_STR or (types.is_pointer(vt) and vt != types.ADDRESS_TYPE)
         bool by_reference = types.is_array(vt) and arg_checked != 0
@@ -803,7 +802,9 @@ typer {
         if in_array_value {
             buf.add_str(parser.scratch, "an address doesn't fit in an element of a ")
             types.name_into(parser.scratch, tt)
-            buf.add_str(parser.scratch, " array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)")
+            buf.add_str(parser.scratch, " array, pointers have ")
+            buf.add_long(parser.scratch, types.POINTER_SIZE)
+            buf.add_str(parser.scratch, " bytes here: make it a pointer[] array")
         }
         else if arg_checked != 0 and not types.is_pointer(vt) {
             buf.add_str(parser.scratch, "argument ")
@@ -819,7 +820,12 @@ typer {
         else {
             buf.add_str(parser.scratch, "an address doesn't fit in a ")
             types.name_into(parser.scratch, tt)
-            buf.add_str(parser.scratch, ", pointers have 8 bytes here: use uquad, or an explicit cast to truncate it")
+            buf.add_str(parser.scratch, ", pointers have ")
+            buf.add_long(parser.scratch, types.POINTER_SIZE)
+            if types.POINTER_SIZE == 8
+                buf.add_str(parser.scratch, " bytes here: use uquad, or an explicit cast to truncate it")
+            else
+                buf.add_str(parser.scratch, " bytes here: use long or pointer, or an explicit cast to truncate it")
         }
         buf.add_byte(parser.scratch, 0)
         diag.error_at(source.get(v.file), v.line, v.col, parser.scratch.data)

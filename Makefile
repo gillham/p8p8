@@ -389,8 +389,9 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target dos -check tests/bad_i8086.p8 2>&1 | diff -u tests/expected/bad_i8086.txt -
 	@echo "test sdlfont (the SDL text screen's font module is what the font file gives)"
 	@if command -v python3 > /dev/null 2>&1; then python3 tools/sdlfont.py check lib/targets/sdl/font8x8.txt lib/targets/sdl/sdl_font.p8; else echo "(no python3: not checked)"; fi
-	@echo "test bad_address64 (addresses and words where a pointer has 8 bytes: what is refused)"
+	@echo "test bad_address64 (addresses and words where a pointer is wider than a word: what is refused, llvm64 and a 68000)"
 	@$(P8P8) -lib lib -target llvm64 -check tests/bad_address64.p8 2>&1 | diff -u tests/expected/bad_address64.txt -
+	@$(P8P8) -lib lib -target qemu68k -check tests/bad_address64.p8 2>&1 | diff -u tests/expected/bad_address68k.txt -
 	@echo "test ticks (sys.ticks() on the host is a clock)"
 	@$(P8P8) -lib lib -target llvm64 -o $(OUT)/ticks tests/ticks.p8 && $(OUT)/ticks | diff -u tests/expected/ticks.txt -
 	@echo "test bad_link (%link: what is refused)"

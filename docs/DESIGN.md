@@ -2204,17 +2204,19 @@ library comes after those of the modules that import it.  Directories to
 search come from `-Xlink -L...`.  `tests/link.sh` builds two libraries and
 links them this way.
 
-## Addresses that do not fit (the host)
+## Addresses that do not fit
 
-On llvm64 a pointer has 8 bytes, and `types.assignable` lets a string or a
-typed pointer into a word as on a 6502.  `typer.address_into_small`, which
-`check_assign` asks first, refuses that with the LLVM branch's messages
-(see the changelog for the cases), and a `uword` into a typed pointer.
-An element of an array's value is marked (`in_array_value`), because there
-the LLVM branch is not strict but stores pointers; p8c's generator has no
-such arrays, so the element is an error of p8c's own.  `sys.ticks()` on
-the 64 bit hosts is a helper function in the module, `.sys.ticks`, around
-`timespec_get` (`llvmgen.ticks_helper`).
+Where a pointer is wider than a word (llvm64, llvm32, the 68000 targets),
+`types.assignable` still lets a string or a typed pointer into a word as on
+a 6502.  `typer.address_into_small`, which `check_assign` asks first,
+refuses that, and a `uword` into a typed pointer: on llvm64 with the LLVM
+branch's messages, on a 68000 with the same and "4 bytes" (see the
+changelog for the cases, and docs/DIFFERENCES.md for the two where upstream
+is less strict).  An element of an array's value is marked
+(`in_array_value`) and gets a message of p8c's own, because there the LLVM
+branch is not strict but stores pointers, which p8c's generators do not.
+`sys.ticks()` on the 64 bit hosts is a helper function in the module,
+`.sys.ticks`, around `timespec_get` (`llvmgen.ticks_helper`).
 
 ## A text screen in a window
 

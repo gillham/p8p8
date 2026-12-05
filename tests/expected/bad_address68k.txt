@@ -1,0 +1,19 @@
+tests/bad_address64.p8:27:16: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:32:17: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:33:17: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:34:17: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:35:20: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:36:18: error: an address doesn't fit in a word, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:37:17: error: an address doesn't fit in a ubyte, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:40:14: error: argument 1 type mismatch, was: ^^ubyte expected: uword
+tests/bad_address64.p8:41:14: error: argument 1 type mismatch, was: ^^ubyte expected: uword
+tests/bad_address64.p8:42:14: error: an address doesn't fit in a uword, pointers have 4 bytes here: use long or pointer, or an explicit cast to truncate it
+tests/bad_address64.p8:43:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:44:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:45:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:46:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:47:22: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:69:23: error: an address doesn't fit in an element of a uword array, pointers have 4 bytes here: make it a pointer[] array
+tests/bad_address64.p8:69:28: error: an address doesn't fit in an element of a uword array, pointers have 4 bytes here: make it a pointer[] array
+tests/bad_address64.p8:70:25: error: an address doesn't fit in an element of a uword array, pointers have 4 bytes here: make it a pointer[] array
+tests/bad_address64.p8:70:30: error: an address doesn't fit in an element of a uword array, pointers have 4 bytes here: make it a pointer[] array

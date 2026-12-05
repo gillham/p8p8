@@ -1,7 +1,8 @@
-; Addresses and words where a pointer has 8 bytes (the llvm64 target): what is refused, in
-; the words of upstream's LLVM branch.  An address does not go into a word, a long or a
-; byte without a cast, nor a word into a pointer to something.  The last block is p8p8's
-; own: a word array whose value has addresses in it, which p8c would cut to 16 bits.
+; Addresses and words where a pointer is wider than a word: what is refused, on llvm64
+; (8 bytes) in the words of upstream's LLVM branch, and on a 68000 (4 bytes), where a long
+; holds an address.  An address does not go into a word or a byte without a cast, nor a
+; word into a pointer to something.  The last block is p8p8's own: a word array whose
+; value has addresses in it.
 main {
     struct S {
         ubyte v

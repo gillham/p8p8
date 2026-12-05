@@ -68,16 +68,14 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
   they share two bytes with the scratch pointer its own code uses; p8p8
   puts them at `$06` and `$0d`.  Code that names them (`cx16.r0`) does not
   see the difference.
-- **Addresses in a word array on the host.**  Upstream's LLVM branch stores
-  a `uword` or `long` array whose value has addresses in it
+- **Addresses in a word array.**  Upstream's LLVM branch stores a `uword`
+  or `long` array whose value has addresses in it
   (`uword[] names = ["a", "b"]`) with whole pointers, so the idiom of the
-  8 bit machines works there.  p8c does not; it refuses such an array on
-  llvm64 and asks for `pointer[...]`.
-- **A word into a typed pointer on the 68000 targets** (`^^ubyte p = w`
-  with a `uword w`) is an error upstream ("explicit typecast is needed to
-  convert a non-long value to a pointer").  p8c gives it on llvm64 only and
-  still takes it for a 68000, where programs built with p8c so far rely on
-  it.
+  8 bit machines works there.  p8c does not; where a pointer is wider than
+  a word it refuses such an array and asks for `pointer[...]`.
+- **A string or pointer into a word on the 68000 targets** (`uword w = "x"`)
+  is taken by upstream, which cuts the address to 16 bits.  p8c refuses it
+  there as upstream's LLVM branch does on the host.
 - **A defer inside a defer** is an error.  Upstream accepts it and never
   runs the inner one.
 
