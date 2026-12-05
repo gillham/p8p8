@@ -6,6 +6,14 @@
 %import host_input
 
 main {
+    sub report() {
+        host_input.update()
+        if host_input.pads[0] & host_input.START != 0
+            txt.print("START ")
+        else
+            txt.print("- ")
+    }
+
     sub start() {
         ubyte place
         uword all = 0
@@ -31,6 +39,29 @@ main {
             txt.print("the empty ones hold nothing")
         else
             txt.print("something is wrong")
+        ; Enter is START, but not with Command or Alt (the key for the whole screen), and not
+        ; until it has been let go.  (The keys are set in SDL's own table: no one types here.)
+        txt.nl()
+        txt.print("enter: ")
+        if host_input.keys_pad == 0 and host_input.keyboard != 0 and host_input.pads[0] & host_input.START == 0 {
+            host_input.keyboard[host_input.KEY_ENTER] = 1
+            report()
+            host_input.keyboard[host_input.KEY_ENTER] = 0
+            report()
+            host_input.keyboard[host_input.KEY_LGUI] = 1
+            host_input.keyboard[host_input.KEY_ENTER] = 1
+            report()
+            host_input.keyboard[host_input.KEY_LGUI] = 0
+            report()
+            host_input.keyboard[host_input.KEY_ENTER] = 0
+            report()
+            host_input.keyboard[host_input.KEY_ENTER] = 1
+            report()
+            host_input.keyboard[host_input.KEY_ENTER] = 0
+            host_input.update()
+        }
+        else
+            txt.print("not looked at")
         if not txt.save_bmp("pads.bmp")
             sys.exit(2)
         if sys.argc() > 1 {
