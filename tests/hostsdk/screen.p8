@@ -80,7 +80,7 @@ main {
             if k != 20
                 txt.setcc(k, 16, 196, 15)
         }
-        txt.typeahead("Sam\x0d")
+        txt.typeahead("Ada\x0d")
         txt.plot(3, 20)
         txt.color2(txt.COLOR_WHITE, txt.COLOR_BLUE)
         txt.print("name? ")
