@@ -2237,8 +2237,11 @@ hand, the two dozen routines that are used, as `extsub` with
 `%link "SDL2"`; the events are read as bytes at their places in SDL's
 structure.  `textio.p8` keeps the text screen as cells (a character and two
 colours each) and draws a cell's 64 pixels into the picture when it
-changes.  `host_input.p8` reads SDL's game controllers and keyboard state
-into words of buttons.
+changes.  `host_tiles.p8` keeps two layers of cells (a tile and a colour
+each) and the tiles' pixels, and draws a cell's 64 pixels from both layers
+and the backdrop when one of them changes; the frame is seen when it is
+presented, so nothing is seen half drawn.  `host_input.p8` reads SDL's game
+controllers and keyboard state into words of buttons.
 
 A cell's character is a byte, so the screen has a page of 256 glyphs.  The
 font is a text file keyed by Unicode code point (`font8x8.txt`);

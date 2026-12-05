@@ -15,6 +15,10 @@
     shades and symbols of CP437 or the letters of ISO 8859-15,
     `setchr`/`getchr`/`setclr` and the rest.  A program that keeps to `txt`
     needs no change.
+  - `host_tiles`: the picture as two layers of 8 by 8 tiles over a backdrop
+    colour: `init`, `load` (a byte a pixel), `load_1bpp`, `font`, `put`,
+    `get`, `fill`, `text`, `visible`, `backdrop`.  A pixel of 255 takes the
+    cell's colour, 0 lets the layer behind show.
   - `host_input`: game controllers (SDL's game controller interface) and
     the keyboard as pads: `update()` once a frame, then `pads[n]` and
     `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START SELECT L R`,
@@ -25,8 +29,8 @@
   (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
   and draws the frame lines, blocks and accented letters itself.  A first
   version: run on macOS only (`make hostsdk`, without a display; a
-  controller by hand), no sound, no tiles yet, 34 glyphs of the two pages
-  not drawn.  See the library's `docs/host.md`.
+  controller by hand), no sound, no saved data yet, 34 glyphs of the two
+  pages not drawn.  See the library's `docs/host.md`.
 
 ### Fixed
 
