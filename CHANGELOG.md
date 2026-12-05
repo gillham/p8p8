@@ -20,6 +20,10 @@
 
 ### Fixed
 
+- `sys.ticks()` was always 0 in a program for the host (llvm64).  It is the
+  clock in 60ths of a second now, from C11's `timespec_get`, as upstream's
+  LLVM branch has it (on Windows `_timespec64_get`; not run there).  The
+  llvm32 target still gives 0.
 - `%link` did nothing: the directive was accepted and the library was not
   linked.  Now a module's `%link "SDL2"` puts `-lSDL2` on the link command
   of a program for the llvm targets, and a value that is a path (a slash in
@@ -32,6 +36,20 @@
 
 ### Changed
 
+- The host (llvm64), where a pointer has 8 bytes, refuses an address that
+  would be cut to fit, with the errors of upstream's LLVM branch: a string
+  or a typed pointer assigned to a `uword`, `word`, `ubyte` or `long`,
+  returned as one or stored in an element of such an array ("an address
+  doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an
+  explicit cast to truncate it"), a string or an array as the argument for
+  a `uword` parameter, and a `uword` assigned to a typed pointer ("explicit
+  typecast is needed to convert a non-long value to a pointer").  p8c took
+  all of these without a word and the program crashed when it used the
+  address.  One error is p8p8's own: a string or pointer among the values of
+  a `uword` or `long` array (`uword[] names = ["a", "b"]`).  The LLVM branch
+  stores such an array with whole pointers; p8c does not, so it says to
+  declare the array `pointer[...]`.  Programs for the other targets are as
+  they were.
 - The 68000 targets refuse a `defer` that names a variable or a parameter
   of its subroutine, or has assembly in it, when the subroutine can be
   entered a second time (it calls itself, straight or by way of others, its

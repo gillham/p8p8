@@ -1,0 +1,21 @@
+tests/bad_address64.p8:26:16: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:31:17: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:32:17: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:33:17: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:34:20: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:35:18: error: an address doesn't fit in a word, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:36:17: error: an address doesn't fit in a ubyte, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:37:15: error: an address doesn't fit in a long, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:38:15: error: an address doesn't fit in a long, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:39:14: error: argument 1 type mismatch, was: ^^ubyte expected: uword
+tests/bad_address64.p8:40:14: error: argument 1 type mismatch, was: ^^ubyte expected: uword
+tests/bad_address64.p8:41:14: error: an address doesn't fit in a uword, pointers have 8 bytes here: use uquad, or an explicit cast to truncate it
+tests/bad_address64.p8:42:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:43:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:44:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:45:14: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:46:22: error: explicit typecast is needed to convert a non-long value to a pointer
+tests/bad_address64.p8:68:23: error: an address doesn't fit in an element of a uword array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)
+tests/bad_address64.p8:68:28: error: an address doesn't fit in an element of a uword array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)
+tests/bad_address64.p8:69:25: error: an address doesn't fit in an element of a uword array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)
+tests/bad_address64.p8:69:30: error: an address doesn't fit in an element of a uword array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)

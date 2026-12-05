@@ -2204,6 +2204,18 @@ library comes after those of the modules that import it.  Directories to
 search come from `-Xlink -L...`.  `tests/link.sh` builds two libraries and
 links them this way.
 
+## Addresses that do not fit (the host)
+
+On llvm64 a pointer has 8 bytes, and `types.assignable` lets a string or a
+typed pointer into a word as on a 6502.  `typer.address_into_small`, which
+`check_assign` asks first, refuses that with the LLVM branch's messages
+(see the changelog for the cases), and a `uword` into a typed pointer.
+An element of an array's value is marked (`in_array_value`), because there
+the LLVM branch is not strict but stores pointers; p8c's generator has no
+such arrays, so the element is an error of p8c's own.  `sys.ticks()` on
+the 64 bit hosts is a helper function in the module, `.sys.ticks`, around
+`timespec_get` (`llvmgen.ticks_helper`).
+
 ## A text screen in a window
 
 The library's `targets/sdl` is not a target of the compiler: it is a

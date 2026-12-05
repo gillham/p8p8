@@ -758,11 +758,72 @@ typer {
             else if e.kind == ast.N_BOOL and types.is_integer(elem) {
                 ; true and false are 1 and 0 in a numeric array
             }
-            else
+            else {
+                in_array_value = true
                 check_assign(e, e.type, elem)
+                in_array_value = false
+            }
             e = e.next
         }
         checks++
+    }
+
+    ; Where an address is wider than a word, it does not go into one without being asked
+    ; to, nor a word into a pointer to something: upstream's LLVM branch's rules and
+    ; words.  True when an error was given.
+    ; With 8 byte pointers: a string or a typed pointer into a uword, word, ubyte or long;
+    ; an array as an argument for a uword parameter; a uword into a typed pointer.
+    ; One case is p8p8's own: a string or pointer as an element of a word or long array's
+    ; value.  The LLVM branch stores such an array with whole pointers; p8c does not, and
+    ; an address cut to 16 bits is a crash later, so it is refused here.
+    bool in_array_value = false         ; check_assign looks at an element of an array's value
+
+    sub address_into_small(^^ast.Node v, uword vt, uword tt) -> bool {
+        ; (Upstream refuses the uword into a typed pointer on its 68000 targets too.  Not
+        ;  here yet: programs that p8c has built for them so far would stop building.)
+        if types.POINTER_SIZE != 8
+            return false
+        if vt == types.T_UWORD and types.is_pointer(tt) and tt != types.ADDRESS_TYPE {
+            error(v, "explicit typecast is needed to convert a non-long value to a pointer")
+            return true
+        }
+        if tt != types.T_UWORD and tt != types.T_WORD and tt != types.T_UBYTE and tt != types.T_BYTE and tt != types.T_LONG
+            return false
+        bool held = vt == types.T_STR or (types.is_pointer(vt) and vt != types.ADDRESS_TYPE)
+        bool by_reference = types.is_array(vt) and arg_checked != 0
+        if not held and not by_reference
+            return false
+        ; (a builtin function with a wrong argument has its own error)
+        if v.kind == ast.N_CALL and v.a != 0 and v.a.kind == ast.N_IDENT and v.a.extra != 0 {
+            ^^symtab.Sym called = v.a.extra
+            if called.kind == symtab.K_BUILTIN
+                return false
+        }
+        buf.clear(parser.scratch)
+        if in_array_value {
+            buf.add_str(parser.scratch, "an address doesn't fit in an element of a ")
+            types.name_into(parser.scratch, tt)
+            buf.add_str(parser.scratch, " array, pointers have 8 bytes here: make it a pointer[] array (p8c does not widen such an array as the LLVM branch does)")
+        }
+        else if arg_checked != 0 and not types.is_pointer(vt) {
+            buf.add_str(parser.scratch, "argument ")
+            buf.add_long(parser.scratch, arg_checked)
+            buf.add_str(parser.scratch, " type mismatch, was: ^^")
+            if vt == types.T_STR
+                buf.add_str(parser.scratch, "ubyte")
+            else
+                types.name_into(parser.scratch, types.elem_of(vt))
+            buf.add_str(parser.scratch, " expected: ")
+            types.name_into(parser.scratch, tt)
+        }
+        else {
+            buf.add_str(parser.scratch, "an address doesn't fit in a ")
+            types.name_into(parser.scratch, tt)
+            buf.add_str(parser.scratch, ", pointers have 8 bytes here: use uquad, or an explicit cast to truncate it")
+        }
+        buf.add_byte(parser.scratch, 0)
+        diag.error_at(source.get(v.file), v.line, v.col, parser.scratch.data)
+        return true
     }
 
     ; A value of type vt (already inferred, of node v) is stored into type tt.
@@ -867,6 +928,8 @@ typer {
         if v.kind == ast.N_STRUCTINIT or v.kind == ast.N_ARRAYLIT {
             return          ; struct values: checked against the fields later
         }
+        if address_into_small(v, vt, tt)
+            return
         if vt == tt or types.assignable(vt, tt)
             return
         ; a str holds an address: a string pointer or an address goes in (a str variable itself can't be reassigned; checked elsewhere)

@@ -3158,7 +3158,17 @@ llvmgen {
                 syscall_args(i, L_PTR, 0, 0, 1)
                 sysresult(i, emit_call(".float.parse", L_DOUBLE, 0, 1, 2), L_DOUBLE)
             }
-            216 -> sysresult(i, "0", L_I64)
+            216 -> {
+                ; sys.ticks(): the clock in 60ths of a second on the 64 bit hosts, as
+                ; upstream's LLVM branch has it; 0 elsewhere
+                if llvm32 or mos
+                    sysresult(i, "0", L_I64)
+                else {
+                    ticks_helper()
+                    syscall_args(i, 0, 0, 0, 0)
+                    sysresult(i, emit_call(".sys.ticks", L_I16, 0, 0, 0), L_I16)
+                }
+            }
             ; the terminal's size, columns in the low byte and rows in the high
             ; one; 0 is "not a terminal", and what there is without the console
             ; runtime (WebAssembly, the 6502)
@@ -3296,6 +3306,24 @@ llvmgen {
         buf.add_str(nb, int_name)
         buf.add_str(nb, " @usleep(i32 %part)\n  %next = sub i32 %left, %part\n  br label %loop\n\nfinished:\n  ret void\n}")
         declare(".sys.wait", keep_nb())
+    }
+
+    ; C11's timespec_get(TIME_UTC): seconds and nanoseconds, made 60ths of a second.
+    ; (Windows has it under another name, and a long of 32 bits for the nanoseconds.)
+    sub ticks_helper() {
+        buf.clear(nb)
+        if windows {
+            declare("_timespec64_get", "declare i32 @_timespec64_get(ptr, i32)")
+            buf.add_str(nb, "define internal i16 @.sys.ticks() {\nentry:\n  %time = alloca { i64, i32 }\n  %status = call i32 @_timespec64_get(ptr %time, i32 1)\n  %seconds = load i64, ptr %time\n")
+            buf.add_str(nb, "  %nanos.field = getelementptr inbounds { i64, i32 }, ptr %time, i32 0, i32 1\n  %nanos.long = load i32, ptr %nanos.field\n  %nanos = sext i32 %nanos.long to i64\n")
+        }
+        else {
+            declare("timespec_get", "declare i32 @timespec_get(ptr, i32)")
+            buf.add_str(nb, "define internal i16 @.sys.ticks() {\nentry:\n  %time = alloca { i64, i64 }\n  %status = call i32 @timespec_get(ptr %time, i32 1)\n  %seconds = load i64, ptr %time\n")
+            buf.add_str(nb, "  %nanos.field = getelementptr inbounds { i64, i64 }, ptr %time, i32 0, i32 1\n  %nanos = load i64, ptr %nanos.field\n")
+        }
+        buf.add_str(nb, "  %second.ticks = mul i64 %seconds, 60\n  %nano.ticks = sdiv i64 %nanos, 16666667\n  %total = add i64 %second.ticks, %nano.ticks\n  %ticks = trunc i64 %total to i16\n  ret i16 %ticks\n}")
+        declare(".sys.ticks", keep_nb())
     }
 
     sub argv_helper() {

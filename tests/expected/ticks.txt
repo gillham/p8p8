@@ -1,0 +1,1 @@
+ticks: about 30 in half a second
