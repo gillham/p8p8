@@ -35,6 +35,9 @@
     `wait_frame()` paces by a deadline that advances a 60th of a second a
     frame (SDL's fine clock), so sixty frames are a second whatever a turn
     took and however long a sleep overshoots.
+    The whole screen: Alt (or Command) and Enter, F11,
+    `P8P8_HOST_FULLSCREEN=1`, or `host.fullscreen(true)`; the picture is
+    enlarged by a whole number and keeps its shape.
   - A run by a script, for tests: with `P8P8_HOST_SCRIPT` in the
     environment a program runs by a file of pad bits and pokes by frame
     number, without waiting, and logs the bytes of watched variables after
