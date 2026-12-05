@@ -72,6 +72,8 @@ main {
     ubyte opt_codegen = 0           ; -codegen: 0 not given, 1 own, 2 upstream
     ubyte opt_encoding = encoding.E_INVALID     ; -encoding: the default encoding, in place of the target's
     bool opt_asmlist = false        ; -asmlist: the assembler writes a listing
+    bool host_machine = false       ; the target is the host with a library of its own (cpu = llvm64 in its file)
+    ^^ubyte host_link = 0           ; and what its file adds to the link command
     bool explicit_mode = false      ; an option said what to do (-check, -ir, -build, a dump ...)
     bool opt_keepunused = false
     ^^ubyte outdir = 0
@@ -961,6 +963,20 @@ main {
                 out.nl()
                 out.exit(1)
             }
+            ; A machine that is the host itself with modules of its own (the library's
+            ; `host`: `cpu = llvm64` in its file): the program is one for llvm64, its
+            ; directory is searched for modules after -srcdirs, and its link_args go on
+            ; the command that links.
+            host_machine = false
+            host_link = 0
+            if target.loaded and target.text("cpu") != 0 and strings.compare(target.text("cpu"), "llvm64") == 0 {
+                host_machine = true
+                if target.text("link_args") != 0
+                    host_link = strtab.intern_cstr(target.text("link_args"))
+                if target.dir != 0
+                    importer.add_srcdir(strtab.intern_cstr(target.dir))
+                tname = target.resolve("llvm64", lib_root)
+            }
             importer.target = tname
             importer.target_library = 0
             importer.own_library = 0
@@ -994,7 +1010,7 @@ main {
             if not explicit_mode {
                 ; no option says what to do: what prog8c does for the target.  A program for
                 ; a machine, the LLVM IR for an llvm target, the IR for the virtual machine.
-                if target.loaded or is_m68k
+                if target.loaded or is_m68k or host_machine
                     opt_build = true
                 else if buf.bytes_equal(tname, "llvm", 4)
                     opt_llvm = true
@@ -3733,6 +3749,12 @@ main {
             if xlink != 0
                 buf.add_bytes(cmd, xlink.data, xlink.len)
             add_link_libraries()
+            ; (a host machine's own, as its file has them: the shell reads them, so
+            ;  that the file can ask a tool where a library is)
+            if host_link != 0 and not windows {
+                buf.add_byte(cmd, ' ')
+                buf.add_str(cmd, host_link)
+            }
         }
         run_cmd("building the program")
         built_ext = extension

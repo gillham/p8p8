@@ -32,7 +32,10 @@
   - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
     `write`, kept in the directory the system has for the program's data,
     written to another file first and then put in place.
-  A program is built with `-target llvm64 -srcdirs <lib>/targets/host`.
+  A program is built with `-target host`: a target file with
+  `cpu = llvm64` is the machine p8c runs on with the file's directory
+  searched for modules after `-srcdirs`, and its `link_args` on the link
+  command (the host's asks `pkg-config` or `sdl2-config` where SDL2 is).
   The 8x8 font is p8p8's own, a text file of glyphs by Unicode code point
   (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
   and draws the frame lines, blocks and accented letters itself.  A first

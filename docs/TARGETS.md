@@ -31,6 +31,19 @@ Drive, whose modules are in the library's `targets/atarist`,
 `targets/macplus` and `targets/genesis` (the last with the linker's
 script for a cartridge, `link.ld`).
 
+## A machine that is the host
+
+A target file with `cpu = llvm64` is not a machine with a processor of its
+own but the computer p8c runs on, with modules of its own: the library's
+`host` (a window, tiles, pads and sound for games, see the library's
+`docs/host.md`).  `-target host` then builds a program as `-target llvm64`
+does, with the file's directory searched for modules after the `-srcdirs`
+directories and before the host's own.  One more key is read:
+
+| Key | What |
+|---|---|
+| `link_args` | added to the end of the command that links, as it is: the shell reads it, so `$(...)` can ask a tool where a library is.  Not used on Windows |
+
 ## A library in parts
 
 When the `-lib` directory has a `prog8lib` directory in it, it is a library

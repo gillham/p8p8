@@ -2220,9 +2220,13 @@ branch is not strict but stores pointers, which p8c's generators do not.
 
 ## The host as a machine for games
 
-The library's `targets/host` is not a target of the compiler: it is a
-directory of modules that goes before the host's with `-srcdirs`, and the
-compiler knows nothing of it.  The modules describe a small machine and
+The library's `targets/host` is a directory of modules that goes before
+the host's, and the compiler knows nothing of what is in it.  Its
+`target.properties` has `cpu = llvm64`: for such a file the driver
+(`main.p8`, where the target is resolved) builds a program for llvm64, adds
+the file's directory to the `-srcdirs` list after the user's, and puts the
+file's `link_args` on the link command as they are, so that the shell
+reads them (the host's ask `pkg-config` where SDL2 is).  The modules describe a small machine and
 keep SDL2, which is underneath, out of what a program calls, so that
 another back end would be other modules with the same routines.
 
