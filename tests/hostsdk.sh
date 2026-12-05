@@ -69,7 +69,7 @@ echo
 # library's, so that textio is the terminal's.  The slots are files in the work directory,
 # and the samples are made without the machine's sound.
 mkdir "$work/only"
-cp "$lib/targets/host/host_save.p8" "$lib/targets/host/host_audio.p8" "$lib/targets/host/host_audio.c" "$work/only/"
+cp "$lib/targets/host/host_save.p8" "$lib/targets/host/host_audio.p8" "$lib/targets/host/host_audio.c" "$lib/targets/host/host.p8" "$work/only/"
 for name in save sound; do
     # shellcheck disable=SC2086
     "$p8c" -lib "$lib" -srcdirs "$work/only" -target llvm64 $links -o "$work/$name" "$here/hostsdk/$name.p8" > "$work/err" 2>&1 \

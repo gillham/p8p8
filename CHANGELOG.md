@@ -28,7 +28,9 @@
     `voice(v, wave, hz, volume)` with pulse, saw, triangle and noise,
     `width`, `release`, `master`.  The samples are made on SDL's sound
     thread by `host_audio.c`, which is compiled with the program; a voice
-    that is let go fades, so nothing clicks.
+    that is let go fades, so nothing clicks.  When the program is held up
+    (the window changes to the whole screen, a long load) the sound fades
+    until it is back, instead of holding its last notes: `stall(frames)`.
   - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
     `write`, kept in the directory the system has for the program's data,
     written to another file first and then put in place.

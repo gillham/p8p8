@@ -25,6 +25,13 @@ master 7: 44 rises, loudest about 6000
 let go: 10 rises, loudest about 9000
 after the release: 0 rises, loudest about 000
 noise: loudest true
+the program came by: 44 rises, loudest about 6500
+it has not for 0.2 s: 0 rises, loudest about 000
+it is back: 44 rises, loudest about 6500
+it says it is away: 0 rises, loudest about 000
+and back: 44 rises, loudest about 6500
+never fading: after 0.1 s: 44 rises, loudest about 6500
+after 0.2 s: 44 rises, loudest about 6500
 sound: exit status 0
 sound played: exit status 0
 font: the module is the font file's

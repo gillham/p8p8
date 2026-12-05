@@ -2,6 +2,7 @@
 ; machine's sound (render), and what is in them.  tests/hostsdk.sh runs it; it prints to
 ; the terminal.  With an argument it plays a scale and some noise instead.
 %import textio
+%import host
 %import host_audio
 
 main {
@@ -76,6 +77,24 @@ main {
         txt.print("noise: loudest ")
         txt.print_bool(loudest(4410) > 3000)
         txt.nl()
+        ; a program that is held up: the sound fades, and is back when the program is
+        host_audio.silence()
+        host_audio.render(&samples, 4410)
+        host_audio.voice(0, host_audio.PULSE, 440, 15)
+        host_audio.stall(6)
+        host.pulse[0]++
+        tenth("the program came by")
+        tenth("it has not for 0.2 s")
+        host.pulse[0]++
+        tenth("it is back")
+        host.pulse[1] = 1
+        tenth("it says it is away")
+        host.pulse[1] = 0
+        host.pulse[0]++
+        tenth("and back")
+        host_audio.stall(0)
+        tenth("never fading: after 0.1 s")
+        tenth("after 0.2 s")
     }
 
     uword[] scale = [262, 294, 330, 349, 392, 440, 494, 523]
