@@ -1,7 +1,8 @@
 ; Tiles of the host library (host_tiles): two layers over a backdrop, tiles of one bit and
 ; of a byte a pixel, a cell's colour, the font, a palette entry changed afterwards.
 ; tests/hostsdk.sh runs it without a display and compares the picture it saves; with an
-; argument the window stays, a ship moves with pad 0, until the escape key or START.
+; argument the window stays, a ship moves with pad 0, until the escape key or START; that
+; is also what tests/hostsdk.sh runs by a script (P8P8_HOST_SCRIPT).
 %import host
 %import host_tiles
 %import host_input
@@ -16,6 +17,9 @@ main {
     ; a tile of fixed colours with a middle in the cell's colour (255) and holes (0)
     ubyte[64] gem
     ubyte[] colors = [$20, $20, $30, $40, $60, $ff, $60, $20]
+    ; (where the ship is: variables of the block, which a test's script can watch and change)
+    ubyte ship_x
+    ubyte ship_y
 
     sub start() {
         ubyte x
@@ -59,20 +63,20 @@ main {
         if not host.save_bmp("tiles.bmp")
             sys.exit(2)
         if sys.argc() > 1 {
-            x = 20
-            y = 25
+            ship_x = 20
+            ship_y = 25
             repeat {
                 host_input.update()
-                host_tiles.put(1, x, y, 0, 0)
-                if host_input.pads[0] & host_input.LEFT != 0 and x > 2
-                    x--
-                if host_input.pads[0] & host_input.RIGHT != 0 and x < 37
-                    x++
-                if host_input.pads[0] & host_input.UP != 0 and y > 4
-                    y--
-                if host_input.pads[0] & host_input.DOWN != 0 and y < 25
-                    y++
-                host_tiles.put(1, x, y, 2, 14)
+                host_tiles.put(1, ship_x, ship_y, 0, 0)
+                if host_input.pads[0] & host_input.LEFT != 0 and ship_x > 2
+                    ship_x--
+                if host_input.pads[0] & host_input.RIGHT != 0 and ship_x < 37
+                    ship_x++
+                if host_input.pads[0] & host_input.UP != 0 and ship_y > 4
+                    ship_y--
+                if host_input.pads[0] & host_input.DOWN != 0 and ship_y < 25
+                    ship_y++
+                host_tiles.put(1, ship_x, ship_y, 2, 14)
                 if host_input.pressed[0] & (host_input.START | host_input.SELECT) != 0
                     break
                 host.wait_frame()

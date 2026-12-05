@@ -32,6 +32,11 @@
   - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
     `write`, kept in the directory the system has for the program's data,
     written to another file first and then put in place.
+  - A run by a script, for tests: with `P8P8_HOST_SCRIPT` in the
+    environment a program runs by a file of pad bits and pokes by frame
+    number, without waiting, and logs the bytes of watched variables after
+    every frame and a CRC of the picture at the end (`P8P8_HOST_LOG`);
+    `P8P8_HOST_SAVE` names the directory of the saved data.
   A program is built with `-target host`: a target file with
   `cpu = llvm64` is the machine p8c runs on with the file's directory
   searched for modules after `-srcdirs`, and its `link_args` on the link

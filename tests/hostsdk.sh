@@ -2,7 +2,8 @@
 # The host library (the library's targets/host).  tests/hostsdk/screen.p8 (the text
 # screen), pads.p8 (host_input) and tiles.p8 (host_tiles) are built with -target host and
 # run with SDL's dummy video driver, which needs no display; the checksum of the picture
-# each saves is printed.  Then host_save and host_audio, which print, and the font: the
+# each saves is printed.  Then a run by a script, host_save and host_audio, which print,
+# and the font: the
 # module the library imports must be what tools/hostfont.py makes of the font file.
 # The Makefile compares with tests/expected/hostsdk.txt.
 #
@@ -38,6 +39,28 @@ echo "picture: $(cksum < "$work/pads.bmp" | tr -s ' ')"
 (cd "$work" && SDL_VIDEODRIVER=dummy ./tiles)
 echo "tiles: exit status $?"
 echo "picture: $(cksum < "$work/tiles.bmp" | tr -s ' ')"
+# a run by a script: the tile program's ship is steered by pad bits and a poke, its place
+# is logged after every frame, and the picture's checksum at the end (no time passes)
+"$p8c" -lib "$lib" -target host -O 0 -o "$work/steered" "$here/hostsdk/tiles.p8" > "$work/err" 2>&1 \
+    || { cat "$work/err"; exit 1; }
+address() {
+    nm "$work/steered" | awk -v name="$1" '$3 == name || $3 == "_" name { print $1 }'
+}
+{
+    echo "# right for five frames, up for two, then the ship is put in column 5"
+    echo "anchor $(address host.frame)"
+    echo "watch $(address main.ship_x) $(address main.ship_y)"
+    echo "3 pad 0 8"
+    echo "8 pad 0 0"
+    echo "10 pad 0 1"
+    echo "12 pad 0 0"
+    echo "14 poke $(address main.ship_x) 5"
+    echo "16 end"
+} > "$work/script"
+(cd "$work" && SDL_VIDEODRIVER=dummy P8P8_HOST_SCRIPT=script P8P8_HOST_LOG=log ./steered x)
+echo "by a script: exit status $?"
+tr '\n' '|' < "$work/log"
+echo
 # saved data and sound print to the terminal: built with those two modules alone before the
 # library's, so that textio is the terminal's.  The slots are files in the work directory,
 # and the samples are made without the machine's sound.
