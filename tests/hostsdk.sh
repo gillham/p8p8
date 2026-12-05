@@ -61,6 +61,10 @@ address() {
 echo "by a script: exit status $?"
 tr '\n' '|' < "$work/log"
 echo
+# the pace: 120 frames with turns of uneven length take two seconds (this one waits for them)
+"$p8c" -lib "$lib" -target host -o "$work/pace" "$here/hostsdk/pace.p8" > "$work/err" 2>&1 \
+    || { cat "$work/err"; exit 1; }
+(cd "$work" && SDL_VIDEODRIVER=dummy ./pace 2>&1)
 # saved data and sound print to the terminal: built with those two modules alone before the
 # library's, so that textio is the terminal's.  The slots are files in the work directory,
 # and the samples are made without the machine's sound.

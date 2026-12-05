@@ -32,6 +32,9 @@
   - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
     `write`, kept in the directory the system has for the program's data,
     written to another file first and then put in place.
+    `wait_frame()` paces by a deadline that advances a 60th of a second a
+    frame (SDL's fine clock), so sixty frames are a second whatever a turn
+    took and however long a sleep overshoots.
   - A run by a script, for tests: with `P8P8_HOST_SCRIPT` in the
     environment a program runs by a file of pad bits and pokes by frame
     number, without waiting, and logs the bytes of watched variables after
