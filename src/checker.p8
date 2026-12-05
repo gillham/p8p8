@@ -538,7 +538,7 @@ checker {
         if io_platform.file_size(v) < 0 and m != 0 and m.file != 0 {
             ^^ubyte from = m.file.name
             long slash = buf.cstr_len(from)
-            while slash > 0 and from[slash - 1] != '/'
+            while slash > 0 and from[slash - 1] != '/' and from[slash - 1] != '\\'
                 slash--
             buf.add_bytes(made, from, slash)
         }

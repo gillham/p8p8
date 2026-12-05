@@ -971,7 +971,12 @@ main {
             host_link = 0
             if target.loaded and target.text("cpu") != 0 and strings.compare(target.text("cpu"), "llvm64") == 0 {
                 host_machine = true
-                if target.text("link_args") != 0
+                ; (Windows' command line is another language: it has words of its own)
+                if io_platform.is_windows() {
+                    if target.text("link_args_windows") != 0
+                        host_link = strtab.intern_cstr(target.text("link_args_windows"))
+                }
+                else if target.text("link_args") != 0
                     host_link = strtab.intern_cstr(target.text("link_args"))
                 if target.dir != 0
                     importer.add_srcdir(strtab.intern_cstr(target.dir))
@@ -3751,7 +3756,7 @@ main {
             add_link_libraries()
             ; (a host machine's own, as its file has them: the shell reads them, so
             ;  that the file can ask a tool where a library is)
-            if host_link != 0 and not windows {
+            if host_link != 0 {
                 buf.add_byte(cmd, ' ')
                 buf.add_str(cmd, host_link)
             }
