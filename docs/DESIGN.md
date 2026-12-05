@@ -501,6 +501,17 @@ without an operating system), the Amiga 1200 and the Amiga 500.
   compare.)  A routine that an interrupt calls is not seen by this: it
   must not call a subroutine that the interrupted program may be in,
   which was so before too, for the arguments.
+- All 68000 targets, `defer`: what a `defer` names stays static (its
+  handler is a subroutine of its own), so a second run of the subroutine
+  would share it with the first.  Upstream refuses that on its 68000
+  targets and so does `checker.defers_reentered`, with upstream's message:
+  a `defer` that names a variable or a parameter of its subroutine (also
+  through a field, an index or an alias) or has assembly in it, in a
+  subroutine that calls itself, straight or by way of others, whose
+  address is taken, or that is named (`on .. call`) and never called.
+  The 6502 targets take such a program as before, as upstream's do; the
+  Z80, 6809 and 8086 save a subroutine's variables around a call that can
+  come back into it, the defer's mask among them, and need no such rule.
 - All 68000 targets, leaves: a subroutine that calls nothing, that no
   assembly text names, whose address is not taken and that is not jumped
   into (`gen68k.find_leaves`) uses d2, d3 and d4 without saving them, so
@@ -2178,6 +2189,20 @@ use something that the compiler in the old seed does not compile, and for
 releases.  Because the sources must always be compilable by the seed, a new
 language feature is first implemented, then the seed refreshed, and only
 then used in the compiler's own sources.
+
+## Libraries of a program for the host
+
+`%link "name"` in a module (the llvm targets, as upstream's LLVM branch has
+it) names a C library whose routines the module declares as `extsub`
+without an address.  `main.add_link_libraries` puts them on clang's command
+after the `-Xlink` arguments: `-lname` for a plain name; a value with a
+slash in it or that ends in `.a`, `.o`, `.so` or `.dylib` is a file, looked
+for from the current directory and else beside the module's source
+(`checker.link_argument`, which the checker uses too, to say that a file is
+not there).  Each library is there once, at its last place, so that a
+library comes after those of the modules that import it.  Directories to
+search come from `-Xlink -L...`.  `tests/link.sh` builds two libraries and
+links them this way.
 
 ## A 32-bit host
 

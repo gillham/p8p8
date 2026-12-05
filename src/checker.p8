@@ -109,6 +109,7 @@ checker {
         program_structure()
         ^^importer.Module m = importer.modules
         while m != 0 {
+            link_module = m
             module_directives(m.tree)
             ^^ast.Node e = m.tree.a
             while e != 0 {
@@ -123,6 +124,214 @@ checker {
             }
             m = m.next
         }
+        if types.POINTER_SIZE == 4 and not llvm_target
+            defers_reentered()
+    }
+
+    ; ---- defer in a subroutine that can be entered again (the 68000 targets) ----
+
+    ; Upstream's rule for its 68000 targets, where a subroutine that calls itself has its
+    ; variables in a stack frame: what a defer names stays static, so a second run of the
+    ; subroutine would share it with the first.  A defer that names a variable or a
+    ; parameter of its subroutine, or has assembly in it, is an error when the
+    ; subroutine can be entered again: it calls itself, straight or by way of others,
+    ; its address is taken, or it is named (on .. call) and never called.
+    const ubyte M_CALLED = 16           ; symtab.Sym.marks of a subroutine: a call of it exists
+    const ubyte M_TAKEN = 32            ; an & of it exists
+    const ubyte M_NAMED = 64            ; it is named where it is neither called nor taken
+    const ubyte M_SEEN = 128            ; calls_reach has been through it
+    const ubyte RE_NOTE = 0             ; what reentry_walk does: sets the marks above,
+    const ubyte RE_CHECK = 1            ; looks at each defer,
+    const ubyte RE_CLEAR = 2            ; takes M_SEEN away again
+    ubyte reentry_mode
+    ^^ast.Node reentry_sub = 0          ; the subroutine reentry_walk is in
+    bool reentry_defers                 ; a subroutine has a defer
+
+    sub defers_reentered() {
+        reentry_defers = false
+        reentry_all(RE_NOTE)
+        if reentry_defers
+            reentry_all(RE_CHECK)
+    }
+
+    sub reentry_all(ubyte mode) {
+        reentry_mode = mode
+        reentry_sub = 0
+        ^^importer.Module m = importer.modules
+        while m != 0 {
+            reentry_walk(m.tree.a)
+            m = m.next
+        }
+    }
+
+    sub sub_of(^^ast.Node id) -> ^^symtab.Sym {
+        if id == 0 or id.kind != ast.N_IDENT or id.extra == 0
+            return 0
+        ^^symtab.Sym s = id.extra
+        if s.kind != symtab.K_SUB
+            return 0
+        return s
+    }
+
+    sub reentry_walk(^^ast.Node list) {
+        ^^ast.Node n = list
+        ^^symtab.Sym s
+        while n != 0 {
+            when n.kind {
+                ast.N_TYPE, ast.N_ASM, ast.N_DIRECTIVE, ast.N_REMOVED -> {
+                }
+                ast.N_SUB -> {
+                    ^^ast.Node outer = reentry_sub
+                    reentry_sub = n
+                    if reentry_mode == RE_CLEAR and n.extra != 0 {
+                        s = n.extra
+                        s.marks &= ~M_SEEN
+                    }
+                    reentry_walk(n.c)
+                    reentry_sub = outer
+                }
+                ast.N_CALL -> {
+                    s = sub_of(n.a)
+                    if s != 0 and reentry_mode == RE_NOTE
+                        s.marks |= M_CALLED
+                    reentry_walk(n.b)
+                }
+                ast.N_ADDROF -> {
+                    s = sub_of(n.a)
+                    if s != 0 and reentry_mode == RE_NOTE
+                        s.marks |= M_TAKEN
+                    reentry_walk(n.b)
+                }
+                ast.N_IDENT -> {
+                    s = sub_of(n)
+                    if s != 0 and reentry_mode == RE_NOTE
+                        s.marks |= M_NAMED
+                }
+                ast.N_DEFER -> {
+                    if reentry_sub != 0 {
+                        reentry_defers = true
+                        if reentry_mode == RE_CHECK
+                            defer_reentered(n, reentry_sub)
+                    }
+                    reentry_walk(n.a)
+                }
+                else -> {
+                    reentry_walk(n.a)
+                    reentry_walk(n.b)
+                    reentry_walk(n.c)
+                    reentry_walk(n.d)
+                }
+            }
+            n = n.next
+        }
+    }
+
+    sub defer_reentered(^^ast.Node d, ^^ast.Node owner) {
+        if owner.extra == 0 or not names_local(d.a, owner)
+            return
+        ^^symtab.Sym s = owner.extra
+        bool again = (s.marks & M_TAKEN) != 0 or (s.marks & (M_NAMED | M_CALLED)) == M_NAMED
+        if not again {
+            again = calls_reach(owner.c, s)
+            ; (the marks of that search; the walk this is called from goes on in its own mode)
+            ^^ast.Node inside = reentry_sub
+            reentry_all(RE_CLEAR)
+            reentry_mode = RE_CHECK
+            reentry_sub = inside
+        }
+        if again
+            error(d, "defer in a recursive subroutine is not yet supported (deferred code references subroutine-local state)")
+    }
+
+    ; Does this code name a variable or a parameter of the subroutine, or is assembly?
+    sub names_local(^^ast.Node list, ^^ast.Node owner) -> bool {
+        ^^ast.Node n = list
+        while n != 0 {
+            when n.kind {
+                ast.N_ASM -> return true
+                ast.N_TYPE, ast.N_SUB, ast.N_ASMSUB, ast.N_EXTSUB, ast.N_DIRECTIVE, ast.N_REMOVED -> {
+                }
+                ast.N_IDENT -> {
+                    if n.extra != 0 {
+                        ^^symtab.Sym s = n.extra
+                        if s.kind == symtab.K_FIELD
+                            s = field_base(n.name, owner)
+                        if s != 0 and (s.kind == symtab.K_VAR or s.kind == symtab.K_PARAM or s.kind == symtab.K_MEMVAR)
+                                and s.scope != 0 and s.scope.owner == owner
+                            return true
+                    }
+                }
+                else -> {
+                    if names_local(n.a, owner) or names_local(n.b, owner)
+                        return true
+                    if names_local(n.c, owner) or names_local(n.d, owner)
+                        return true
+                }
+            }
+            n = n.next
+        }
+        return false
+    }
+
+    ; "name.field...": the subroutine's own symbol of that first name, or 0
+    sub field_base(^^ubyte name, ^^ast.Node owner) -> ^^symtab.Sym {
+        long dot = 0
+        while name[dot] != 0 and name[dot] != '.'
+            dot++
+        if name[dot] == 0 or dot == 0 or owner.extra == 0
+            return 0
+        ^^symtab.Sym os = owner.extra
+        if os.inner == 0
+            return 0
+        return symtab.find_in(os.inner, strtab.intern(name, dot as uword))
+    }
+
+    ; Do the calls in this code lead to the subroutine?  (A subroutine that is declared
+    ; in the code is looked at when it is called.)
+    sub calls_reach(^^ast.Node list, ^^symtab.Sym goal) -> bool {
+        ^^ast.Node n = list
+        ^^symtab.Sym s
+        while n != 0 {
+            when n.kind {
+                ast.N_TYPE, ast.N_ASM, ast.N_SUB, ast.N_ASMSUB, ast.N_EXTSUB, ast.N_DIRECTIVE, ast.N_REMOVED -> {
+                }
+                ast.N_CALL -> {
+                    if calls_into(sub_of(n.a), goal) or calls_reach(n.b, goal)
+                        return true
+                }
+                ast.N_ONGOTO -> {
+                    if n.op == token.T_KW_CALL {
+                        ^^ast.Node t = n.b
+                        while t != 0 {
+                            if calls_into(sub_of(t), goal)
+                                return true
+                            t = t.next
+                        }
+                    }
+                    if calls_reach(n.a, goal) or calls_reach(n.c, goal)
+                        return true
+                }
+                else -> {
+                    if calls_reach(n.a, goal) or calls_reach(n.b, goal)
+                        return true
+                    if calls_reach(n.c, goal) or calls_reach(n.d, goal)
+                        return true
+                }
+            }
+            n = n.next
+        }
+        return false
+    }
+
+    sub calls_into(^^symtab.Sym s, ^^symtab.Sym goal) -> bool {
+        if s == 0
+            return false
+        if s == goal
+            return true
+        if (s.marks & M_SEEN) != 0 or s.decl == 0 or s.decl.kind != ast.N_SUB
+            return false
+        s.marks |= M_SEEN
+        return calls_reach(s.decl.c, goal)
     }
 
     bool no_floats = false          ; the target has no floating point
@@ -299,6 +508,75 @@ checker {
         }
     }
 
+    ; ---- %link ----
+
+    ; Upstream's LLVM branch: a plain name is a library for the linker's -l; a value with
+    ; a slash in it, or that ends as a library or object file does, is a file, looked for
+    ; from the current directory and else beside the module's source file.
+    ^^importer.Module link_module = 0       ; the module whose directives are being checked
+
+    sub link_is_file(^^ubyte v) -> bool {
+        long k = 0
+        while v[k] != 0 {
+            if v[k] == '/' or v[k] == '\\'
+                return true
+            k++
+        }
+        return target.ends_with(v, ".a") or target.ends_with(v, ".o") or target.ends_with(v, ".so") or target.ends_with(v, ".dylib")
+    }
+
+    ; The linker's argument for a %link value of a module, added to a buffer.
+    sub link_argument(^^ubyte v, ^^importer.Module m, ^^buf.Buf made) {
+        if not link_is_file(v) {
+            buf.add_str(made, "-l")
+            buf.add_str(made, v)
+            return
+        }
+        if io_platform.file_size(v) < 0 and m != 0 and m.file != 0 {
+            ^^ubyte from = m.file.name
+            long slash = buf.cstr_len(from)
+            while slash > 0 and from[slash - 1] != '/'
+                slash--
+            buf.add_bytes(made, from, slash)
+        }
+        buf.add_str(made, v)
+    }
+
+    sub link_value(^^ast.Node arg) {
+        if arg.kind != ast.N_STR {
+            error(arg, "a link directive argument must be a library name or file")
+            return
+        }
+        ^^ubyte v = arg.name
+        if v == 0 or v[0] == 0 {
+            error(arg, "a library name can't be empty")
+            return
+        }
+        if link_is_file(v) {
+            ^^buf.Buf path = buf.new(256)
+            link_argument(v, link_module, path)
+            buf.add_byte(path, 0)
+            if io_platform.file_size(path.data) < 0 {
+                begin_message("library file not found: ")
+                buf.add_str(parser.scratch, v)
+                error_scratch(arg)
+            }
+            return
+        }
+        if v[0] == '-' {
+            error(arg, "a library name can't start with '-'; pass linker options with -Xlink instead")
+            return
+        }
+        long k = 0
+        while v[k] != 0 {
+            if v[k] == ' ' or v[k] == 9 or v[k] == 10 or v[k] == 13 {
+                error(arg, "a library name can't contain whitespace")
+                return
+            }
+            k++
+        }
+    }
+
     sub directive(^^ast.Node d, ubyte level) {
         ^^ast.Node arg = d.a
         long nargs = ast.list_length(arg)
@@ -310,8 +588,19 @@ checker {
             error_scratch(d)
             return
         }
-        if strings.compare(nm, "link") == 0 and not llvm_target
-            error(d, "%link is only available on the llvm targets")
+        if strings.compare(nm, "link") == 0 {
+            if not llvm_target
+                error(d, "%link is only available on the llvm targets")
+            if level != L_MODULE
+                error(d, "this directive may only occur at module level")
+            if nargs == 0
+                error(d, "invalid link directive, expected one or more library names or files: \"name\" [, \"name\"...]")
+            while arg != 0 {
+                link_value(arg)
+                arg = arg.next
+            }
+            return
+        }
         if level == L_SUB and strings.compare(nm, "jmptable") == 0
             error(d, "this directive may only occur in a block")
         if name_in(nm, &module_only, len(module_only)) {

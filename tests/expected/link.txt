@@ -1,0 +1,7 @@
+42
+123456
+144
+3
+-lm
+libclink.a
+libsecond.a

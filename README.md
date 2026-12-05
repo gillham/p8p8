@@ -380,7 +380,10 @@ Of the reference compiler's options, these take a value: `-address <address>`
 (where the program is loaded, in place of `%address`), `-D <name>=<value>`
 (a symbol for the assembler), `-breakinstr brk|stp` (that instruction at
 every `%breakpoint`), and for programs of the llvm targets `-O <level>`,
-`-clang <path>`, `-Xcompile <argument>` and `-Xlink <argument>`.  With
+`-clang <path>`, `-Xcompile <argument>` and `-Xlink <argument>`.  A
+module's `%link "name"` adds a C library to such a program (`-lname`, or a
+file when the value is a path); the directories to search for it are given
+with `-Xlink -L<directory>`.  With
 `-run`, what follows `--` goes to the program that is started.
 [docs/DIFFERENCES.md](docs/DIFFERENCES.md) lists the ones that are missing.
 

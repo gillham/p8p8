@@ -1308,6 +1308,62 @@ main {
         code_from_ir(p, mainmod.name)
     }
 
+    ; The libraries of the modules' %link directives, for the command that links: each
+    ; once, at its last place, so that a library comes after those of the modules that
+    ; import it (a linker that reads its libraries once, as GNU ld, needs that).
+    sub add_link_libraries() {
+        long total = 0
+        ubyte round
+        ^^pointer values = 0
+        ^^buf.Buf one = buf.new(256)
+        ; (counted first, then kept)
+        for round in 0 to 1 {
+            long at = 0
+            ^^importer.Module m = importer.modules
+            while m != 0 {
+                ^^ast.Node d = m.tree.a
+                while d != 0 {
+                    if d.kind == ast.N_DIRECTIVE and d.name != 0 and strings.compare(d.name, "link") == 0 {
+                        ^^ast.Node arg = d.a
+                        while arg != 0 {
+                            if arg.kind == ast.N_STR and arg.name != 0 {
+                                if round == 1 {
+                                    buf.clear(one)
+                                    checker.link_argument(arg.name, m, one)
+                                    values[at] = strtab.intern(one.data, one.len as uword)
+                                }
+                                at++
+                            }
+                            arg = arg.next
+                        }
+                    }
+                    d = d.next
+                }
+                m = m.next
+            }
+            if round == 0 {
+                total = at
+                if total == 0
+                    return
+                values = mem.alloc(total * sizeof(pointer))
+            }
+        }
+        long k
+        long later
+        for k in 0 to total - 1 {
+            bool again = false
+            for later in k + 1 to total - 1 {
+                if values[later] == values[k]
+                    again = true
+            }
+            if not again {
+                buf.add_str(cmd, " \"")
+                buf.add_str(cmd, values[k])
+                buf.add_byte(cmd, '"')
+            }
+        }
+    }
+
     ; What is asked for from the IR: the IR file, the LLVM IR, the assembly, the program.
     sub code_from_ir(^^ir.Program p, ^^ubyte oname) {
         if out_name != 0
@@ -3676,6 +3732,7 @@ main {
                 buf.add_str(cmd, " -lm")
             if xlink != 0
                 buf.add_bytes(cmd, xlink.data, xlink.len)
+            add_link_libraries()
         }
         run_cmd("building the program")
         built_ext = extension

@@ -1,0 +1,8 @@
+tests/bad_link.p8:2:1: error: invalid link directive, expected one or more library names or files: "name" [, "name"...]
+tests/bad_link.p8:3:7: error: a library name can't be empty
+tests/bad_link.p8:4:7: error: a library name can't start with '-'; pass linker options with -Xlink instead
+tests/bad_link.p8:5:7: error: a library name can't contain whitespace
+tests/bad_link.p8:6:7: error: library file not found: tests/link/lib/nothere.a
+tests/bad_link.p8:7:7: error: library file not found: nothere.o
+tests/bad_link.p8:8:7: error: a link directive argument must be a library name or file
+tests/bad_link.p8:12:5: error: this directive may only occur at module level

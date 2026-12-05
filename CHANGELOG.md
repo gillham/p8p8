@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Fixed
+
+- `%link` did nothing: the directive was accepted and the library was not
+  linked.  Now a module's `%link "SDL2"` puts `-lSDL2` on the link command
+  of a program for the llvm targets, and a value that is a path (a slash in
+  it, or ending in `.a`, `.o`, `.so` or `.dylib`) is linked as a file,
+  looked for from the current directory and else beside the module.  Each
+  library is linked once, after those of the modules that import its
+  module.  A directive without a value, an empty name, a name with a space
+  or a leading `-`, and a file that is not there are errors, as in
+  upstream's LLVM branch.
+
+### Changed
+
+- The 68000 targets refuse a `defer` that names a variable or a parameter
+  of its subroutine, or has assembly in it, when the subroutine can be
+  entered a second time (it calls itself, straight or by way of others, its
+  address is taken, or it is only named in an `on .. call`): "defer in a
+  recursive subroutine is not yet supported (deferred code references
+  subroutine-local state)".  That is upstream's rule for these targets;
+  such a program was accepted before, and the two runs shared what the
+  defer named.  Other targets are as they were.
+
 ## 0.10.0
 
 Level with upstream's master at 3ed627e5c (2026-12-04; the library is that

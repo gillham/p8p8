@@ -387,6 +387,15 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target sim6809 -check tests/bad_m6809.p8 2>&1 | diff -u tests/expected/bad_m6809.txt -
 	@echo "test bad_i8086 (the 8086's registers in the declaration of a routine in assembly)"
 	@$(P8P8) -lib lib -target dos -check tests/bad_i8086.p8 2>&1 | diff -u tests/expected/bad_i8086.txt -
+	@echo "test bad_link (%link: what is refused)"
+	@$(P8P8) -lib lib -target llvm64 -check tests/bad_link.p8 2>&1 | diff -u tests/expected/bad_link.txt -
+	@echo "test link (%link: C libraries a module names, built here and linked)"
+	@tests/link.sh $(P8P8) 2>&1 | diff -u tests/expected/link.txt -
+	@echo "test bad_defer68k (defer in a subroutine that can be entered again: refused for a 68000 only)"
+	@$(P8P8) -lib lib -target qemu68k -check tests/bad_defer68k.p8 2>&1 | diff -u tests/expected/bad_defer68k.txt -
+	@$(P8P8) -lib lib -target genesis -check tests/bad_defer68k.p8 2>&1 | diff -u tests/expected/bad_defer68k.txt -
+	@$(P8P8) -lib lib -target cx16 -check tests/bad_defer68k.p8 2>&1 | diff -u /dev/null -
+	@$(P8P8) -lib lib -target cpm -check tests/bad_defer68k.p8 2>&1 | diff -u /dev/null -
 	@echo "test accname (a variable named a in an unprefixed block: no operand a for the accumulator)"
 	@for t in cx16 c64 mega65; do \
 		$(P8P8) -lib lib -target $$t -asm -out $(OUT) tests/accname.p8 2> /dev/null || exit 1; \
