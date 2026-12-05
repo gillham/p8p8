@@ -2241,7 +2241,19 @@ changes.  `host_tiles.p8` keeps two layers of cells (a tile and a colour
 each) and the tiles' pixels, and draws a cell's 64 pixels from both layers
 and the backdrop when one of them changes; the frame is seen when it is
 presented, so nothing is seen half drawn.  `host_input.p8` reads SDL's game
-controllers and keyboard state into words of buttons.
+controllers and keyboard state into words of buttons.  `host_save.p8` keeps
+slots as files in the directory SDL names for the program's data.
+
+`host_audio` is the one part that is not Prog8: SDL asks for samples on a
+thread of its own, and a Prog8 subroutine cannot be what it calls.  The
+mixer is `host_audio.c` beside the module (oscillators with a phase of 32
+bits, a loudness that follows the volume without a jump), which reads the
+voices' settings as the program wrote them.  The module names it with
+`%link "host_audio.c"`: `checker.link_is_file` takes a `.c` for a file, and
+clang, which makes the program of the LLVM IR anyway, compiles it on the
+same command.  The file declares the three SDL routines it calls itself, so
+SDL's header directory need not be named.  `render()` runs the same mixer
+on the spot, which is how the test looks at the samples.
 
 A cell's character is a byte, so the screen has a page of 256 glyphs.  The
 font is a text file keyed by Unicode code point (`font8x8.txt`);

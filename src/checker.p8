@@ -512,7 +512,8 @@ checker {
 
     ; Upstream's LLVM branch: a plain name is a library for the linker's -l; a value with
     ; a slash in it, or that ends as a library or object file does, is a file, looked for
-    ; from the current directory and else beside the module's source file.
+    ; from the current directory and else beside the module's source file.  p8p8 takes a
+    ; C source the same way (the library's host_audio.c).
     ^^importer.Module link_module = 0       ; the module whose directives are being checked
 
     sub link_is_file(^^ubyte v) -> bool {
@@ -522,7 +523,9 @@ checker {
                 return true
             k++
         }
+        ; (.c is p8p8's own: a C source that clang compiles with the program)
         return target.ends_with(v, ".a") or target.ends_with(v, ".o") or target.ends_with(v, ".so") or target.ends_with(v, ".dylib")
+            or target.ends_with(v, ".c")
     }
 
     ; The linker's argument for a %link value of a module, added to a buffer.

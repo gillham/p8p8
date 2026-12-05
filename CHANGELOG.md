@@ -24,13 +24,26 @@
     `pressed[n]` with the bits `UP DOWN LEFT RIGHT A B X Y START SELECT L R`,
     `connected`, `count`, `name`, `axis` and `key`.  Controllers may come
     and go while the program runs.
+  - `host_audio`: sixteen voices set like a sound chip's registers:
+    `voice(v, wave, hz, volume)` with pulse, saw, triangle and noise,
+    `width`, `release`, `master`.  The samples are made on SDL's sound
+    thread by `host_audio.c`, which is compiled with the program; a voice
+    that is let go fades, so nothing clicks.
+  - `host_save`: numbered slots of bytes, `read(slot, buffer, size)` and
+    `write`, kept in the directory the system has for the program's data,
+    written to another file first and then put in place.
   A program is built with `-target llvm64 -srcdirs <lib>/targets/host`.
   The 8x8 font is p8p8's own, a text file of glyphs by Unicode code point
   (`font8x8.txt`); `tools/hostfont.py` makes the library's module from it
   and draws the frame lines, blocks and accented letters itself.  A first
   version: run on macOS only (`make hostsdk`, without a display; a
-  controller by hand), no sound, no saved data yet, 34 glyphs of the two
-  pages not drawn.  See the library's `docs/host.md`.
+  controller by hand; the sound by its samples, not by ear), 34 glyphs of
+  the two pages not drawn.  See the library's `docs/host.md`.
+
+- `%link "file.c"`: a C source beside a module, which clang compiles with a
+  program for the llvm targets.  It is looked for as a library file is (the
+  current directory, then the module's).  An extension of p8p8's: upstream's
+  LLVM branch takes such a value for a library's name.
 
 ### Fixed
 

@@ -4,4 +4,24 @@ pads: exit status 0
 picture: 185411645 384054
 tiles: exit status 0
 picture: 2725210026 230454
+empty slot: 0
+write: true true
+read: 8 9 8 7 6 5 4 3 2
+after a shorter write: 3 100
+a part: 4 so
+erased: 0 6
+save: exit status 0
+silence: 0 rises, loudest about 000
+pulse 440: 44 rises, loudest about 6500
+at volume 7: 44 rises, loudest about 3000
+saw 1000: 100 rises, loudest about 6400
+triangle 250: 25 rises, loudest about 6400
+pulse 440.3: 44 rises, loudest about 6500
+with a second voice: 54 rises, loudest about 13000
+master 7: 44 rises, loudest about 6000
+let go: 10 rises, loudest about 9000
+after the release: 0 rises, loudest about 000
+noise: loudest true
+sound: exit status 0
+sound played: exit status 0
 font: the module is the font file's

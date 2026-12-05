@@ -68,6 +68,8 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
   they share two bytes with the scratch pointer its own code uses; p8p8
   puts them at `$06` and `$0d`.  Code that names them (`cx16.r0`) does not
   see the difference.
+- **`%link "file.c"`** compiles a C source with a program for the llvm
+  targets.  Upstream's LLVM branch reads such a value as a library's name.
 - **Addresses in a word array.**  Upstream's LLVM branch stores a `uword`
   or `long` array whose value has addresses in it
   (`uword[] names = ["a", "b"]`) with whole pointers, so the idiom of the
