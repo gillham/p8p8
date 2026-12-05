@@ -41,7 +41,7 @@
   and draws the frame lines, blocks and accented letters itself.  A first
   version: run on macOS only (`make hostsdk`, without a display; a
   controller by hand; the sound by its samples, not by ear), 34 glyphs of
-  the two pages not drawn.  See the library's `docs/host.md`.
+  the two pages not drawn.  See the library's `docs/host_sdk.md`.
 
 - `%link "file.c"`: a C source beside a module, which clang compiles with a
   program for the llvm targets.  It is looked for as a library file is (the

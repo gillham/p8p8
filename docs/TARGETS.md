@@ -36,7 +36,7 @@ script for a cartridge, `link.ld`).
 A target file with `cpu = llvm64` is not a machine with a processor of its
 own but the computer p8c runs on, with modules of its own: the library's
 `host` (a window, tiles, pads and sound for games, see the library's
-`docs/host.md`).  `-target host` then builds a program as `-target llvm64`
+`docs/host_sdk.md`).  `-target host` then builds a program as `-target llvm64`
 does, with the file's directory searched for modules after the `-srcdirs`
 directories and before the host's own.  One more key is read:
 
