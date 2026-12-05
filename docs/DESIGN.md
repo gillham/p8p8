@@ -2204,6 +2204,30 @@ library comes after those of the modules that import it.  Directories to
 search come from `-Xlink -L...`.  `tests/link.sh` builds two libraries and
 links them this way.
 
+## A text screen in a window
+
+The library's `targets/sdl` is not a target of the compiler: it is a
+directory of modules that goes before the host's with `-srcdirs`, and the
+compiler knows nothing of it.  Its `textio.p8` keeps the screen as cells
+(a character and two colours each) and as pixels, draws a cell's 64 pixels
+when it changes, and hands the pixels to SDL2 as one texture when the
+window is shown.  That happens when the program waits (a key is read,
+`sys.wait`, `sys.waitvsync`, which the module replaces with a merged `sys`
+block) and at most sixty times a second from `chrout`.  SDL2 is declared
+there by hand, the two dozen routines that are used, as `extsub` with
+`%link "SDL2"`; the events are read as bytes at their places in SDL's
+structure.
+
+A cell's character is a byte, so the screen has a page of 256 glyphs.  The
+font is a text file keyed by Unicode code point (`font8x8.txt`);
+`tools/sdlfont.py` writes the module with a table of 2048 bytes for each
+page (CP437, ISO 8859-15), taking each code's glyph from the file, or
+making it: frame lines by geometry (a double line is the outline of a bar
+four pixels wide, so its corners and crossings need no table), blocks and
+shades, a letter with an accent from the two.  `make test` checks that the
+module is what the file gives; `make sdltext` runs a program with SDL's
+dummy video driver and compares the picture it saves.
+
 ## A 32-bit host
 
 The compiler builds for llvm32 too, and runs there.  Two host layers lie

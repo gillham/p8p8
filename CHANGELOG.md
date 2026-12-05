@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Added
+
+- A text screen in a window for programs of the host: the library's
+  `targets/sdl` is a `textio` that draws 80 by 25 character cells (up to 80
+  by 50) with sixteen colours into a window that SDL2 makes, with the
+  frame characters, shades and symbols of CP437 or the letters of
+  ISO 8859-15, `setchr`/`getchr`/`setclr` and the rest of `txt`, keys from
+  the window, and `txt.save_bmp`.  A program that keeps to `txt` is built
+  with `-target llvm64 -srcdirs <lib>/targets/sdl` and nothing else
+  changed.  The 8x8 font is p8p8's own, a text file of glyphs by Unicode
+  code point (`font8x8.txt`); `tools/sdlfont.py` makes the library's module
+  from it and draws the frame lines, blocks and accented letters itself.
+  A first version: run on macOS only (`make sdltext`, without a display),
+  no sound, 34 glyphs of the two pages not drawn yet.  See the library's
+  `docs/sdl.md`.
+
 ### Fixed
 
 - `%link` did nothing: the directive was accepted and the library was not

@@ -69,6 +69,7 @@ Things that have bitten here:
 | `src/target.p8`, `triple.p8`, `importer.p8`, `main.p8` | target files, triple profiles of llvm32, module lookup, the driver |
 | `src/sizemap.p8`, `tools/p8size.py` | the program's map (`-map`) and the tool that reports from it |
 | `tools/p8m65assets.py` | pictures and sounds for the MEGA65's library modules (`make m65assets`) |
+| `tools/sdlfont.py` | the font module of the library's `targets/sdl` from `font8x8.txt` (`make sdltext`; `make test` checks the module) |
 | `lib/` | the library programs are built with (a submodule; see its README) |
 | `runtime/` | support sources some programs are built with |
 | `tests/` | test programs, scripts, expected output |
