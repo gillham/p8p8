@@ -69,6 +69,10 @@
   AmiSSL ones that upstream's target names).  Upstream's
   `examples/amiga/nettest.p8` builds; it was not run, that needs a network
   on the Amiga's side.
+- The llvm targets' library is the LLVM branch's of 4ec9240e1 (2026-12-06):
+  its `compression.encode_rle` is upstream's in plain Prog8 now
+  (`shared_prog8_compression`), also on the Z80, 6809 and 8086 targets,
+  which use the same module.  `tests/programs/rle.p8` is a round trip.
 
 ### Fixed
 
