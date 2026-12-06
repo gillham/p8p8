@@ -4,5 +4,5 @@
 version {
     %option ignore_unused
 
-    str number = "0.10.1-dev"
+    str number = "0.11.0"
 }

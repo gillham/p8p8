@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.11.0
+
+Level with upstream's master at ebb3cf8c5 (2026-12-06, after its 14.0
+release; the library is that commit's) and the LLVM branch at 4ec9240e1
+(2026-12-06).
+
 ### Added
 
 - The host as a machine for games: the library's `targets/host`, with
