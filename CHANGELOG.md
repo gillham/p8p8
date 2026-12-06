@@ -62,6 +62,14 @@
   current directory, then the module's).  An extension of p8p8's: upstream's
   LLVM branch takes such a value for a library's name.
 
+- The Amigas' network modules of upstream's library, `sockets`
+  (bsdsocket.library) and `usergroup` (usergroup.library): the library is
+  upstream's of ebb3cf8c5 (2026-12-06, after its 14.0 release), and the
+  68000 code generator knows the libraries' numbers (102 to 106, with the
+  AmiSSL ones that upstream's target names).  Upstream's
+  `examples/amiga/nettest.p8` builds; it was not run, that needs a network
+  on the Amiga's side.
+
 ### Fixed
 
 - `sys.ticks()` was always 0 in a program for the host (llvm64).  It is the

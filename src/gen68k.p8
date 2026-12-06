@@ -1390,6 +1390,8 @@ gen68k {
                            "LowLevel", "Math", "MathIeeeSingBas", "MathIeeeSingTrans", "MathIeeeDoubBas", "MathIeeeDoubTrans",
                            "MathTrans", "NV", "RealTime", "Translator", "RexxSys", "Cx", "DataTypes", "Disk", "AmigaGuide",
                            "ARexx", "BattClock", "BattMem"]
+    ; (and those that are not the system's own, from 100 on)
+    str[] other_library_names = ["AsyncIO", "AHI", "Socket", "UserGroup", "AmiSSLMaster", "AmiSSL", "AmiSSLExt"]
 
     ; a6 = the base of the library that the call target "#number,offset,name" names
     sub library_base(^^ubyte target) {
@@ -1413,12 +1415,10 @@ gen68k {
                 k++
             }
         }
-        if number == 100 {
-            ins("movea.l  sys.AsyncIOBase,a6")
-            return
-        }
-        if number == 101 {
-            ins("movea.l  sys.AHIBase,a6")
+        if number >= 100 and number < 100 + len(other_library_names) {
+            put("    movea.l  sys.")
+            put(other_library_names[(number - 100) as ubyte])
+            raw("Base,a6")
             return
         }
         if number == 1 {
