@@ -323,6 +323,19 @@ The `full` lists of c64, c128, the vic20s and pet32, and pet32's
 `kernalsafe` list, are p8p8's and not upstream's for what this found; each
 file says what was taken out and why.
 
+The rule behind that: a list holds only what is free without the program
+doing anything for it.  A location the machine uses now and then is not
+given to a variable by the compiler, even when a program could make it
+safe, since which variable lands there changes with every build.  A program
+that knows better takes such a location itself, by its address:
+
+```
+&ubyte fast_counter = $cc       ; a C64 with the interrupt off, or its own handler
+&uword fast_pointer = $d1
+```
+
+The upstream list a file replaced is in a comment beside the new one.
+
 ## Platforms of llvm32: triple profiles
 
 `-target llvm32` is for 32-bit platforms through LLVM, and which one is a
