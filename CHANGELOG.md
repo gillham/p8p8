@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.11.1
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.11.0 was.  **GameTank programs that save:** `gametank.BANK_SAVE` is
+gone and seven banks are no longer for the program; see below.
+
 ### Fixed
 
 - GameTank, `gametank_persist`: the two save sectors are in two banks now,
