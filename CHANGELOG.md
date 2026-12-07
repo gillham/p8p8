@@ -4,17 +4,21 @@
 
 ### Fixed
 
-- GameTank, `gametank_persist`: the saves are in bank 191 now, not 254.
-  The cartridge gives the flash the bits of the bank number in reverse
-  order, so the chip's two sectors of 8 KB are the halves of bank 191;
-  bank 254 is in a sector of 64 KB with banks 158, 190 and 222, and
-  `clear_save_sector()`, `clear_save_sector2()` and `save_erase()` cleared
-  both saves and those three banks there, on a console (found on one; no
-  emulator shows it).  `BANK_SAVE`, `SAVE_SECTOR1` and `SAVE_SECTOR2` are
-  used as before; saves that an older build left in bank 254 are not read.
-  In the emulators it is now the other way round: an erase in bank 191
-  clears both sectors and banks 188 to 190.  The guide has the chip's
-  sectors by bank (`lib/docs/gametank_sdk.md`, sections 5.3 and 6).
+- GameTank, `gametank_persist`: the two save sectors are in two banks now,
+  `SAVE_SECTOR1` in bank 191 and `SAVE_SECTOR2` in bank 254, chosen by the
+  address.  Both were in bank 254.  A "v2" cartridge gives the flash the
+  bits of the bank number in reverse order, so there bank 254 is in a
+  sector of 64 KB with banks 158, 190 and 222, and `clear_save_sector()`,
+  `clear_save_sector2()` and `save_erase()` cleared both saves and those
+  three banks (found on a console; no emulator shows it).  A "v2 MSB"
+  cartridge is as the emulators are, and a program cannot tell the two
+  apart.  With a sector in each bank an erase clears 8 KB on one kind and
+  64 KB on the other, and never the other save, in the emulators as well.
+  Banks 158, 188, 189, 190 and 222 must stay empty for that.
+  `BANK_SAVE` is gone: `BANK_SAVE1`, `BANK_SAVE2` and `save_bank(address)`
+  are in its place.  A first sector that an older build saved in bank 254
+  is not read.  The guide has the sectors by bank for both cartridges
+  (`lib/docs/gametank_sdk.md`, sections 5.3 and 6).
 - GameTank, `gametank_input`: the first `update_inputs()` (and
   `update_paddle_inputs()`) of a program reports no button as newly
   pressed.  Before, everything held at that moment was "new", and so was
