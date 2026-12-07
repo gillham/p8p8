@@ -811,6 +811,13 @@ genesisports:	$(P8P8)
 c64zp:	$(P8P8)
 	@python3 tests/c64zp.py $(P8P8)
 
+# make zpcheck [ZPTARGETS="c64 pet32"]: the free zero page locations of the Commodore
+# targets are free: a program fills each list and looks at it again five seconds later,
+# in VICE, and the interrupt handler's code in the ROM is followed (tests/zpcheck.py).
+zpcheck:	$(P8P8)
+	@$(MD) build/zpcheck
+	@python3 tests/zpcheck.py $(P8P8) lib build/zpcheck $(ZPTARGETS)
+
 # make cbench: the benchmarks of C-Bench-64 that upstream has in Prog8, built for the C64 by
 # p8c, by prog8c-llvm and (where OSCAR64 names it and CBENCH_SRC the C sources) by Oscar64,
 # and timed in VICE to the cycle.  It prints a table; see tests/cbench.py.

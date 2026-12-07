@@ -16,12 +16,26 @@
   8032 with a program that fills every free location, prints, reads the
   keyboard, waits and compares: nothing changed, where the old lists never
   reached the end.  `%zeropage basicsafe` is as it was.
+- `%zeropage full` on the C64, the C128 and the VIC-20: the lists (upstream's)
+  had locations of the interrupt handler in them.  `$c6`, the number of keys
+  in the buffer, changes at every key press.  On the C64 `$cc` switches the
+  cursor's blinking: a variable there that is 0 made the interrupt count in
+  `$cd-$cf` and write through `($d1)` and `($f3)`, more variables of the
+  program (seen in VICE: 237 locations set to 0, 4 not 0 five seconds
+  later).  On the C128 the editor's part of the interrupt reads `$d7-$d9`,
+  `$e0-$e3`, `$ec` and `$f1` (from the ROM; not seen to fail).  All of these
+  are out of the lists now, so a `%zeropage full` program has some variables
+  in other places than before.
 
 ### Added
 
 - `tools/zptrace.py`: follows 6502 ROM code from given entries and lists
   the zero page locations it reads and writes, to check a target's zero
   page lists against the machine (`docs/TARGETS.md`).
+- `make zpcheck` (`tests/zpcheck.py`): for the C64, the C128, four VIC-20s,
+  the Plus/4 and the PET with 40 and 80 columns, every `%zeropage` mode's
+  list is filled and compared after five seconds in VICE, and the interrupt
+  handler in the ROM is followed for what it uses: 54 runs.
 
 ## 0.11.1
 

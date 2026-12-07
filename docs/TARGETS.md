@@ -306,9 +306,22 @@ A ROM that is left out (BASIC's, say) ends the trace where the code goes
 there, with a note; so do jumps through a vector, whose usual target is
 then given as another entry.  The trace follows every branch, also those
 for devices a program never uses (the cassette), so it names more than a
-run would touch.  The lists of `pet32` were made this way and then tried
-in an emulator with a program that fills every free location, prints,
-waits and compares.
+run would touch.
+
+`make zpcheck` does both for the Commodore targets that VICE has a machine
+for (C64, C128, the VIC-20s, Plus/4, PET with 40 and 80 columns).  For each
+mode a program fills every location of the list with 0, then with `$ff`,
+lets the machine run for five seconds and compares; with `kernalsafe` and
+`basicsafe` it also prints, moves the cursor and reads the keyboard through
+the ROM.  Then the interrupt handler in the ROM is followed, and nothing it
+uses may be in the `full` list: that also finds locations that change only
+at a key press.  It does not show that BASIC works after a `basicsafe`
+program, and it knows nothing of disks and cassettes.  A new 6502 target
+with an emulator is added to the table at the top of `tests/zpcheck.py`.
+
+The `full` lists of c64, c128, the vic20s and pet32, and pet32's
+`kernalsafe` list, are p8p8's and not upstream's for what this found; each
+file says what was taken out and why.
 
 ## Platforms of llvm32: triple profiles
 

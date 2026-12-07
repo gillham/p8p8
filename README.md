@@ -607,6 +607,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make cocosys` | files on the Color Computer, in XRoar with a disk image that toolshed's `decb` makes and reads back |
 | `make cbench` | speed: six benchmarks of C-Bench-64 for the C64, built by p8c, by the reference compiler and (with `OSCAR64` and `CBENCH_SRC` set) by the C compiler Oscar64, timed to the cycle in VICE; it prints a table |
 | `make c64zp` | a C64 program with floating point keeps its zero page variables (`tests/programs/floatzp.p8` in VICE) |
+| `make zpcheck` | the zero page lists of the Commodore targets (C64, C128, VIC-20, Plus/4, PET): each list is filled and compared after five seconds in VICE, for every `%zeropage` mode, and the interrupt handler in the ROM is followed for what it uses |
 | `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
 | `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |
 | `make z80bench` | the time and size of a benchmark for CP/M, against `prog8c-llvm`'s build |
