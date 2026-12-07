@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Fixed
+
+- GameTank, `gametank_persist`: the saves are in bank 191 now, not 254.
+  The cartridge gives the flash the bits of the bank number in reverse
+  order, so the chip's two sectors of 8 KB are the halves of bank 191;
+  bank 254 is in a sector of 64 KB with banks 158, 190 and 222, and
+  `clear_save_sector()`, `clear_save_sector2()` and `save_erase()` cleared
+  both saves and those three banks there, on a console (found on one; no
+  emulator shows it).  `BANK_SAVE`, `SAVE_SECTOR1` and `SAVE_SECTOR2` are
+  used as before; saves that an older build left in bank 254 are not read.
+  In the emulators it is now the other way round: an erase in bank 191
+  clears both sectors and banks 188 to 190.  The guide has the chip's
+  sectors by bank (`lib/docs/gametank_sdk.md`, sections 5.3 and 6).
+- GameTank, `gametank_input`: the first `update_inputs()` (and
+  `update_paddle_inputs()`) of a program reports no button as newly
+  pressed.  Before, everything held at that moment was "new", and so was
+  every button of an empty port on a console.
+
 ## 0.11.0
 
 Level with upstream's master at ebb3cf8c5 (2026-12-06, after its 14.0
