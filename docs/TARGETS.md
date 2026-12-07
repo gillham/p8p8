@@ -287,6 +287,29 @@ goes to the temporary cells of the generated code.  The scratch cells and
 `%zpreserved` ranges are taken out, `%zpallowed` restricts the rest.  With
 `%zeropage dontuse` nothing is placed there.
 
+What the lists must leave out depends on the mode.  With `full` the
+machine's interrupt still runs, so everything its handler reads or writes
+stays out, the vector it is entered through included when that is in the
+zero page.  With `kernalsafe` the ROM routines that the library calls must
+work as well, and with `basicsafe` the BASIC the program returns to.
+
+`tools/zptrace.py` helps to check a list against a ROM: it follows the code
+from the entries it is given and prints the zero page locations it reads
+and writes.
+
+```
+python3 tools/zptrace.py e000=kernal.bin -- ea31            # a C64's interrupt handler
+python3 tools/zptrace.py e000=edit.bin f000=kernal.bin -- e455 ffd2 ffe4
+```
+
+A ROM that is left out (BASIC's, say) ends the trace where the code goes
+there, with a note; so do jumps through a vector, whose usual target is
+then given as another entry.  The trace follows every branch, also those
+for devices a program never uses (the cassette), so it names more than a
+run would touch.  The lists of `pet32` were made this way and then tried
+in an emulator with a program that fills every free location, prints,
+waits and compares.
+
 ## Platforms of llvm32: triple profiles
 
 `-target llvm32` is for 32-bit platforms through LLVM, and which one is a

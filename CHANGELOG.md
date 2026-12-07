@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fixed
+
+- PET (`-target pet32`): `%zeropage kernalsafe` and `%zeropage full` gave
+  variables the locations of the interrupt's own vector (`$90-$95`) and,
+  with `kernalsafe`, of the screen editor (the cursor's line pointer and
+  column, the line table) and the open files.  A program with enough zero
+  page variables stopped at its next interrupt or printed into memory.
+  These were upstream's lists.  The new ones are made from the ROMs
+  (BASIC 4, the 40 and the 80 column editors): `full` is everything the
+  interrupt handler does not read or write, `kernalsafe` is BASIC's part,
+  `$00-$8c` without `$10` and `$77-$78`.  Tried in VICE as a 4032 and an
+  8032 with a program that fills every free location, prints, reads the
+  keyboard, waits and compares: nothing changed, where the old lists never
+  reached the end.  `%zeropage basicsafe` is as it was.
+
+### Added
+
+- `tools/zptrace.py`: follows 6502 ROM code from given entries and lists
+  the zero page locations it reads and writes, to check a target's zero
+  page lists against the machine (`docs/TARGETS.md`).
+
 ## 0.11.1
 
 Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
