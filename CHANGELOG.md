@@ -58,6 +58,12 @@
 
 ### Added
 
+- `make install` and the release archives put the documents for writing
+  programs in `share/doc/p8p8`: the README, this list, the pages on target
+  files, differences, overlays and the machines, and the library's SDK
+  references (`lib/docs/`).  In the archives they were in `docs/` before,
+  without the library's; the pages about the compiler's insides (design,
+  internals, following upstream) are now in the repository only.
 - `tools/zptrace.py`: follows 6502 ROM code from given entries and lists
   the zero page locations it reads and writes, to check a target's zero
   page lists against the machine (`docs/TARGETS.md`).

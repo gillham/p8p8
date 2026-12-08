@@ -21,7 +21,8 @@
 # dist:
 #     an archive of the compiler and the library for this machine, in dist/
 # install:
-#     copies p8c to PREFIX/bin and the library LIB to PREFIX/lib/p8p8
+#     copies p8c to PREFIX/bin, the library LIB to PREFIX/lib/p8p8 and the documents
+#     for writing programs to PREFIX/share/doc/p8p8
 #     (PREFIX defaults to ~/.local, LIB to lib)
 # run:
 #     builds p8p8 and runs it on the example program with -stats
@@ -174,6 +175,9 @@ seedcheck:
 # programs with in PREFIX/lib/p8p8, where p8c finds it by itself.  LIB is the library
 # (the directory with prog8lib/, common/ and targets/ in it).
 PREFIX	?= $(HOME)/.local
+DOCDIR	= $(PREFIX)/share/doc/p8p8
+USERDOCS = docs/TARGETS.md docs/DIFFERENCES.md docs/OVERLAYS.md docs/GENESIS.md docs/HATARI.md \
+	docs/MACPLUS.md docs/NES.md docs/SNES.md
 LIB	?= lib
 # (the compiler that is installed: this machine's, unless make cross gives another)
 BIN	?= $(P8P8)
@@ -189,6 +193,15 @@ install: $(P8P8)
 	$(MD) $(PREFIX)/lib/p8p8/runtime
 	cp runtime/windows-console.c runtime/hosted-keys.c runtime/mos-c64-support.c $(PREFIX)/lib/p8p8/runtime/
 	@echo "installed $(PREFIX)/bin/p8c and $(PREFIX)/lib/p8p8"
+	@# the documents for someone who writes programs with p8c, laid out as in the
+	@# repository so that their links to each other hold (the ones about the compiler's
+	@# insides, DESIGN, INTERNALS and UPSTREAM, stay in the repository)
+	rm -rf $(DOCDIR)
+	$(MD) $(DOCDIR)/docs $(DOCDIR)/lib/docs
+	cp README.md CHANGELOG.md $(DOCDIR)/
+	cp $(USERDOCS) $(DOCDIR)/docs/
+	@if ls $(LIB)/docs/*.md > /dev/null 2>&1; then cp $(LIB)/docs/*.md $(DOCDIR)/lib/docs/; fi
+	@echo "installed $(DOCDIR)"
 	@# p8size (tools/p8size.py, a Python script that reads the maps of p8c -map): only
 	@# where there is a python3 to run it; the compiler itself needs none
 	@if command -v python3 > /dev/null 2>&1; then \
@@ -205,7 +218,7 @@ install: $(P8P8)
 
 # make dist: an archive of the compiler for this machine, to unpack anywhere and use:
 # dist/p8p8-<version>-<system>-<cpu>.tar.gz, with bin/p8c and lib/p8p8 in it as make
-# install lays them out, and the documents.  (On Windows: tools\build-windows.ps1 -Dist.)
+# install lays them out, the documents in share/doc/p8p8.  (On Windows: tools\build-windows.ps1 -Dist.)
 VERSION	= $(shell sed -n 's/.*str number = "\(.*\)".*/\1/p' src/version.p8)
 HOSTNAME = $(shell uname -s | tr A-Z a-z)-$(shell uname -m)
 DISTNAME = p8p8-$(VERSION)-$(HOSTNAME)
@@ -213,8 +226,6 @@ dist:	$(P8P8)
 	rm -rf dist/$(DISTNAME)
 	$(MAKE) install PREFIX=dist/$(DISTNAME) LIB=$(LIB)
 	cp README.md CHANGELOG.md LICENSE dist/$(DISTNAME)/
-	$(MD) dist/$(DISTNAME)/docs
-	cp docs/*.md dist/$(DISTNAME)/docs/
 	tar czf dist/$(DISTNAME).tar.gz -C dist $(DISTNAME)
 	rm -rf dist/$(DISTNAME)
 	@ls -l dist/$(DISTNAME).tar.gz | awk '{print "wrote", $$9 ":", $$5, "bytes"}'
@@ -241,8 +252,6 @@ cross:	$(P8P8)
 	rm -rf dist/$(CROSSNAME)
 	$(MAKE) install BIN=$(CROSSDIR)/p8c BINEXE= PREFIX=dist/$(CROSSNAME) LIB=$(LIB)
 	cp README.md CHANGELOG.md LICENSE dist/$(CROSSNAME)/
-	$(MD) dist/$(CROSSNAME)/docs
-	cp docs/*.md dist/$(CROSSNAME)/docs/
 	COPYFILE_DISABLE=1 tar --no-xattrs -czf dist/$(CROSSNAME).tar.gz -C dist $(CROSSNAME)
 	rm -rf dist/$(CROSSNAME)
 	@ls -l dist/$(CROSSNAME).tar.gz | awk '{print "wrote", $$9 ":", $$5, "bytes"}'

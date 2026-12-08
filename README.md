@@ -228,7 +228,13 @@ make install PREFIX=~/.local
 ```
 
 That puts `p8c` in `PREFIX/bin` and the library in `PREFIX/lib/p8p8`, where
-`p8c` finds it by itself.
+`p8c` finds it by itself, and the documents for writing programs in
+`PREFIX/share/doc/p8p8`: this file and the list of changes, `docs/` (target
+files, the differences from `prog8c`, overlays, and a page for each of the
+Atari ST, the Macintosh, the NES, the SNES and the Genesis) and `lib/docs/`
+(the library's references for the GameTank, the MEGA65, the NES, the SNES,
+the Genesis and the host as a machine for games).  The documents about the
+compiler's insides are in the repository only.
 
 `make dist` (on Windows `tools\build-windows.ps1 -Dist`) makes an archive
 with the same layout in `dist/`, to unpack anywhere: `bin/p8c` finds the

@@ -63,7 +63,8 @@ if ($Dist) {
     $name = "p8p8-$version-windows-x86_64"
     $root = "dist\$name"
     if (Test-Path $root) { Remove-Item -Recurse -Force $root }
-    foreach ($dir in "$root\bin", "$root\lib\p8p8\runtime", "$root\docs") {
+    $doc = "$root\share\doc\p8p8"
+    foreach ($dir in "$root\bin", "$root\lib\p8p8\runtime", "$doc\docs", "$doc\lib\docs") {
         New-Item -ItemType Directory -Force $dir | Out-Null
     }
     Copy-Item "build\llvm64\p8c.exe" "$root\bin\"
@@ -77,7 +78,12 @@ if ($Dist) {
     Copy-Item "lib\VERSION", "lib\LICENSE" "$root\lib\p8p8\"
     Copy-Item "runtime\windows-console.c", "runtime\hosted-keys.c", "runtime\mos-c64-support.c" "$root\lib\p8p8\runtime\"
     Copy-Item "README.md", "CHANGELOG.md", "LICENSE" "$root\"
-    Copy-Item "docs\*.md" "$root\docs\"
+    # the documents for writing programs, as make install lays them out
+    Copy-Item "README.md", "CHANGELOG.md" "$doc\"
+    foreach ($name in "TARGETS", "DIFFERENCES", "OVERLAYS", "GENESIS", "HATARI", "MACPLUS", "NES", "SNES") {
+        Copy-Item "docs\$name.md" "$doc\docs\"
+    }
+    Copy-Item "lib\docs\*.md" "$doc\lib\docs\"
     if (Test-Path "dist\$name.zip") { Remove-Item -Force "dist\$name.zip" }
     Compress-Archive -Path $root -DestinationPath "dist\$name.zip"
     Remove-Item -Recurse -Force $root
