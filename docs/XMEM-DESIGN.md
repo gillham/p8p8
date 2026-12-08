@@ -1,6 +1,7 @@
 # Design: one library for the REU and other extended memory
 
-Status: proposal.  Nothing of it is built.  This page is for working on the
+Status: the driver (step 1 of "Order of work") is built: the `reu` module,
+`lib/docs/reu.md`, `make reucheck`.  The rest is a proposal.  This page is for working on the
 compiler and its library and is not installed.
 
 ## Why
@@ -214,7 +215,9 @@ user like any other: it reserves a region and counts its banks from there.
 ## Order of work
 
 1. The driver, with tests in VICE for every REU size from 128 KB to 16 MB
-   and without one, and the reset test.
+   and without one.  *Done.*  (That the REU keeps its memory over a reset
+   is the machine's doing and is not tested here; the editor's tests have
+   it.)
 2. The catalog and the regions, the compiler's part, and the host script
    that reads a catalog out of an image.
 3. The containers, each as the first library needs it: the stack of

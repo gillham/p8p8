@@ -67,6 +67,16 @@
 
 ### Added
 
+- C64 and C128: `reu`, a driver for the RAM Expansion Unit
+  (`%import reu`; `lib/docs/reu.md`).  `reu.detect()` finds the size, 128 KB
+  to 16 MB, without changing the REU's memory; `stash`, `fetch`, `exchange`,
+  `verify`, `fill` and copies of rectangles take a long address and are
+  split at the end of a 64 KB bank.  Every copy sets all of the REU's
+  registers with interrupts off, so several users of the REU (and the
+  compiler's overlays) do not disturb each other.  `make reucheck` runs it
+  in VICE with every size.  It is the first part of
+  `docs/XMEM-DESIGN.md`.
+
 - `make install` and the release archives put the documents for writing
   programs in `share/doc/p8p8`: the README, this list, the pages on target
   files, differences, overlays and the machines, and the library's SDK
