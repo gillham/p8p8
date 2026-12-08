@@ -28,7 +28,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make hostsdk` | the host library (the library's `targets/host`: a window with a text screen, pads): programs draw without a display and the pictures they save are compared; needs SDL2.  On Windows: `tests\hostsdk-windows.cmd`, with `SDL2_DIR` set |
 | `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
 | `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
-| `make reucheck` | the REU's driver (`reu`): the size found for every REU of VICE's from 128 KB to 16 MB and for none, that finding it changes nothing, and the copies; C64 and C128 |
+| `make reucheck` | the REU's driver (`reu`): the size found for every REU of VICE's from 128 KB to 16 MB and for none, that finding it changes nothing, and the copies; C64 and C128.  Then the regions by name (`xmem`), programs with overlays and regions together, and `tools/reucat.py` on the REU image that VICE writes |
 | `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |
 | `make z80cmp`, `make z80ref` | programs built for CP/M print in tnylpo what they print on the host, and what `prog8c-llvm`'s CP/M build prints |
 | `make ataricmp` | the Atari target: the programs built for it by the reference compiler and by `p8c`, both run in atari800 without a window, the text screens they leave compared; the text screen's routines; and the file routines on the emulator's `H:` device |

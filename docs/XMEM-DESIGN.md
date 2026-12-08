@@ -1,7 +1,12 @@
 # Design: one library for the REU and other extended memory
 
-Status: the driver (step 1 of "Order of work") is built: the `reu` module,
-`lib/docs/reu.md`, `make reucheck`.  The rest is a proposal.  This page is for working on the
+Status: steps 1 and 2 of "Order of work" are built: the driver (`reu`,
+`lib/docs/reu.md`), the catalog and the regions (`xmem`, `lib/docs/xmem.md`),
+the compiler's part and `tools/reucat.py`; `make reucheck` runs them.  The
+rest is a proposal.  Where what was built differs from the text below, the
+library's documents are right: the routine for a kept region's length is
+`xmem.set_used`, a failed reservation returns 0, and the overlays' entry in
+the catalog (entry 0) is not written yet (step 4).  This page is for working on the
 compiler and its library and is not installed.
 
 ## Why
@@ -219,7 +224,7 @@ user like any other: it reserves a region and counts its banks from there.
    is the machine's doing and is not tested here; the editor's tests have
    it.)
 2. The catalog and the regions, the compiler's part, and the host script
-   that reads a catalog out of an image.
+   that reads a catalog out of an image.  *Done.*
 3. The containers, each as the first library needs it: the stack of
    rectangles and the stream first.
 4. Overlays found in the REU without reading the file.

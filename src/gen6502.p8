@@ -2798,8 +2798,15 @@ gen6502 {
     ; a thunk for every subroutine of the overlay blocks (the assembler leaves out the
     ; ones nothing calls)
     sub overlay_thunks() {
-        if overlay_max == 0
+        if overlay_max == 0 {
+            ; (what a library asks to know whether the program has overlays)
+            if target.text("overlay_support") != 0
+                raw("p8_overlay_count = 0")
             return
+        }
+        put("p8_overlay_count = ")
+        putn(overlay_max)
+        nl()
         raw("; ---- the ways into the overlays ----")
         raw("p8ov_thunks_start:")
         thunks_of_kind(false)
@@ -2843,6 +2850,12 @@ gen6502 {
             put("p8_overlay_store = ")
             puthex(target.number("overlay_store", 0))
             nl()
+            ; (the REU's programs: where their area starts is found when the program runs)
+            ^^ubyte store = target.text("overlay_store")
+            if store != 0 and strings.compare(store, "auto") == 0
+                raw("p8_overlay_auto = 1")
+            else
+                raw("p8_overlay_auto = 0")
             if target.image_size() == 0 {
                 ; (for a machine that copies an overlay in: how much of it there is)
                 raw("p8_overlay_sizes:")

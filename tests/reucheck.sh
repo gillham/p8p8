@@ -5,6 +5,11 @@
 # found, how many of the bytes that finding it works with were changed (0), and the
 # copies.  The Makefile compares with tests/expected/reucheck.txt.
 #
+# Then the regions (the xmem module): tests/reu/regions.p8 with some sizes and without
+# an REU; withoverlays.p8 and full.p8, programs with overlays, where the area starts at
+# 0 and where it starts at $080000; and leave.p8, whose REU VICE writes to a file that
+# tools/reucat.py reads.
+#
 # Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc and x128 in the path)
 p8c=${1:-build/llvm64/p8c}
 lib=${P8P8_LIB:-lib}
@@ -32,7 +37,9 @@ if not os.path.exists(sys.argv[1]):
 data = open(sys.argv[1], 'rb').read()
 for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
-    if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE')):
+    if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
+                        'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
+                        'FULL', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }
@@ -50,3 +57,42 @@ echo "-- c128, 512 KB"
 run x128 "$work/c128" driver -reu -reusize 512
 echo "-- c128, no REU"
 run x128 "$work/c128" driver +reu
+
+# regions by name
+mkdir -p "$work/regions"
+"$p8c" -lib "$lib" -target c64 -out "$work/regions" tests/reu/regions.p8 || exit 1
+for size in 128 512 1024 2048 16384; do
+    echo "-- regions, c64, $size KB"
+    run x64sc "$work/regions" regions -reu -reusize $size
+done
+echo "-- regions, c64, no REU"
+run x64sc "$work/regions" regions +reu
+mkdir -p "$work/regions128"
+"$p8c" -lib "$lib" -target c128 -out "$work/regions128" tests/reu/regions.p8 || exit 1
+echo "-- regions, c128, 2048 KB"
+run x128 "$work/regions128" regions -reu -reusize 2048
+# with overlays
+for program in withoverlays full; do
+    mkdir -p "$work/$program"
+    "$p8c" -lib "$lib" -target c64 -out "$work/$program" tests/reu/$program.p8 || exit 1
+    for size in 512 2048; do
+        echo "-- $program, c64, $size KB"
+        run x64sc "$work/$program" $program -reu -reusize $size -devicebackend8 1 -fs8 "$work/$program" +drive8truedrive -trapdevice8
+    done
+done
+# the REU's image, read on the host (the emulator writes it when it ends by itself)
+mkdir -p "$work/leave"
+"$p8c" -lib "$lib" -target c64 -out "$work/leave" tests/reu/leave.p8 || exit 1
+for size in 512 2048; do
+    echo "-- leave, c64, $size KB: the image"
+    rm -f "$work/leave/reu.img"
+    (cd "$work/leave" && exec x64sc -console -warp -reu -reusize $size -reuimage reu.img -reuimagerw -limitcycles 30000000 \
+        -autostartprgmode 1 -autostart leave.prg > vice.log 2>&1 < /dev/null) &
+    emulator=$!
+    n=0
+    while [ $n -lt 60 ] && kill -0 $emulator 2> /dev/null; do n=$((n + 1)); /bin/sleep 1; done
+    kill $emulator 2> /dev/null
+    wait $emulator 2> /dev/null
+    python3 tools/reucat.py "$work/leave/reu.img"
+    python3 tools/reucat.py "$work/leave/reu.img" note
+done

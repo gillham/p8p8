@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Changed
+
+- Overlays on the C64 and the C128 are at another place in the REU: behind
+  a catalog of $1000 bytes, overlay n at n * $1000 (it was (n - 1) *
+  $1000), and on an REU of 2 MB or more the whole area starts at $080000,
+  leaving the first 512 KB to programs that know no more.  A program that
+  kept data of its own in the REU "behind the last overlay" asks `xmem` for
+  a region now.  The target file's `overlay_store` (`auto`, `0`,
+  `$080000`) says where the area is.  The transfers of the overlays' code
+  are made with interrupts off and set every register of the REU.  A
+  program stops with `?reu full: kept data where overlays go` instead of
+  overwriting what another program asked to be kept.
+
 ### Fixed
 
 - Overlays on the C64, the C128 and the MEGA65: after a call from the main
@@ -76,6 +89,13 @@
   compiler's overlays) do not disturb each other.  `make reucheck` runs it
   in VICE with every size.  It is the first part of
   `docs/XMEM-DESIGN.md`.
+- C64 and C128: `xmem`, regions of the REU by name (`%import xmem`;
+  `lib/docs/xmem.md`), so that a program, its libraries and the compiler's
+  overlays share one REU.  `xmem.reserve(name, size)` gives a region for
+  this run, `xmem.keep(name, size)` one that stays over a reset and other
+  programs' runs and is found again by its name; a catalog in the REU says
+  who has what.  `tools/reucat.py` lists the catalog of an REU image on the
+  host and takes a region out of it.
 
 - `make install` and the release archives put the documents for writing
   programs in `share/doc/p8p8`: the README, this list, the pages on target

@@ -341,7 +341,8 @@ banks above the last overlay are the program's.
 **C64 and C128.**  `game.prg` is the program itself.  The first time it
 calls into an overlay it reads `game.non` from the disk it was loaded from
 and puts the overlays into the REU; after that the disk is not needed.  The
-overlays take the REU from its start, $1000 bytes each.  That first call
+overlays are in the REU $1000 bytes each, behind a catalog of $1000 bytes
+(see "Sharing the REU" below).  That first call
 takes as long as the drive needs for the file, read a byte at a time by the
 KERNAL (a 1541 without a fast loader manages 300 to 400 bytes a second: 320
 were measured on a C64 Ultimate's emulated drive.  So count on some forty
@@ -351,13 +352,31 @@ something calls any subroutine of an overlay first thing, after saying
 that it is loading.  The device is the one the program was loaded from
 (`$ba` as it is at that first call: a program that opens files on another
 device before it has called into an overlay had better make that call
-first).  Of the REU's $1000 bytes for each overlay the first belong to overlay 1; what the program
-keeps there itself belongs behind the last one.  The main program ends
+first).  The main program ends
 below the window: it has up to $c000 on the C64 and up to $b000 on the
 C128.
 
-On the C64 and the C128 a program whose overlays are numbered from 1 uses
-the REU from its start; a gap in the numbers is a gap there.
+**Sharing the REU.**  A program's overlays are not the only thing in an REU:
+its libraries keep things there, and so did the program that ran before.
+So the REU has one layout for all of them.  The area that p8p8's programs
+use starts with a catalog of $1000 bytes, which says who has what; overlay
+n is $1000 bytes at n * $1000 from the area's start (a gap in the numbers
+is a gap there); behind the last overlay come the regions that the
+program and its libraries ask for by name, with the library's `xmem`
+module (`lib/docs/xmem.md`).  What a program keeps in the REU itself it
+asks for there too: nothing is at a fixed address any more.
+
+The area starts at address 0 of the REU.  On an REU of 2 MB or more it
+starts at $080000 instead, so that the first 512 KB are left alone: many
+programs of the time know no more than that, and what is kept in the REU
+then survives running one of them.  Where a catalog is found, at either
+place, that is the area.  The target file's `overlay_store` says `auto`
+for this; `0` or `$080000` there fixes the place (and saves the code that
+looks, some 150 bytes).
+
+When data that some program asked to be kept reach down to where the
+overlays would go, the program stops at its first call into an overlay
+and says so; nothing is overwritten.
 
 **MEGA65.**  As on the C64, with the machine's own memory in place of an
 REU: `game.prg` is the program, and the first call into an overlay reads
@@ -604,6 +623,7 @@ timed.  A stub is six bytes, the routine 52.
 | `?cannot load the program's file` (X16) | the loader did not find `name.non` beside `name.prg`, on the device it was loaded from |
 | `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay.  The name is the one the build wrote (`-o other.prg` gives `other.non`): a `.non` file that was renamed afterwards is not found |
 | `?overlays need a ram expansion unit` (C64, C128) | no REU answers |
+| `?reu full: kept data where overlays go` (C64, C128) | the REU's catalog has data that a program asked to be kept (`xmem.keep`) where this program's overlays belong.  Release them with the program that keeps them, or start with an empty REU |
 | "overlay n is too large by ... bytes" when building | more code than the window holds |
 | "a subroutine in an overlay cannot be an interrupt handler" when building | its address is given to something with `irq` or `nmi` in its name |
 | "warning: assembly in ... names ..., which is in overlay n" when building | a `jsr` or `jmp` in assembly to a subroutine that is in another overlay |
