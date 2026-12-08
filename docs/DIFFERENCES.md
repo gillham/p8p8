@@ -85,7 +85,7 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
 
 - **A different code generator.**  For the 6502, p8p8 does not use upstream's
   code generator or its output.  It translates the IR one instruction at a
-  time and improves the result with its own passes ([DESIGN.md](DESIGN.md)).
+  time and improves the result with its own passes ([DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md)).
   The assembly looks different, has no source lines as comments, and
   variables and temporaries are at other addresses, also in the zero page.
 - **No optimizer in the front end.**  Upstream optimizes the program before

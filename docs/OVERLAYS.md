@@ -6,7 +6,7 @@ memory its machine gives it at once.
 
 Overlays are p8p8's own: Prog8's reference compiler has no such thing.  This
 page is for writing programs with them.  How the compiler does it is in
-[DESIGN.md](DESIGN.md), "Overlays".
+[DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "Overlays".
 
 ## A program with overlays
 

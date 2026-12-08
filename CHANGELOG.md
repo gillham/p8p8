@@ -72,7 +72,13 @@
   files, differences, overlays and the machines, and the library's SDK
   references (`lib/docs/`).  In the archives they were in `docs/` before,
   without the library's; the pages about the compiler's insides (design,
-  internals, following upstream) are now in the repository only.
+  internals, following upstream) are now in the repository only, and the
+  links to them lead there.  The licence is there too.
+- `p8c -version` and `p8c -h` say where the documents are (found from where
+  the compiler is, like the library).
+- `docs/DEVELOPMENT.md` has the README's "Working on the compiler" (the
+  tests, the layout of the repository): the installed README is for using
+  the compiler.
 - `tools/zptrace.py`: follows 6502 ROM code from given entries and lists
   the zero page locations it reads and writes, to check a target's zero
   page lists against the machine (`docs/TARGETS.md`).

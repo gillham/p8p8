@@ -116,7 +116,7 @@ MEGA65, Foenix F256 and GameTank.  It has had far less use than the reference
 compiler, so expect to find bugs.
 
 [docs/DIFFERENCES.md](docs/DIFFERENCES.md) lists where p8p8 differs from
-`prog8c`.  [docs/DESIGN.md](docs/DESIGN.md) says how the compiler is put
+`prog8c`.  [docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md) says how the compiler is put
 together.
 
 ## Installing a release
@@ -229,12 +229,14 @@ make install PREFIX=~/.local
 
 That puts `p8c` in `PREFIX/bin` and the library in `PREFIX/lib/p8p8`, where
 `p8c` finds it by itself, and the documents for writing programs in
-`PREFIX/share/doc/p8p8`: this file and the list of changes, `docs/` (target
+`PREFIX/share/doc/p8p8` (`p8c -version` and `p8c -h` say where that is):
+this file, the licence and the list of changes, `docs/` (target
 files, the differences from `prog8c`, overlays, and a page for each of the
 Atari ST, the Macintosh, the NES, the SNES and the Genesis) and `lib/docs/`
 (the library's references for the GameTank, the MEGA65, the NES, the SNES,
 the Genesis and the host as a machine for games).  The documents about the
-compiler's insides are in the repository only.
+compiler's insides and about working on it are in the repository only, and
+links to them lead there.
 
 `make dist` (on Windows `tools\build-windows.ps1 -Dist`) makes an archive
 with the same layout in `dist/`, to unpack anywhere: `bin/p8c` finds the
@@ -246,7 +248,7 @@ machines, so on a 32-bit one the first p8c comes from such an archive;
 with it in the `PATH`, `make` in this repository builds the next one there
 (`BOOT=p8c`, which is also there on a 64-bit machine: `make BOOT=p8c`,
 with `P8C=<file>` for another one than the `PATH`'s).  See
-[docs/DESIGN.md](docs/DESIGN.md), "A 32-bit host".
+[docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "A 32-bit host".
 
 ## Using it
 
@@ -450,7 +452,7 @@ to with `--memtop` (`0xfc00` or `'$fc00'`), and `--min-free` then counts
 from there.
 
 The map is a text file with a line for each thing; its format is in
-[docs/DESIGN.md](docs/DESIGN.md), "The program's map".
+[docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "The program's map".
 
 ## One layout for the source: `p8fmt`
 
@@ -564,91 +566,10 @@ subroutine, and exits with status 70.
 
 ## Working on the compiler
 
-Nothing in this section is needed to compile programs with p8c, and none of it
-is in a release archive.
-
-### Tests
-
-`make test` and `make bootstrap` need only this repository and its library,
-and are what CI runs.  The suites that compare with the reference compiler
-need `prog8c-llvm` (from its commit 486bd411 on: two programs of
-`tests/conformance` fail on the 6502 with an older one), and the emulator
-suites need 64tass, x16emu and VICE as well.
-
-| Target | What it checks |
-|---|---|
-| `make test` | unit tests and the dumps of the sample files in `tests/` |
-| `make bootstrap` | p8p8 compiled by itself compiles itself to identical output |
-| `make seedcheck` | the compiler built from the seed and the one built by `prog8c-llvm` write identical output |
-| `make conformance` | the programs of `tests/conformance`, one for each area of the language, built by both compilers: same output in the VM and natively |
-| `make vmcmp` | test programs run in the reference compiler's VM from p8p8's IR and from the reference compiler's: same output |
-| `make nativecmp` | the same for native executables |
-| `make wasihost` | p8c built as WebAssembly (llvm32) and run with wasmtime writes what the native p8c writes: its own source, and the 6502 assembly of the test programs |
-| `make buildall` | every C64 and X16 example builds |
-| `make emucmp`, `make emucmp64` | programs built by both compilers print the same in x16emu and in VICE |
-| `make emucmp816`, `make emucmp64816` | the same with p8p8's 65816 code, in `x16emu -c816` and VICE's `xscpu64` |
-| `make emucmp65` | programs for the MEGA65 print the same as 6502 code and as 45GS02 code, in xmega65 |
-| `make m65lib` | the MEGA65's own library modules (`tests/m65lib/`): interrupts, `textio` in each of the KERNAL's screens, the frame, DMA jobs, tiles and scrolling, colours, sprites, input, the picture of pixels with its text and clipping, the song player, the game loop's wait, files, collisions, fades, saved data, which machine |
-| `make hostsdk` | the host library (the library's `targets/host`: a window with a text screen, pads): programs draw without a display and the pictures they save are compared; needs SDL2.  On Windows: `tests\hostsdk-windows.cmd`, with `SDL2_DIR` set |
-| `make m65assets` | `p8m65assets` (python3): pictures and a sound converted for the MEGA65, and what it refuses |
-| `make farcheck` | memory beyond 64 KB on the X16's 65816, the SuperCPU and the MEGA65: the addressing modes by hand, the compiler's code and the library's |
-| `make overlaycheck` | programs with overlays (`%overlay n`), with their loader, in x16emu |
-| `make z80cmp`, `make z80ref` | programs built for CP/M print in tnylpo what they print on the host, and what `prog8c-llvm`'s CP/M build prints |
-| `make ataricmp` | the Atari target: the programs built for it by the reference compiler and by `p8c`, both run in atari800 without a window, the text screens they leave compared; the text screen's routines; and the file routines on the emulator's `H:` device |
-| `make a2dos A2DOS33=image` | the Apple II's file routines, run in bobbin from a copy of a disk image that starts DOS 3.3 (Apple's: it does not come with p8p8) |
-| `make a2prodos A2PRODOS=image` | the `prodos` target's file routines, run in bobbin with ProDOS started from a copy of the image |
-| `make a2cmp` | the Apple II target: the programs built for it by the reference compiler and by `p8c`, both run in bobbin, what they print compared; and the text screen's routines |
-| `make trs80cmp`, `make trs80cmp3`, `make trs80cmp4` | the same programs on a TRS-80 Model I, III and 4 in trs80gp (`TRS80GP` names the emulator), against the host |
-| `make zxcmp`, `make zxscreen` | the same programs on a ZX Spectrum in MAME (without a window; `ZX_ROMS` names the directory in which MAME finds `spectrum/spectrum.rom`, which does not come with p8p8), loaded from their tape files with `LOAD ""`, against the host; and the screen, colours, pixels and clock of the target |
-| `make m4overlay` | programs with overlays on a TRS-80 Model 4 with 128 KB, run from a disk in trs80gp with their overlay files, and what they say without the banks or the files |
-| `make zx128cmp`, `make zxoverlay` | the same programs built for `zxspectrum128` on MAME's +2 (`specpls2`, whose ROMs `ZX_ROMS` must have too), and programs with overlays in its RAM banks |
-| `make z80sys`, `make trs80sys`, `make trs80dos`, `make trs80screen` | on the Z80 machines: the command line and files, the DOS still working after a program has ended, and the screen routines |
-| `make doscmp`, `make dosexecmp` | programs built for MS-DOS as `.COM` and as `.EXE` files print in DOSBox-X (an emulated 8086, without a window) what they print on the host |
-| `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |
-| `make m6809cmp`, `make cococmp` | programs built for a bare 6809 print in usim09batch, and built for the Color Computer print in XRoar (without a window; `COCO_MACHINE=coco3` for its Color Computer 3), what they print on the host |
-| `make coco3cmp`, `make coco3screen` | the `coco3` target on XRoar's Color Computer 3: the test programs on its 32 and its 80 column screen, and what a program leaves in the 80 column screen's memory |
-| `make cocoramcmp` | the same programs for `coco2ram`: the program with the ROMs switched out |
-| `make coco3ramcmp` | the same programs for `coco3ram`, on the 80 column screen |
-| `make dragoncmp` | the same programs for the `dragon32` target on XRoar's Dragon 32 and Dragon 64 |
-| `make cocosys` | files on the Color Computer, in XRoar with a disk image that toolshed's `decb` makes and reads back |
-| `make cbench` | speed: six benchmarks of C-Bench-64 for the C64, built by p8c, by the reference compiler and (with `OSCAR64` and `CBENCH_SRC` set) by the C compiler Oscar64, timed to the cycle in VICE; it prints a table |
-| `make c64zp` | a C64 program with floating point keeps its zero page variables (`tests/programs/floatzp.p8` in VICE) |
-| `make zpcheck` | the zero page lists of the Commodore targets (C64, C128, VIC-20, Plus/4, PET): each list is filled and compared after five seconds in VICE, for every `%zeropage` mode, and the interrupt handler in the ROM is followed for what it uses |
-| `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
-| `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |
-| `make z80bench` | the time and size of a benchmark for CP/M, against `prog8c-llvm`'s build |
-| `make irroundtrip` | a program built from the IR file that `p8c -ir` wrote is the same bytes as from its source |
-| `tools/benchmega65.sh` | loops of long, word and byte arithmetic on the MEGA65 as 6502 code and as 45GS02 code |
-| `make qemucmpir` | the same programs built from p8p8's IR by `prog8c-llvm`'s 68000 back end (`-codegen upstream`) |
-| `make qemucmp`, `make amigacmp`, `make amigacmp500` | programs built for qemu68k, the Amiga 1200 and the Amiga 500 by both compilers print the same in QEMU and in vamos |
-| `make stfloat`, `make amigafloat500` | the 68000 machines' float routines: some 17000 operations with random operands against Python's arithmetic, bit for bit, in Hatari; and the programs with floats built for the Amiga 500 print in vamos what they print on the host, to six digits |
-| `make stcmp`, `make stscreen`, `make stargs` | the Atari ST: programs built for `atarist` print in Hatari what they print on the host (`ST_TOS` names a TOS image, without it Hatari's EmuTOS runs; a program that Hatari's 68000 stops for a word at an odd address is counted apart), and the text screen in the three resolutions, read back from the screen's memory; `diskio` (a test of its own among the programs) and the command line |
-| `make genesiscmp`, `make genesissound` | the Sega Genesis: programs built for `genesis` print in MAME what they print on the host (no ROM file needed), and the sound test's tones are in MAME's recording |
-| `make maccmp` | the Macintosh Plus: programs built for `macplus` print in MAME what they print on the host (`MAC_ROMS` names MAME's ROM directory, `MAC_SYSTEM` a system disk of 800 KB; `tests/macrun.sh` says how it is done) |
-| `tools/bench68k.sh` | how long small benchmarks take on an Amiga 500 in Copperline, from both compilers |
-| `tools/bench65.sh` | the same benchmarks on a Commander X16 (`x16emu -c816`), from the reference compiler and from p8p8 for the 65C02 and the 65816 |
-| `tools/benchx16.sh` | upstream's benchmark program (ten workloads) on a Commander X16, built by the reference compiler and by p8p8 for the 65C02 and the 65816 |
-| `tools/kttests.py` | the Prog8 programs inside upstream's Kotlin unit tests (`PROG8_SRC` names the checkout), compiled by the reference compiler and by p8p8: where one accepts what the other rejects |
-| `tools/benchp8vi.sh` | the same for one command of a real program, the editor [p8vi](https://github.com/retrodores/p8vi), which it clones; needs a Kickstart 1.3 ROM (`COPPERCMP_ROM`) |
-| `make coppercmp`, `make amigacmpfloat` | upstream's Amiga examples show the same screen from both compilers in the Copperline emulator; the float program prints the same on an Amiga 1200 with an FPU |
-| `make gfxcmp` | programs built by both compilers draw the same in x16emu |
-| `make programs`, `make roundtrip`, `make corpus` | the front end over the whole reference material |
-| `make upstreamcheck` | not a test: what changed in Prog8 since the commit p8p8 follows, sorted by what it means here ([docs/UPSTREAM.md](docs/UPSTREAM.md)) |
-
-Set `EMUCMP_CODEGEN=own`, `GFXCMP_CODEGEN=own` or `BUILDALL_CODEGEN=own` to
-run those suites with p8p8's own 6502 code generator.
-
-### Layout
-
-| Path | What is there |
-|---|---|
-| `src/` | the compiler |
-| `lib/` | the library programs are built with (a submodule) |
-| `seed/` | the compiler's own earlier output, which it is built from |
-| `runtime/` | support code that some programs are built with |
-| `tests/` | test programs, scripts and expected output |
-| `docs/` | the differences from `prog8c`, the guide to overlays, the design, a tour of the internals, and the description of target files and the library |
-| `tools/` | helper scripts for the tests |
+The tests, which suite to run after which change, and the layout of the
+repository are in the repository's
+[docs/DEVELOPMENT.md](https://github.com/gillham/p8p8/blob/main/docs/DEVELOPMENT.md).  Nothing there is needed to
+compile programs with p8c.
 
 ## Licence and credits
 

@@ -198,7 +198,7 @@ install: $(P8P8)
 	@# insides, DESIGN, INTERNALS and UPSTREAM, stay in the repository)
 	rm -rf $(DOCDIR)
 	$(MD) $(DOCDIR)/docs $(DOCDIR)/lib/docs
-	cp README.md CHANGELOG.md $(DOCDIR)/
+	cp README.md CHANGELOG.md LICENSE $(DOCDIR)/
 	cp $(USERDOCS) $(DOCDIR)/docs/
 	@if ls $(LIB)/docs/*.md > /dev/null 2>&1; then cp $(LIB)/docs/*.md $(DOCDIR)/lib/docs/; fi
 	@echo "installed $(DOCDIR)"

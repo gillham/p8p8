@@ -514,6 +514,12 @@ main {
         out.puts("This software is licensed under the GNU GPL 3.0, see https://www.gnu.org/licenses/gpl.html")
         out.nl()
         prepare_library()
+        ^^ubyte docs = documents()
+        if docs != 0 {
+            out.puts("documents: ")
+            out.puts(docs)
+            out.nl()
+        }
         out.puts("library: ")
         out.puts(lib_root)
         out.nl()
@@ -683,6 +689,20 @@ main {
 
     ; the library directory at this place from the compiler's own directory, or 0
     sub library_beside(str place) -> ^^ubyte {
+        return beside(place, "/prog8lib/prog8_lib.p8")
+    }
+
+    ; The documents for writing programs, where they are found from where the compiler
+    ; is: ../share/doc/p8p8 (installed), ../.. (built in its repository); 0 when not.
+    sub documents() -> ^^ubyte {
+        ^^ubyte found = beside("/../share/doc/p8p8", "/docs/OVERLAYS.md")
+        if found == 0
+            found = beside("/../..", "/docs/OVERLAYS.md")
+        return found
+    }
+
+    ; the directory `place` from the compiler's own, when the file `probe` is in it
+    sub beside(str place, str probe) -> ^^ubyte {
         ^^ubyte prog = program_path()
         long cut = -1
         long i = 0
@@ -697,7 +717,7 @@ main {
         buf.add_bytes(pb, prog, cut)
         buf.add_str(pb, place)
         long keep = pb.len
-        buf.add_str(pb, "/prog8lib/prog8_lib.p8")
+        buf.add_str(pb, probe)
         buf.add_byte(pb, 0)
         if io_platform.file_size(pb.data) < 0
             return 0
@@ -888,6 +908,12 @@ main {
         out.nl()
         out.puts("  -h, -help      this text")
         out.nl()
+        ^^ubyte docs = documents()
+        if docs != 0 {
+            out.puts("documents (the README, overlays, target files, the machines' pages and SDK references): ")
+            out.puts(docs)
+            out.nl()
+        }
         out.exit(usage_status)
     }
 

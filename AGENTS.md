@@ -9,7 +9,10 @@ Read `README.md` for what the compiler does and `docs/DESIGN.md` for how it
 is put together (`docs/INTERNALS.md` is the long tour, with listings and
 measurements of the commit it names: when you change what it shows, bring it
 up to date or say that it is behind).  `docs/TARGETS.md` describes target files and where the
-library is found.  If `notes/PLAN.md` exists (it is private and not part of
+library is found.  `docs/DEVELOPMENT.md` has the tests and the repository's layout;
+`make install` installs the documents for writing programs (`USERDOCS` in the
+Makefile), so a new such page goes into that list, and a link from one of them to
+a page that is not installed is written as the repository's URL.  If `notes/PLAN.md` exists (it is private and not part of
 the repository), it is the log of the work: every decision, with what was
 tried and dropped.
 

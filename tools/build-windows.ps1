@@ -79,7 +79,7 @@ if ($Dist) {
     Copy-Item "runtime\windows-console.c", "runtime\hosted-keys.c", "runtime\mos-c64-support.c" "$root\lib\p8p8\runtime\"
     Copy-Item "README.md", "CHANGELOG.md", "LICENSE" "$root\"
     # the documents for writing programs, as make install lays them out
-    Copy-Item "README.md", "CHANGELOG.md" "$doc\"
+    Copy-Item "README.md", "CHANGELOG.md", "LICENSE" "$doc\"
     foreach ($name in "TARGETS", "DIFFERENCES", "OVERLAYS", "GENESIS", "HATARI", "MACPLUS", "NES", "SNES") {
         Copy-Item "docs\$name.md" "$doc\docs\"
     }
