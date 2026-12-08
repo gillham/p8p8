@@ -4,6 +4,18 @@
 
 ### Fixed
 
+- MEGA65: a program started from BASIC with `LOAD` and `RUN` gave its files
+  names of question marks, and could not rename or find them.  The KERNAL
+  reads a file's name from the bank in `$bd`, which its SETNAM does not set
+  and BASIC 65's `LOAD` leaves at 1; a program's names are in bank 0.  (Not
+  seen before: xmega65's `-prg` and `RUN"*"` leave 0 there.)  The start-up
+  code now calls SETBNK(0, 0), and `cbm.SETNAM` sets the names' bank to 0 at
+  every call, so that a program which chooses another bank for its data
+  still names its files.  `cbm.SETBNK` is new in the MEGA65's `syslib`.
+  `make m65lib` has a program started by `LOAD` on a disk image, with the
+  disk's directory after it.
+- MEGA65: a program's overlays are read from the device that was used last
+  (`$ba`), not from 8 in every case, and with the name's bank set.
 - Commander X16: the loader of a program with overlays read `name.non` from
   device 8 whatever it was loaded from itself.  It now reads it from the
   ROM's current device (`$0292`, which LOAD has just set), and from 8 only

@@ -164,3 +164,19 @@ TEXT AGAIN
 == tiles (6502)
 2 0 1 20 240 32 34 32
 TEXT AGAIN
+== names, started by LOAD (45gs02)
+TRUE TRUE FALSE
+TRUE
+0 "start           " p8 3d
+6    "names"            prg
+1    "third.txt"        prg
+1    "second.bin"       prg
+1    "fourth.bin"       prg
+== names, started by LOAD (6502)
+TRUE TRUE FALSE
+TRUE
+0 "start           " p8 3d
+6    "names"            prg
+1    "third.txt"        prg
+1    "second.bin"       prg
+1    "fourth.bin"       prg
