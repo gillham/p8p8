@@ -114,7 +114,16 @@
   a kept region that the next program finds.  `xrects`: a stack of
   rectangles of main memory (the screen under a menu), saved and put back
   where they came from.
-- `%import xmem` (and `xstream`, `xrects`) on every other machine: the same
+- Commander X16: `xmem` on the banked RAM, with the same regions, catalog
+  and containers as on the REU; the area starts behind the program's
+  overlay banks.  `xmem.ALWAYS` (the machine always has the memory) and
+  `xmem.MAPPED` with `xmem.map()` (it can be used in place) say what is
+  different.
+- `xpages`: a cache of pages in a region, after the page store of the p8vi
+  editor: `map(page)` gives a page's bytes, `changed()` and `sync()` write
+  back.  Up to four slots in main memory where the memory is copied (the
+  REU), none and no copying where it is mapped (the X16).
+- `%import xmem` (and `xstream`, `xrects`, `xpages`) on every other machine: the same
   routines with nothing behind them, `xmem.AVAILABLE` false, so that code
   shared between machines is written once and the part for extended memory
   is left out where there is none.

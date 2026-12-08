@@ -10,7 +10,14 @@ library's documents are right: the routine for a kept region's length is
 the catalog (entry 0) is not written yet (step 4).  Also built, after the
 first libraries tried it: `xmem` on every other machine as a module that
 says no, and `xmem.OVERLAYS`, a constant for "this program needs the REU
-anyway" (the compiler's `p8c_build.OVERLAYS`).  This page is for working on the
+anyway" (the compiler's `p8c_build.OVERLAYS`).  And of step 5: `xmem` is
+split into the part that every machine shares (`lib/common/shared_xmem.p8`:
+catalog, regions) and a device module for each machine (`xmem_device`,
+block `xdev`: finding the memory, the copies, where the area starts, what
+lies before the scratch regions, the words of `require()`); the REU is one
+device and the Commander X16's banked RAM another.  The cache of pages
+(`xpages`) is built, after the editor's `pagemem`: slots where memory is
+copied, in place where it is mapped.  This page is for working on the
 compiler and its library and is not installed.
 
 ## Why
@@ -241,4 +248,8 @@ user like any other: it reserves a region and counts its banks from there.
    places before it reads the file.  That also notices an REU that
    something else wrote into, which an entry would not, and needs no
    catalog.  Entry 0 is still not written.
-5. The X16 and the MEGA65 behind the same interface; the VDC.
+5. The X16 and the MEGA65 behind the same interface; the VDC.  *The X16 is
+   done.*  Still to come, each a device module after what the editor
+   (p8vi) does on that machine: the MEGA65's attic RAM (DMA), the C128's
+   RAM bank 1, the Atari 130XE's banks, the Apple II's auxiliary memory,
+   the TRS-80 Model 4's second 64 KB.

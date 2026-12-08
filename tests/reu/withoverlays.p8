@@ -20,14 +20,14 @@ main {
         ubyte i
         for i in 0 to 15
             data[i] = i + 100
-        reu.stash(&data, region, 16)
+        xmem.stash(&data, region, 16)
         txt.spc()
         txt.print_ub(first.one(4))              ; the overlays are read now
         txt.spc()
         txt.print_ub(second.two(4))
         for i in 0 to 15
             data[i] = 0
-        reu.fetch(&data, region, 16)
+        xmem.fetch(&data, region, 16)
         txt.spc()
         txt.print_ub(data[15])
         txt.spc()

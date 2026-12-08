@@ -10,18 +10,20 @@
 # 0 and where it starts at $080000; and leave.p8, whose REU VICE writes to a file that
 # tools/reucat.py reads; and containers.p8, the stream and the stack of rectangles.
 #
-# none.p8 is for a machine without extended memory (the X16 for now, in x16emu).
+# pages.p8 is the cache of pages.  The X16 runs the same modules on its banked RAM, in
+# x16emu.  none.p8 is for a machine without extended memory (the PET, in xpet).
 #
-# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc, x128 and x16emu in the path)
+# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc, x128, xpet and x16emu in the path)
 p8c=${1:-build/llvm64/p8c}
 lib=${P8P8_LIB:-lib}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_reu.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
+screen_range="0400 07e7"     # where the machine's screen is (the PET's: 8000 83e7)
 run() {     # run <emulator> <directory> <name> [options of the emulator]
     emulator_name=$1; dir=$2; name=$3; shift 3
     address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$dir/$name.vice-mon-list")
-    printf 'break %s\ncommand 1 "bsave \\"screen.bin\\" 0 0400 07e7"\n' "$address" > "$dir/mon.txt"
+    printf 'break %s\ncommand 1 "bsave \\"screen.bin\\" 0 %s"\n' "$address" "$screen_range" > "$dir/mon.txt"
     rm -f "$dir/screen.bin"
     (cd "$dir" && exec $emulator_name -console -warp "$@" -limitcycles 900000000 -moncommands mon.txt \
         -autostartprgmode 1 -autostart $name.prg > vice.log 2>&1 < /dev/null) &
@@ -41,7 +43,7 @@ for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
     if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
                         'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
-                        'FULL', 'STREAM', 'RECTS', 'BUILD', '?')) or (line and line[0].isdigit()):
+                        'FULL', 'STREAM', 'RECTS', 'BUILD', 'PAGES', 'NONE', 'NO EXT', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }
@@ -140,18 +142,38 @@ python3 -c "
 import sys
 d = bytearray(open(sys.argv[1], 'rb').read()); d[0x1005] ^= 0xff; open(sys.argv[2], 'wb').write(d)" "$work/again/reu.img" "$work/again/bad.img"
 again bad.img "$work/again/empty"
-# a machine without extended memory: the same modules, with nothing behind them
+# pages: more than there are slots, on the REU
+mkdir -p "$work/pages"
+"$p8c" -lib "$lib" -target c64 -out "$work/pages" tests/reu/pages.p8 || exit 1
+echo "-- pages, c64, 512 KB"
+run x64sc "$work/pages" pages -reu -reusize 512
+# the Commander X16: the same modules on its banked RAM (regions, the containers, pages
+# in place, and regions beside overlays, which are banks of their own)
+x16() {         # x16 <name>
+    mkdir -p "$work/x16"
+    "$p8c" -lib "$lib" -target cx16 -out "$work/x16" tests/reu/$1.p8 2> /dev/null || exit 1
+    echo "-- $1, cx16"
+    (cd "$work/x16" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -prg $1.prg -run -warp -echo iso > screen.txt 2>&1 < /dev/null) &
+    emulator=$!
+    n=0
+    while [ $n -lt 10 ]; do n=$((n + 1)); /bin/sleep 1; done
+    pkill -P $emulator 2> /dev/null
+    kill $emulator 2> /dev/null
+    wait $emulator 2> /dev/null
+    tr -d '\000\r' < "$work/x16/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' | sed 's/ *$//' \
+        | grep -a -E '^(XMEM|SCRATCH|KEPT|NEXT|TOO MUCH|THE BANKED|RELEASED|STREAM|RECTS|PAGES|WITH|DONE)'
+}
+x16 xregions
+x16 containers
+x16 pages
+x16 withoverlays
+# a machine without extended memory (the PET): the same modules, with nothing behind them
 mkdir -p "$work/none"
-"$p8c" -lib "$lib" -target cx16 -out "$work/none" tests/reu/none.p8 || exit 1
-echo "-- none, cx16"
-(cd "$work/none" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -prg none.prg -run -warp -echo iso > screen.txt 2>&1 < /dev/null) &
-emulator=$!
-n=0
-while [ $n -lt 8 ]; do n=$((n + 1)); /bin/sleep 1; done
-pkill -P $emulator 2> /dev/null
-kill $emulator 2> /dev/null
-wait $emulator 2> /dev/null
-tr -d '\000\r' < "$work/none/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' | grep -a '^NO'
+"$p8c" -lib "$lib" -target pet32 -out "$work/none" tests/reu/none.p8 || exit 1
+echo "-- none, pet32"
+screen_range="8000 83e7"
+run xpet "$work/none" none -model 4032
+screen_range="0400 07e7"
 # the REU's image, read on the host (the emulator writes it when it ends by itself)
 mkdir -p "$work/leave"
 "$p8c" -lib "$lib" -target c64 -out "$work/leave" tests/reu/leave.p8 || exit 1
