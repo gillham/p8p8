@@ -900,7 +900,31 @@ that overlay's, and a call from there into another overlay brings it back.
 There is no loader: `name.prg` is the main program, and the first call
 into an overlay reads `name.non` (the overlays only) from the disk the
 program came from and puts each overlay into the REU, overlay n at
-(n - 1) * $1000.  The generator gives the support file a table of the
+`base` + n * $1000.  The first $1000 bytes from `base` are a catalog of who
+has what in the REU, which the library's `xmem` module keeps for the
+program, its libraries and whatever ran before; the overlays' own code only
+looks for it.  `base` is 0 or $080000: with the target file's
+`overlay_store = auto` the support code finds it when the program runs
+(`find_base`: at a catalog if there is one, else $080000 on an REU of 2 MB
+or more, which leaves the first 512 KB to programs that know no more), and
+it does not load over data that the catalog says are kept.  Every transfer
+sets all of the REU's registers with interrupts off.  The generator defines
+`p8_overlay_count` (the highest overlay's number; 0 in a program without
+overlays, for every target with `overlay_support`), which is how the
+library knows where the overlays end.  [XMEM-DESIGN.md](XMEM-DESIGN.md) has
+the whole of it.
+
+**A constant that the compiler sets.**  Whether a program has overlays is
+known as soon as it is parsed.  `main.build_constants()` runs between
+reading the program and building the symbol table: when any module, block
+or subroutine has `%overlay`, the target has overlays and `-nooverlays` was
+not given, it sets the initialiser of `const bool OVERLAYS` in the block
+`p8c_build` (the library's module of that name, which declares it false)
+to true.  From there it is a constant like any other and folds.  It is a
+bool and not the number of overlays because an overlay's number can itself
+be a constant, known only after folding.
+
+The generator gives the support file a table of the
 overlays' sizes (`p8_overlay_sizes`, from labels the assembler works out),
 so that a fetch moves the overlay's bytes and not the window's: two
 overlays in turn, 4,000 calls, take 72 jiffies on a C64 where whole windows

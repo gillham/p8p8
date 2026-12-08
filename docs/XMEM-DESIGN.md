@@ -7,7 +7,10 @@ the compiler's part and `tools/reucat.py`; `make reucheck` runs them.  The
 rest is a proposal.  Where what was built differs from the text below, the
 library's documents are right: the routine for a kept region's length is
 `xmem.set_used`, a failed reservation returns 0, and the overlays' entry in
-the catalog (entry 0) is not written yet (step 4).  This page is for working on the
+the catalog (entry 0) is not written yet (step 4).  Also built, after the
+first libraries tried it: `xmem` on every other machine as a module that
+says no, and `xmem.OVERLAYS`, a constant for "this program needs the REU
+anyway" (the compiler's `p8c_build.OVERLAYS`).  This page is for working on the
 compiler and its library and is not installed.
 
 ## Why

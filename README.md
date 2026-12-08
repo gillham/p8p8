@@ -234,7 +234,8 @@ this file, the licence and the list of changes, `docs/` (target
 files, the differences from `prog8c`, overlays, and a page for each of the
 Atari ST, the Macintosh, the NES, the SNES and the Genesis) and `lib/docs/`
 (the library's references for the GameTank, the MEGA65, the NES, the SNES,
-the Genesis and the host as a machine for games).  The documents about the
+the Genesis, the host as a machine for games, and the REU of the C64 and
+the C128).  The documents about the
 compiler's insides and about working on it are in the repository only, and
 links to them lead there.
 
@@ -344,6 +345,13 @@ is p8p8's own; [docs/OVERLAYS.md](docs/OVERLAYS.md) is the guide.  A program
 (or a library) can ask at compile time whether it has overlays: the
 constant `p8c_build.OVERLAYS`, which the compiler sets (`%import p8c_build`;
 p8p8's own too).
+
+On the C64 and the C128 the overlays are in a RAM Expansion Unit, and so
+may be much else: the library's `reu` module copies to and from it, and
+`xmem` gives out regions of it by name, so that the overlays, a program's
+libraries and what an earlier program left there do not overwrite each
+other ([lib/docs/reu.md](lib/docs/reu.md),
+[lib/docs/xmem.md](lib/docs/xmem.md)).
 
 `-cpu 65816` writes code for that CPU on any 6502 machine (`-target cx16
 -cpu 65816`, for a Commander X16 that has one; `-target c64 -cpu 65816` for
