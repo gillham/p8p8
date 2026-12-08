@@ -340,7 +340,10 @@ A program can have parts of its code outside main memory: a block with
 Expansion Unit of a C64 or C128, in a MEGA65's memory beyond 64 KB, or (with
 the bank's number) in a bank of a GameTank cartridge.  `p8c` writes the
 calls and two files that belong together, `name.prg` and `name.non`.  That
-is p8p8's own; [docs/OVERLAYS.md](docs/OVERLAYS.md) is the guide.
+is p8p8's own; [docs/OVERLAYS.md](docs/OVERLAYS.md) is the guide.  A program
+(or a library) can ask at compile time whether it has overlays: the
+constant `p8c_build.OVERLAYS`, which the compiler sets (`%import p8c_build`;
+p8p8's own too).
 
 `-cpu 65816` writes code for that CPU on any 6502 machine (`-target cx16
 -cpu 65816`, for a Commander X16 that has one; `-target c64 -cpu 65816` for

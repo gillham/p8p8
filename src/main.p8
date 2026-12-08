@@ -917,6 +917,61 @@ main {
         out.exit(usage_status)
     }
 
+    ; What the compiler knows of the build, for the program to ask: the library's module
+    ; p8c_build declares constants that are given their values here, before anything is
+    ; looked up or folded.  (p8p8's own; the reference compiler has no such thing.)
+    ;       p8c_build.OVERLAYS      the program has code in overlays (%overlay, on a
+    ;                               machine that has them, and not -nooverlays)
+    sub build_constants() {
+        bool overlays = false
+        if not gen6502.overlays_off and (target.text("overlay_thunk") != 0 or target.text("overlay_call") != 0) {
+            ^^importer.Module m = importer.modules
+            while m != 0 {
+                if has_overlay_directive(m.tree.a)
+                    overlays = true
+                m = m.next
+            }
+        }
+        m = importer.modules
+        while m != 0 {
+            ^^ast.Node b = m.tree.a
+            while b != 0 {
+                if b.kind == ast.N_BLOCK and b.name != 0 and strings.compare(b.name, "p8c_build") == 0 {
+                    ^^ast.Node d = b.a
+                    while d != 0 {
+                        if d.kind == ast.N_VARDECL and d.op == token.T_KW_CONST and d.b != 0 and d.b.kind == ast.N_BOOL
+                           and d.c != 0 and d.c.name != 0 and strings.compare(d.c.name, "OVERLAYS") == 0 {
+                            d.b.value = 0
+                            if overlays
+                                d.b.value = 1
+                        }
+                        d = d.next
+                    }
+                }
+                b = b.next
+            }
+            m = m.next
+        }
+    }
+
+    ; is there %overlay in these statements, or in a block or a subroutine among them?
+    sub has_overlay_directive(^^ast.Node n) -> bool {
+        while n != 0 {
+            if n.kind == ast.N_DIRECTIVE and n.name != 0 and strings.compare(n.name, "overlay") == 0
+                return true
+            if n.kind == ast.N_BLOCK {
+                if has_overlay_directive(n.a)
+                    return true
+            }
+            else if n.kind == ast.N_SUB {
+                if has_overlay_directive(n.c)
+                    return true
+            }
+            n = n.next
+        }
+        return false
+    }
+
     sub compile_file(str path) {
         if opt_tokens or opt_print or opt_parse {
             ; single-file modes: no imports
@@ -1231,6 +1286,7 @@ main {
             importer.list_modules()
         if diag.errors > 0
             out.exit(1)
+        build_constants()
         crumb.at("building the symbol table")
         symtab.build()
         if opt_symbols

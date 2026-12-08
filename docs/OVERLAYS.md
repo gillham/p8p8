@@ -374,6 +374,12 @@ place, that is the area.  The target file's `overlay_store` says `auto`
 for this; `0` or `$080000` there fixes the place (and saves the code that
 looks, some 150 bytes).
 
+A library can know when it is compiled that the program has overlays, and
+so needs the REU anyway: `xmem.OVERLAYS` is a constant that is `true` then
+(and `p8c_build.OVERLAYS` on any machine).  That is the moment for it to
+keep its own things in the REU too, without making a program need one that
+did not before; `lib/docs/xmem.md` shows how.
+
 When data that some program asked to be kept reach down to where the
 overlays would go, the program stops at its first call into an overlay
 and says so; nothing is overwritten.

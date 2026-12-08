@@ -105,6 +105,13 @@
   routines with nothing behind them, `xmem.AVAILABLE` false, so that code
   shared between machines is written once and the part for extended memory
   is left out where there is none.
+- `p8c_build.OVERLAYS` (`%import p8c_build`): a constant that the compiler
+  sets, `true` in a program with code in overlays.  `xmem.OVERLAYS` is the
+  same where the overlays are in the REU.  A library can make it its
+  default for keeping its own data there (`const bool USE_XMEM =
+  xmem.OVERLAYS`): a program that needs the REU anyway gets that, and a
+  program without overlays has nothing of `xmem` in it (the test program:
+  4,196 bytes with overlays, 399 with `-nooverlays`).  p8p8's own.
 
 - `make install` and the release archives put the documents for writing
   programs in `share/doc/p8p8`: the README, this list, the pages on target

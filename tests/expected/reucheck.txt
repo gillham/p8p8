@@ -215,6 +215,12 @@ KEPT FALSE TRUE 0:100 3 198
 RECTS TRUE 2 3 2 2 1 1 FALSE
 RECTS FULL TRUE FALSE 0
 DONE
+-- buildconst, c64, with overlays
+BUILD TRUE TRUE TRUE 5
+xmem is in the program
+-- buildconst, c64, -nooverlays, no REU
+BUILD FALSE FALSE PLAIN 5
+xmem is not in the program
 -- none, cx16
 NONE FALSE FALSE FALSE FALSE FALSE FALSE FALSE 0
 NO EXTENDED MEMORY ON THIS MACHINE

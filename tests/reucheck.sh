@@ -41,7 +41,7 @@ for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
     if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
                         'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
-                        'FULL', 'STREAM', 'RECTS', '?')) or (line and line[0].isdigit()):
+                        'FULL', 'STREAM', 'RECTS', 'BUILD', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }
@@ -92,6 +92,17 @@ for size in 512 2048; do
 done
 echo "-- containers, c128, 512 KB"
 run x128 "$work/containers128" containers -reu -reusize 512
+# the constant for "the program has overlays": with overlays xmem is used, with
+# -nooverlays nothing of it is in the program (the assembly does not name reserve)
+mkdir -p "$work/build1" "$work/build2"
+"$p8c" -lib "$lib" -target c64 -out "$work/build1" tests/reu/buildconst.p8 || exit 1
+"$p8c" -lib "$lib" -target c64 -nooverlays -out "$work/build2" tests/reu/buildconst.p8 || exit 1
+echo "-- buildconst, c64, with overlays"
+run x64sc "$work/build1" buildconst -reu -reusize 512 -devicebackend8 1 -fs8 "$work/build1" +drive8truedrive -trapdevice8
+grep -q p8s_reserve "$work/build1/buildconst.asm" && echo "xmem is in the program"
+echo "-- buildconst, c64, -nooverlays, no REU"
+run x64sc "$work/build2" buildconst +reu
+grep -q p8s_reserve "$work/build2/buildconst.asm" || echo "xmem is not in the program"
 # a machine without extended memory: the same modules, with nothing behind them
 mkdir -p "$work/none"
 "$p8c" -lib "$lib" -target cx16 -out "$work/none" tests/reu/none.p8 || exit 1

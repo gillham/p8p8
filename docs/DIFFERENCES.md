@@ -308,6 +308,14 @@ overlap; one block stays inside a 64 KB bank.
 
 ## Things p8p8 has that upstream does not
 
+- A constant that the compiler sets: `p8c_build.OVERLAYS` (`%import
+  p8c_build`) is `true` in a program that has code in overlays (`%overlay`
+  on a machine that has them, not with `-nooverlays`) and `false`
+  otherwise.  It is a constant, so what it excludes is not in the program.
+  The module is in p8p8's library and declares it `false`, which is what
+  another compiler makes of it.  `xmem.OVERLAYS` is the same for the
+  machines where the overlays are in memory that the `xmem` module gives
+  out (the C64 and the C128, in the REU).
 - A target file can say that the program file is the image of a whole
   cartridge (`image_size`, `image_ext`).  The GameTank's does: `p8c` writes
   a 2 MB `name.gtr` with the program at its end, where `prog8c` writes the
