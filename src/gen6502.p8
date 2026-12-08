@@ -2753,6 +2753,14 @@ gen6502 {
         raw("")
     }
 
+    ; is this the routine that runs a subroutine's defers?  (It is declared inside the
+    ; subroutine, and sys.exit's code in the main program calls it: the one subroutine
+    ; inside another that needs a way in.)
+    sub defer_handler(^^ubyte name) -> bool {
+        long n = buf.cstr_len(name)
+        return n > 20 and buf.bytes_equal(name + n - 20, ".prog8_invoke_defers", 20)
+    }
+
     ; the thunks of one kind: for calls from the main program, or (cross) from another
     ; overlay where the target has other code for that
     sub thunks_of_kind(bool cross) {
@@ -2768,7 +2776,7 @@ gen6502 {
         while bl != 0 {
             ^^ir.Sub s = bl.subs
             while s != 0 {
-                if s.overlay != 0 and parent_of(bl, s) == 0 and not (s.is_asm and s.is_inline) {
+                if s.overlay != 0 and (parent_of(bl, s) == 0 or defer_handler(s.name)) and not (s.is_asm and s.is_inline) {
                     ; (a subroutine in assembly may take and give anything, flags too)
                     ^^ubyte template = fast
                     if s.is_asm
@@ -2851,7 +2859,7 @@ gen6502 {
             }
             raw("p8_overlay_file  .macro")
             put("    .byte  ")
-            petscii_name(w(), prog.name)
+            petscii_name(w(), file_name())
             raw("")
             raw("    .endm")
             put("    .include \"")
@@ -2860,6 +2868,15 @@ gen6502 {
         }
         raw("p8ov_support_end:")
         raw("")
+    }
+
+    ; The name the program's files are written with: the source's, or the one that -o gave.
+    ; (What the program asks its machine for has to be the file that was written.)
+    ^^ubyte out_name = 0
+    sub file_name() -> ^^ubyte {
+        if out_name != 0
+            return out_name
+        return prog.name
     }
 
     ; "name.non" as the bytes a Commodore DOS takes for it, for .byte: small letters are

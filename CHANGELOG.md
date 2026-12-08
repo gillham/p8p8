@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- Overlays with `-o`: a program built with `-o build/other.prg` wrote
+  `other.non` but asked its machine for the source's name (`game.non`), and
+  stopped with "?cannot load the program's overlays" (C64, C128, MEGA65;
+  on the Model 4 the same with `/OV1` and `/OV2`).  It now asks for the
+  file that was written.
+- `defer` in a subroutine of an overlay did not build ("not defined
+  symbol p8ovt_..._prog8_invoke_defers"): the routine that runs a
+  subroutine's defers at `sys.exit` is called from the main program and had
+  no way into the overlay.  `tests/overlay/defers.p8` runs in
+  `make overlaycheck` on the X16, the C64, the C128 and the MEGA65, built
+  under another name with `-o`.
 - MEGA65: a program started from BASIC with `LOAD` and `RUN` gave its files
   names of question marks, and could not rename or find them.  The KERNAL
   reads a file's name from the bank in `$bd`, which its SETNAM does not set

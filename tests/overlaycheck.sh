@@ -6,6 +6,8 @@
 # the overlays are in a RAM Expansion Unit (x64sc and x128 with one, the directory as
 # drive 8), and for the MEGA65, where they are in far memory (xmega65, the file on a
 # disk image).  overlays.p8 is also built for the PET, which has no overlays: one program.
+# defers.p8 is built with -o under another name (other.prg), so that it also shows that
+# the program asks for the file that was written.
 # The Makefile compares with tests/expected/overlaycheck.txt.
 #
 # Usage: tests/overlaycheck.sh <p8c>         (needs 64tass, x16emu, x64sc, x128, xmega65 and c1541 in the path)
@@ -16,13 +18,15 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_overlay.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 for cpu in 65c02 65816; do
-    for program in overlays banks words subs listed data named; do
+    for program in overlays banks words subs listed data named defers; do
         echo "-- $program, $cpu"
+        out=$program
+        [ $program = defers ] && out=other        # (-o: the files and what the program asks for)
         rm -rf "$work/$program"
         mkdir -p "$work/$program"
-        "$p8c" -lib "$lib" -target cx16 -cpu $cpu -out "$work/$program" tests/overlay/$program.p8 || exit 1
+        "$p8c" -lib "$lib" -target cx16 -cpu $cpu -o "$work/$program/$out.prg" tests/overlay/$program.p8 || exit 1
         ls "$work/$program" | grep -E '\.(prg|non)$'
-        (cd "$work/$program" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -c816 -prg $program.prg -run -warp -echo iso \
+        (cd "$work/$program" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -c816 -prg $out.prg -run -warp -echo iso \
             > screen.txt 2>&1 < /dev/null) &
         emulator=$!
         n=0
@@ -38,17 +42,19 @@ done
 for machine in c64 c128; do
     emulator_name=x64sc
     [ $machine = c128 ] && emulator_name=x128
-    for program in overlays words subs listed data named; do
+    for program in overlays words subs listed data named defers; do
         echo "-- $program, $machine with an REU"
+        out=$program
+        [ $program = defers ] && out=other        # (-o: the files and what the program asks for)
         rm -rf "$work/$program"
         mkdir -p "$work/$program"
-        "$p8c" -lib "$lib" -target $machine -out "$work/$program" tests/overlay/$program.p8 || exit 1
+        "$p8c" -lib "$lib" -target $machine -o "$work/$program/$out.prg" tests/overlay/$program.p8 || exit 1
         ls "$work/$program" | grep -E '\.(prg|non)$'
-        address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$work/$program/$program.vice-mon-list")
+        address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$work/$program/$out.vice-mon-list")
         printf 'break %s\ncommand 1 "bsave \\"screen.bin\\" 0 0400 07e7"\n' "$address" > "$work/$program/mon.txt"
         (cd "$work/$program" && exec $emulator_name -console -warp -reu -reusize 512 -devicebackend8 1 -fs8 "$PWD" \
             +drive8truedrive -trapdevice8 -limitcycles 600000000 -moncommands mon.txt \
-            -autostartprgmode 1 -autostart $program.prg > vice.log 2>&1 < /dev/null) &
+            -autostartprgmode 1 -autostart $out.prg > vice.log 2>&1 < /dev/null) &
         emulator=$!
         n=0
         while [ $n -lt 60 ] && [ ! -s "$work/$program/screen.bin" ]; do n=$((n + 1)); /bin/sleep 1; done
@@ -63,21 +69,23 @@ if not os.path.exists(sys.argv[1]):
 data = open(sys.argv[1], 'rb').read()
 for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
-    if line and (line[0].isdigit() or line.startswith(('MAIN', 'HELLO', 'LISTED', 'DATA', 'NAMED', '?'))):
+    if line and (line[0].isdigit() or line.startswith(('MAIN', 'HELLO', 'LISTED', 'DATA', 'NAMED', 'DEFERRED', '?'))):
         print(line)
 PY
     done
 done
 # the MEGA65: overlays in memory beyond 64 KB, brought in by DMA; the file on a disk image
 for cpu in 45gs02 6502; do
-    for program in overlays words subs listed data named; do
+    for program in overlays words subs listed data named defers; do
         echo "-- $program, mega65, $cpu"
+        out=$program
+        [ $program = defers ] && out=other        # (-o: the files and what the program asks for)
         rm -rf "$work/$program"
         mkdir -p "$work/$program"
-        "$p8c" -lib "$lib" -target mega65 -cpu $cpu -out "$work/$program" tests/overlay/$program.p8 || exit 1
+        "$p8c" -lib "$lib" -target mega65 -cpu $cpu -o "$work/$program/$out.prg" tests/overlay/$program.p8 || exit 1
         ls "$work/$program" | grep -E '\.(prg|non)$'
-        (cd "$work/$program" && c1541 -format "overlays,p8" d81 disk.d81 -write $program.non $program.non > c1541.log 2>&1 \
-            && timeout 90 xmega65 -headless -sleepless -besure -8 disk.d81 -prg $program.prg -prgexit -dumpscreen screen.txt \
+        (cd "$work/$program" && c1541 -format "overlays,p8" d81 disk.d81 -write $out.non $out.non > c1541.log 2>&1 \
+            && timeout 90 xmega65 -headless -sleepless -besure -8 disk.d81 -prg $out.prg -prgexit -dumpscreen screen.txt \
             > run.log 2>&1 < /dev/null)
         sed -n '/ RUN:/,$p' "$work/$program/screen.txt" | grep '^[0-9MHLDN?]'
     done

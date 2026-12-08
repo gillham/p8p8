@@ -123,6 +123,12 @@ writes two files that belong together: `game.prg` and `game.non`.  Put both
 on the same disk or in the same directory and run `game.prg`.  (A cartridge
 is one file, and so is a ZX Spectrum's tape: see "The machines".)
 
+The program asks for `game.non` by that name, on the device it was loaded
+from.  The name is the one the files were written with: the source's, or
+with `-o build/other.prg` the files are `other.prg` and `other.non` and the
+program asks for `other.non`.  So `game.prg` may be renamed on the disk, but
+`game.non` may not: to have another name, build with `-o`.
+
 `-meminfo` prints what the main program and each overlay take and what is
 left, what is in an overlay that has more than one thing in it, and what
 the overlays cost in main memory:
@@ -329,12 +335,22 @@ banks: `%overlay 10` and `%overlay 11` leave banks 1 to 9 alone.  A program
 that keeps data in banks has to keep it out of the overlays' banks: nothing
 stops it from writing over its own code there.  `game.prg` is a small loader:
 it reads `game.non`, which has the main program and all overlays in it, and
-starts the program.  The banks above the last overlay are the program's.
+starts the program, from the device the loader itself was loaded from.  The
+banks above the last overlay are the program's.
 
 **C64 and C128.**  `game.prg` is the program itself.  The first time it
 calls into an overlay it reads `game.non` from the disk it was loaded from
 and puts the overlays into the REU; after that the disk is not needed.  The
-overlays take the REU from its start, $1000 bytes each; what the program
+overlays take the REU from its start, $1000 bytes each.  That first call
+takes as long as the drive needs for the file, read a byte at a time by the
+KERNAL (a 1541 without a fast loader manages some 400 bytes a second, so
+count on half a minute for 12 KB of overlays; the screen shows nothing
+meanwhile).  A program that would not have that pause in the middle of
+something calls any subroutine of an overlay first thing, after saying
+that it is loading.  The device is the one the program was loaded from
+(`$ba` as it is at that first call: a program that opens files on another
+device before it has called into an overlay had better make that call
+first).  Of the REU's $1000 bytes for each overlay the first belong to overlay 1; what the program
 keeps there itself belongs behind the last one.  The main program ends
 below the window: it has up to $c000 on the C64 and up to $b000 on the
 C128.
@@ -344,7 +360,8 @@ the REU from its start; a gap in the numbers is a gap there.
 
 **MEGA65.**  As on the C64, with the machine's own memory in place of an
 REU: `game.prg` is the program, and the first call into an overlay reads
-`game.non` from drive 8.  Nothing is banked or mapped, so the ROM is where
+`game.non` from the device that was used last (the one the program came
+from, unless it has used another since).  Nothing is banked or mapped, so the ROM is where
 it always is.  The main program has up to $a000.  The sixteen overlays
 are kept in the first 128 KB of the attic RAM ($8000000 to $801ffff); a
 program that keeps data of its own in the attic RAM starts above them.  A
@@ -496,6 +513,31 @@ the assembler ("overlay n is too large").
 
 ## What a call costs
 
+In short, for the C64, the C128 and the MEGA65, where an overlay is copied
+into the window:
+
+- One overlay is in the window at a time, and it stays there until a call
+  needs another.  A call from the main program into the overlay that is
+  there costs about a plain call more; a call into another one copies that
+  one in (4 KB by the REU, a few thousand cycles).  Nothing is copied back
+  after a call from the main program.
+- After a call from one overlay into another, the caller's overlay is
+  copied back, since the caller goes on running: two copies for the call.
+- So the grouping that matters: what calls each other often goes into one
+  overlay or into the main program, and a loop in the main program that
+  calls two overlays in turn copies one in at every call (the last column
+  of the table below).  Things that follow each other in time (the title,
+  the editor, the report) are what separate overlays are good for.
+- On the stack a call into an overlay takes three bytes more than a plain
+  call's two (the way in is itself called, and it keeps the number of the
+  overlay that was there); on the X16 two more, three from another overlay,
+  and a call out of an overlay into the main program two more there.  Code
+  in an overlay that calls itself is a plain call and costs nothing extra;
+  recursion that goes through another overlay at every level pays those
+  bytes and the copies each time.
+
+The details:
+
 Within an overlay: nothing more than any call.  From an overlay into the
 main program or the library: the same on the C64, the C128 and the MEGA65;
 on the X16 the bank changes hands on the way out and back, through a stub
@@ -548,8 +590,8 @@ timed.  A stub is six bytes, the routine 52.
 | "This program's overlay files (/OV1, /OV2) are not on the disks" (Model 4) | `NAME/OV1` and `NAME/OV2` are not on a disk beside `NAME/CMD`, or the program was started by the emulator from a file of the host |
 | "the main program and its variables reach the overlays' memory by ... bytes" when building (ZX Spectrum) | they have to end below $c000: move code into an overlay |
 | "this machine has no overlay 6" when building (ZX Spectrum) | its overlays are 1 to 5 |
-| `?cannot load the program's file` (X16) | the loader did not find `name.non` on drive 8 beside `name.prg` |
-| `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay |
+| `?cannot load the program's file` (X16) | the loader did not find `name.non` beside `name.prg`, on the device it was loaded from |
+| `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay.  The name is the one the build wrote (`-o other.prg` gives `other.non`): a `.non` file that was renamed afterwards is not found |
 | `?overlays need a ram expansion unit` (C64, C128) | no REU answers |
 | "overlay n is too large by ... bytes" when building | more code than the window holds |
 | "a subroutine in an overlay cannot be an interrupt handler" when building | its address is given to something with `irq` or `nmi` in its name |
@@ -559,7 +601,8 @@ timed.  A stub is six bytes, the routine 52.
 
 ## Trying it in an emulator
 
-The emulator has to find `name.non` as a file on drive 8.
+The emulator has to find `name.non` as a file on the drive the program is
+loaded from.
 
 ```
 cd build
@@ -590,7 +633,6 @@ and ENTER at the menu (the tape loader), then start the tape.
 - Library code in an overlay.
 - A check that the REU is large enough for the number of overlays (the
   MEGA65 has room for sixteen, and a higher number is an error).
-- Another drive than 8 on the X16 and the MEGA65.
 - Overlays in an IR file (`-ir` does not write the directive).
 - On the Z80, any machine but the Spectrum 128 and the Model 4;
   `-overlayinfo`.

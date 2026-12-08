@@ -28,6 +28,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, 65c02
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- overlays, 65816
 overlays.non
 overlays.prg
@@ -58,6 +63,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, 65816
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- overlays, c64 with an REU
 overlays.non
 overlays.prg
@@ -85,6 +95,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 200
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, c64 with an REU
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- overlays, c128 with an REU
 overlays.non
 overlays.prg
@@ -112,6 +127,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 200
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, c128 with an REU
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- overlays, mega65, 45gs02
 overlays.non
 overlays.prg
@@ -138,6 +158,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, mega65, 45gs02
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- overlays, mega65, 6502
 overlays.non
 overlays.prg
@@ -164,6 +189,11 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- defers, mega65, 6502
+other.non
+other.prg
+5 2 6 17
+DEFERRED 18
 -- cartridge, gametank: the banks of the cartridge
 cartridge.gtr
 2097152 bytes

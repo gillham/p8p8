@@ -1090,24 +1090,28 @@ genz80 {
 
     ; Where the overlays are files of their own (the target's overlay_files), the
     ; program's name for what loads them: in capitals, as the machine's DOS has it.
+    ^^ubyte out_name = 0            ; the name -o gave the program's files, if it did
     sub overlay_file_name() {
+        ^^ubyte fname = prog.name
+        if out_name != 0
+            fname = out_name
         long k = 0
-        bool good = prog.name[0] != 0
-        while prog.name[k] != 0 {
-            ubyte c = prog.name[k]
+        bool good = fname[0] != 0
+        while fname[k] != 0 {
+            ubyte c = fname[k]
             bool letter = (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z')
             if not letter and not (k != 0 and c >= '0' and c <= '9')
                 good = false
             k++
         }
         if not good or k > 8 {
-            error("with overlays in files of their own the program's name is a file name of the machine: a letter, then letters and digits, 8 at most", prog.name)
+            error("with overlays in files of their own the program's name is a file name of the machine: a letter, then letters and digits, 8 at most", fname)
             return
         }
         put("p8ov_name:  defm  \"")
         k = 0
-        while prog.name[k] != 0 {
-            c = prog.name[k]
+        while fname[k] != 0 {
+            c = fname[k]
             if c >= 'a' and c <= 'z'
                 c -= 32
             buf.add_byte(o, c)

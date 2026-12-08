@@ -1389,6 +1389,8 @@ main {
     sub code_from_ir(^^ir.Program p, ^^ubyte oname) {
         if out_name != 0
             oname = out_name
+        gen6502.out_name = out_name
+        genz80.out_name = out_name
         bool is_llvm = buf.bytes_equal(importer.family, "llvm", 4)
         irprune.asmsubs_kept = not opt_own or is_llvm
         ; (a Z80, 6809 or 8086 machine: a routine in assembly that nothing uses is left
