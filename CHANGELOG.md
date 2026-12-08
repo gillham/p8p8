@@ -4,6 +4,19 @@
 
 ### Changed
 
+- Overlays on the C64 and the C128 are read from the disk once, not at
+  every start: the REU keeps them while the machine is on, and a program
+  first looks whether its overlays are there (it compares a sum of their
+  bytes with the one the compiler made).  Then the file is not read and
+  need not be on the disk, also when the REU was started from an image
+  that has them.  A byte changed by something else is noticed and the file
+  read again.
+- `reu.stash_rect` and `reu.fetch_rect` copy a rectangle as one piece, with
+  only the main memory address and the length set for each row: 200
+  rectangles of 20 by 8 took 39 jiffies and take 16.  (A rectangle across
+  the end of a bank of the REU goes a row at a time, as before.)  The
+  module leaves no variables in a program that does not call it.
+
 - Overlays on the C64 and the C128 are at another place in the REU: behind
   a catalog of $1000 bytes, overlay n at n * $1000 (it was (n - 1) *
   $1000), and on an REU of 2 MB or more the whole area starts at $080000,

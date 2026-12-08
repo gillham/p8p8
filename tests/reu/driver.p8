@@ -125,6 +125,20 @@ main {
         txt.print_ub(@(corner + 2 * 40 + 4))
         txt.spc()
         txt.print_ub(@(corner + 5))             ; beside the rectangle: untouched
+        ; the same across the end of a bank of the REU
+        reu.stash_rect(corner, 5, 3, 40, $02fffa)
+        for row in 0 to 2 {
+            for column in 0 to 4
+                @(corner + row * $0028 + column) = 32
+        }
+        reu.fetch(&buffer, $030000, 9)          ; its last nine bytes are in the next bank
+        txt.spc()
+        txt.print_ub(buffer[8])
+        reu.fetch_rect(corner, 5, 3, 40, $02fffa)
+        txt.spc()
+        txt.print_ub(@(corner))
+        txt.spc()
+        txt.print_ub(@(corner + 2 * 40 + 4))
         for row in 0 to 2 {
             for column in 0 to 4
                 @(corner + row * $0028 + column) = 32

@@ -2796,6 +2796,30 @@ main {
         buf.add_byte(ov_file, ((value >> 8) & 255) as ubyte)
     }
 
+    ; An overlay's number and bytes into the number that stands for all of them: each
+    ; turns it left by a bit and is put into its low byte (what the target's code does
+    ; with the bytes it finds, overlay_reu.asm).
+    sub overlay_sum(uword id, ubyte n, ^^ubyte path) -> uword {
+        ^^ubyte data
+        long size
+        data, size = ov_read(path)
+        long skip = gen6502.overlay_start - (data[0] + (data[1] as long << 8)) + 2
+        if size <= skip
+            return id
+        id = overlay_step(id, n)
+        long k
+        for k in skip to size - 1
+            id = overlay_step(id, data[k])
+        return id
+    }
+
+    sub overlay_step(uword id, ubyte value) -> uword {
+        uword turned = id << 1
+        if id & $8000 != 0
+            turned |= 1
+        return turned ^ value
+    }
+
     sub overlay_build(^^ubyte name) {
         if ov_front == 0 {
             ov_front = buf.new(4096)
@@ -2806,17 +2830,28 @@ main {
         buf.clear(ov_front)
         buf.add_bytes(ov_front, cmd.data, cmd.len)
         ubyte n = gen6502.overlay_max
+        ; (a number made of the overlays' bytes, which the main program is assembled with:
+        ; a machine that keeps the overlays where they outlast the program can see
+        ; whether they are there already.  The overlays are assembled first for that.)
+        uword overlay_id = 0
         repeat {
             if n == 0 or gen6502.overlay_used(n) {
                 buf.clear(cmd)
                 buf.add_bytes(cmd, ov_front.data, ov_front.len)
                 buf.add_str(cmd, " -D prog8_overlay=")
                 buf.add_long(cmd, n)
+                buf.add_str(cmd, " -D p8_overlay_id=")
+                if n == 0
+                    buf.add_long(cmd, overlay_id)
+                else
+                    buf.add_byte(cmd, '0')
                 buf.add_str(cmd, " --output ")
                 add_output(name, ov_extension(".ov", n))
                 buf.add_byte(cmd, ' ')
                 add_output(name, ".asm")
                 run_cmd("building the program")
+                if n != 0 and target.image_size() == 0
+                    overlay_id = overlay_sum(overlay_id, n, ov_output(name, ov_extension(".ov", n)))
             }
             if n == 0
                 break

@@ -342,7 +342,13 @@ banks above the last overlay are the program's.
 calls into an overlay it reads `game.non` from the disk it was loaded from
 and puts the overlays into the REU; after that the disk is not needed.  The
 overlays are in the REU $1000 bytes each, behind a catalog of $1000 bytes
-(see "Sharing the REU" below).  That first call
+(see "Sharing the REU" below).  The REU keeps its memory while the machine
+is on, so before the file is read the program looks whether its overlays
+are there already, from an earlier run or because the REU was started with
+them in it (an REU image): it adds up the bytes at their places and
+compares the sum with the one the compiler made of the same bytes.  When
+they are there the file is not read and need not be on the disk; that
+takes some 70 ms for each overlay of 4 KB.  Otherwise that first call
 takes as long as the drive needs for the file, read a byte at a time by the
 KERNAL (a 1541 without a fast loader manages 300 to 400 bytes a second: 320
 were measured on a C64 Ultimate's emulated drive.  So count on some forty
@@ -677,6 +683,8 @@ and ENTER at the menu (the tape loader), then start the tape.
 - The compiler's own runtime in an overlay (`prog8_lib`, `prog8_math`,
   `sys`, `floats`: its code calls them by name).  Other library blocks can
   go where `-overlayinfo` says yes, and so can a library of your own.
+- An entry for the overlays in the REU's catalog (they are found by their
+  bytes, not by an entry).
 - A check that the REU is large enough for the number of overlays (the
   MEGA65 has room for sixteen, and a higher number is an error).
 - Overlays in an IR file (`-ir` does not write the directive).

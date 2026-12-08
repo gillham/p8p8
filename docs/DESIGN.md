@@ -914,6 +914,14 @@ overlays, for every target with `overlay_support`), which is how the
 library knows where the overlays end.  [XMEM-DESIGN.md](XMEM-DESIGN.md) has
 the whole of it.
 
+Before the file is read, the support code looks whether the overlays are
+in the REU already.  `overlay_build` assembles the overlays before the
+main program, turns their numbers and bytes into a 16-bit number
+(`overlay_sum`: each byte turns the number left by a bit and goes into its
+low byte) and gives it to the main program's assembly as
+`p8_overlay_id`; the support code does the same with what it fetches from
+the overlays' places and reads the file only when the numbers differ.
+
 **A constant that the compiler sets.**  Whether a program has overlays is
 known as soon as it is parsed.  `main.build_constants()` runs between
 reading the program and building the symbol table: when any module, block

@@ -233,5 +233,12 @@ user like any other: it reserves a region and counts its banks from there.
    rectangles and the stream first.  *Those two are done* (`xrects`,
    `xstream`); the ring, the page cache and the copies between a file and
    a region are not.
-4. Overlays found in the REU without reading the file.
+4. Overlays found in the REU without reading the file.  *Done*, another
+   way than "The compiler's part" has it: not by an entry in the catalog
+   but by the overlays' bytes.  p8c assembles the overlays first, makes a
+   16-bit number of their bytes and assembles the main program with it
+   (`p8_overlay_id`); the support code adds up what is at the overlays'
+   places before it reads the file.  That also notices an REU that
+   something else wrote into, which an entry would not, and needs no
+   catalog.  Entry 0 is still not written.
 5. The X16 and the MEGA65 behind the same interface; the VDC.
