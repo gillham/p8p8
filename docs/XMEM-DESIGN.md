@@ -1,6 +1,7 @@
 # Design: one library for the REU and other extended memory
 
-Status: steps 1 and 2 of "Order of work" are built: the driver (`reu`,
+Status: steps 1 and 2 of "Order of work" are built, and of step 3 the
+stream (`xstream`) and the stack of rectangles (`xrects`): the driver (`reu`,
 `lib/docs/reu.md`), the catalog and the regions (`xmem`, `lib/docs/xmem.md`),
 the compiler's part and `tools/reucat.py`; `make reucheck` runs them.  The
 rest is a proposal.  Where what was built differs from the text below, the
@@ -226,6 +227,8 @@ user like any other: it reserves a region and counts its banks from there.
 2. The catalog and the regions, the compiler's part, and the host script
    that reads a catalog out of an image.  *Done.*
 3. The containers, each as the first library needs it: the stack of
-   rectangles and the stream first.
+   rectangles and the stream first.  *Those two are done* (`xrects`,
+   `xstream`); the ring, the page cache and the copies between a file and
+   a region are not.
 4. Overlays found in the REU without reading the file.
 5. The X16 and the MEGA65 behind the same interface; the VDC.

@@ -96,6 +96,11 @@
   programs' runs and is found again by its name; a catalog in the REU says
   who has what.  `tools/reucat.py` lists the catalog of an REU image on the
   host and takes a region out of it.
+- C64 and C128: two containers on a region of the REU.  `xstream`: bytes
+  appended and read at a position, longer than 64 KB (a download), also in
+  a kept region that the next program finds.  `xrects`: a stack of
+  rectangles of main memory (the screen under a menu), saved and put back
+  where they came from.
 
 - `make install` and the release archives put the documents for writing
   programs in `share/doc/p8p8`: the README, this list, the pages on target

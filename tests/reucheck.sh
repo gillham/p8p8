@@ -8,7 +8,7 @@
 # Then the regions (the xmem module): tests/reu/regions.p8 with some sizes and without
 # an REU; withoverlays.p8 and full.p8, programs with overlays, where the area starts at
 # 0 and where it starts at $080000; and leave.p8, whose REU VICE writes to a file that
-# tools/reucat.py reads.
+# tools/reucat.py reads; and containers.p8, the stream and the stack of rectangles.
 #
 # Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc and x128 in the path)
 p8c=${1:-build/llvm64/p8c}
@@ -39,7 +39,7 @@ for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
     if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
                         'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
-                        'FULL', '?')) or (line and line[0].isdigit()):
+                        'FULL', 'STREAM', 'RECTS', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }
@@ -80,6 +80,16 @@ for program in withoverlays full; do
         run x64sc "$work/$program" $program -reu -reusize $size -devicebackend8 1 -fs8 "$work/$program" +drive8truedrive -trapdevice8
     done
 done
+# the containers
+mkdir -p "$work/containers" "$work/containers128"
+"$p8c" -lib "$lib" -target c64 -out "$work/containers" tests/reu/containers.p8 || exit 1
+"$p8c" -lib "$lib" -target c128 -out "$work/containers128" tests/reu/containers.p8 || exit 1
+for size in 512 2048; do
+    echo "-- containers, c64, $size KB"
+    run x64sc "$work/containers" containers -reu -reusize $size
+done
+echo "-- containers, c128, 512 KB"
+run x128 "$work/containers128" containers -reu -reusize 512
 # the REU's image, read on the host (the emulator writes it when it ends by itself)
 mkdir -p "$work/leave"
 "$p8c" -lib "$lib" -target c64 -out "$work/leave" tests/reu/leave.p8 || exit 1
