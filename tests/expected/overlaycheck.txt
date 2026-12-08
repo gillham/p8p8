@@ -33,6 +33,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, 65c02
+waiting.non
+waiting.prg
+165 1510 59 7
 -- overlays, 65816
 overlays.non
 overlays.prg
@@ -68,6 +72,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, 65816
+waiting.non
+waiting.prg
+165 1510 59 7
 -- overlays, c64 with an REU
 overlays.non
 overlays.prg
@@ -100,6 +108,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, c64 with an REU
+waiting.non
+waiting.prg
+165 1510 59 7
 -- overlays, c128 with an REU
 overlays.non
 overlays.prg
@@ -132,6 +144,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, c128 with an REU
+waiting.non
+waiting.prg
+165 1510 59 7
 -- overlays, mega65, 45gs02
 overlays.non
 overlays.prg
@@ -163,6 +179,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, mega65, 45gs02
+waiting.non
+waiting.prg
+165 1510 59 7
 -- overlays, mega65, 6502
 overlays.non
 overlays.prg
@@ -194,6 +214,10 @@ other.non
 other.prg
 5 2 6 17
 DEFERRED 18
+-- waiting, mega65, 6502
+waiting.non
+waiting.prg
+165 1510 59 7
 -- cartridge, gametank: the banks of the cartridge
 cartridge.gtr
 2097152 bytes

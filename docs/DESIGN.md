@@ -885,7 +885,18 @@ on the C128; the program itself then ends below the window).  The thunk is
 address behind it.  That routine is in `overlay_reu.asm`, the target's
 `overlay_support`, which the generator includes in such a program: it keeps
 the registers and flags, fetches the wanted overlay from the REU when
-another is in the window, calls, and fetches the caller's overlay back.
+another is in the window, calls, and fetches the caller's overlay back when
+the caller's code is in an overlay.  Which one that is, the support code
+keeps in `active`: the overlay whose code is running or waiting on the
+stack, innermost, 0 when only the main program's is.  A thunk puts the old
+value on the stack, sets its own overlay's number, and afterwards fetches
+back what it takes off the stack unless that is 0.  (What is in the window,
+`current`, does not say that: after the main program has called overlay 1,
+it is still there, and a call from the main program into overlay 2 would
+copy overlay 1 back for nobody.  It did, until 0.11.2: 4,000 such calls
+took 116 jiffies on a C64 and take 25.)  The main program's code that an
+overlay calls needs nothing for this: it is called plainly, `active` stays
+that overlay's, and a call from there into another overlay brings it back.
 There is no loader: `name.prg` is the main program, and the first call
 into an overlay reads `name.non` (the overlays only) from the disk the
 program came from and puts each overlay into the REU, overlay n at

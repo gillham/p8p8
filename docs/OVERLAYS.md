@@ -343,8 +343,9 @@ calls into an overlay it reads `game.non` from the disk it was loaded from
 and puts the overlays into the REU; after that the disk is not needed.  The
 overlays take the REU from its start, $1000 bytes each.  That first call
 takes as long as the drive needs for the file, read a byte at a time by the
-KERNAL (a 1541 without a fast loader manages some 400 bytes a second, so
-count on half a minute for 12 KB of overlays; the screen shows nothing
+KERNAL (a 1541 without a fast loader manages 300 to 400 bytes a second: 320
+were measured on a C64 Ultimate's emulated drive.  So count on some forty
+seconds for 12 KB of overlays; the screen shows nothing
 meanwhile).  A program that would not have that pause in the middle of
 something calls any subroutine of an overlay first thing, after saying
 that it is loading.  The device is the one the program was loaded from
@@ -520,9 +521,14 @@ into the window:
   needs another.  A call from the main program into the overlay that is
   there costs about a plain call more; a call into another one copies that
   one in (4 KB by the REU, a few thousand cycles).  Nothing is copied back
-  after a call from the main program.
+  after a call from the main program: 4,000 calls from the main program
+  into one overlay take 25 jiffies on a C64 whatever was in the window
+  before the first.  (Up to 0.11.1 the overlay that had been there was
+  copied back after every such call, 116 jiffies for the same.)
 - After a call from one overlay into another, the caller's overlay is
   copied back, since the caller goes on running: two copies for the call.
+  The same when an overlay calls a subroutine of the main program and that
+  one calls into another overlay: the overlay that waits comes back.
 - So the grouping that matters: what calls each other often goes into one
   overlay or into the main program, and a loop in the main program that
   calls two overlays in turn copies one in at every call (the last column
@@ -556,8 +562,13 @@ Into an overlay from outside it:
   at a time), and it runs twice for a call;
 - on the C64, the C128 and the MEGA65, about twice a plain call when the
   overlay is in the window already, and a copy of the overlay's code (as
-  many bytes as it has) when another one is.  After the call the caller's
-  overlay is brought back if the caller was in one.
+  many bytes as it has) when another one is.  After the call the overlay
+  whose code waits for it is brought back; when the caller is the main
+  program and no overlay waits further up, nothing is.  With a C64
+  Ultimate or an Ultimate 64 in turbo the copies weigh more: the REU's
+  transfer does not get faster with the processor (measured there at 64
+  MHz: about 1 ms for 3.8 KB, against 4.8 ms at 1 MHz), so a call that
+  copies costs many times one that does not.
 
 Measured, 20,000 calls of a subroutine that adds one to a byte, in jiffies:
 
@@ -616,6 +627,13 @@ xmega65 -8 game.d81 -prg game.prg
 
 (`x128` takes the same options as `x64sc`.)
 
+On a real C64 with an REU, or a C64 Ultimate / Ultimate 64 with its REU
+switched on: both files on one disk (or disk image, mounted as a drive),
+and the program loaded from it.  A program that is put into memory another
+way (the Ultimate's `run_prg` over its network interface) reads `name.non`
+from the device in `$ba`, which that way of starting sets to 8: mount the
+image with the file as drive 8.
+
 A Spectrum's tape file needs an emulator that is set to a 128, a +2 or a +3
 and loads the tape as the machine would (not one that puts the first block
 into memory itself): the program reads the rest of the tape.  In MAME:
@@ -630,7 +648,9 @@ and ENTER at the menu (the tape loader), then start the tape.
 
 - An overlay larger than its window, and a window of another size than the
   target file gives.
-- Library code in an overlay.
+- The compiler's own runtime in an overlay (`prog8_lib`, `prog8_math`,
+  `sys`, `floats`: its code calls them by name).  Other library blocks can
+  go where `-overlayinfo` says yes, and so can a library of your own.
 - A check that the REU is large enough for the number of overlays (the
   MEGA65 has room for sixteen, and a higher number is an error).
 - Overlays in an IR file (`-ir` does not write the directive).

@@ -4,6 +4,15 @@
 
 ### Fixed
 
+- Overlays on the C64, the C128 and the MEGA65: after a call from the main
+  program into an overlay, the overlay that had been in the window before
+  was copied back, though nobody waited for it; a loop in the main program
+  that called one overlay after another one had been used paid two copies a
+  call.  Now only an overlay whose code waits on the stack comes back (also
+  when it called the main program and that called another overlay).  On a
+  C64 in VICE, 4,000 such calls: 25 jiffies, 116 before; two overlays in
+  turn 68 as before; from one overlay into another 142 (139).  A thunk is
+  6 bytes longer.  `tests/overlay/waiting.p8` in `make overlaycheck`.
 - Overlays with `-o`: a program built with `-o build/other.prg` wrote
   `other.non` but asked its machine for the source's name (`game.non`), and
   stopped with "?cannot load the program's overlays" (C64, C128, MEGA65;
