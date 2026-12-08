@@ -10,7 +10,9 @@
 # 0 and where it starts at $080000; and leave.p8, whose REU VICE writes to a file that
 # tools/reucat.py reads; and containers.p8, the stream and the stack of rectangles.
 #
-# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc and x128 in the path)
+# none.p8 is for a machine without extended memory (the X16 for now, in x16emu).
+#
+# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc, x128 and x16emu in the path)
 p8c=${1:-build/llvm64/p8c}
 lib=${P8P8_LIB:-lib}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_reu.XXXXXX")
@@ -90,6 +92,18 @@ for size in 512 2048; do
 done
 echo "-- containers, c128, 512 KB"
 run x128 "$work/containers128" containers -reu -reusize 512
+# a machine without extended memory: the same modules, with nothing behind them
+mkdir -p "$work/none"
+"$p8c" -lib "$lib" -target cx16 -out "$work/none" tests/reu/none.p8 || exit 1
+echo "-- none, cx16"
+(cd "$work/none" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -prg none.prg -run -warp -echo iso > screen.txt 2>&1 < /dev/null) &
+emulator=$!
+n=0
+while [ $n -lt 8 ]; do n=$((n + 1)); /bin/sleep 1; done
+pkill -P $emulator 2> /dev/null
+kill $emulator 2> /dev/null
+wait $emulator 2> /dev/null
+tr -d '\000\r' < "$work/none/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' | grep -a '^NO'
 # the REU's image, read on the host (the emulator writes it when it ends by itself)
 mkdir -p "$work/leave"
 "$p8c" -lib "$lib" -target c64 -out "$work/leave" tests/reu/leave.p8 || exit 1

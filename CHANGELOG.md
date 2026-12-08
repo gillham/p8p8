@@ -101,6 +101,10 @@
   a kept region that the next program finds.  `xrects`: a stack of
   rectangles of main memory (the screen under a menu), saved and put back
   where they came from.
+- `%import xmem` (and `xstream`, `xrects`) on every other machine: the same
+  routines with nothing behind them, `xmem.AVAILABLE` false, so that code
+  shared between machines is written once and the part for extended memory
+  is left out where there is none.
 
 - `make install` and the release archives put the documents for writing
   programs in `share/doc/p8p8`: the README, this list, the pages on target

@@ -187,7 +187,7 @@ one thing behind it.
 | Commander X16 | banked RAM; a page can also be used in place |
 | MEGA65 | attic RAM, by DMA |
 | C128 with 80 columns | for the screen's own data, the VDC's RAM: the REU does not reach it.  A second, small backend for that one use, not part of the catalog |
-| a target without any | a module whose `xmem.AVAILABLE` is false, so that code written `if xmem.AVAILABLE and ...` folds away |
+| a target without any | a module whose `xmem.AVAILABLE` is false, so that code written `if xmem.AVAILABLE and ...` folds away.  *Built:* `lib/common/xmem.p8`, which every target but the C64 and the C128 gets for now |
 
 The 8 KB window at $a000 that imitates the X16's RAM banks on a C64 is a
 user like any other: it reserves a region and counts its banks from there.

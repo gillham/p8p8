@@ -80,6 +80,12 @@ main {
         txt.nl()
         void xmem.require()
 
+        ; what require() says when it could never fit: more than this REU, more than any
+        void xmem.reserve("larger", reu.size())
+        void xmem.require()
+        void xmem.reserve("largest", $01000000)
+        void xmem.require()
+
         ; released: the room is there again
         xmem.release("text")
         txt.print("released ")
