@@ -875,7 +875,8 @@ one byte at `overlay_select` that chooses it.  Then it assembles the
 target's `overlay_loader` as `name.prg`, with the file's name and the
 program's entry (read from the assembler's list of labels): on the X16 a
 loader that moves itself to $0400 and reads the file, after the X16 Golden
-Loader.
+Loader.  It reads from the device it was loaded from itself (the ROM's
+current device at $0292, R47 and later; 8 when that is no disk device).
 
 On the C64 and the C128 the overlays are in a RAM Expansion Unit and run in
 a window of main memory, one at a time ($c000-$cfdf on the C64, $b000-$bfff

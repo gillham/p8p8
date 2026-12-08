@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- Commander X16: the loader of a program with overlays read `name.non` from
+  device 8 whatever it was loaded from itself.  It now reads it from the
+  ROM's current device (`$0292`, which LOAD has just set), and from 8 only
+  when that is not a disk device (8 to 30).  Tried in x16emu: loads as
+  before from 8, fails with its message when the current device is set to
+  an empty 9, falls back to 8 for 200.
 - PET (`-target pet32`): `%zeropage kernalsafe` and `%zeropage full` gave
   variables the locations of the interrupt's own vector (`$90-$95`) and,
   with `kernalsafe`, of the screen editor (the cursor's line pointer and
