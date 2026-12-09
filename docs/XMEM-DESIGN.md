@@ -265,7 +265,19 @@ user like any other: it reserves a region and counts its banks from there.
    auxiliary memory, the TRS-80 Model 4's second 64 KB; the MEGA65's chip
    RAM where there is no attic RAM.  `xmem` was made smaller once: it
    counts in pieces of 256 bytes, 16 bits inside, and reads its two buffers
-   by constant index; with `xpages` it is 4.6 KB of a C64 program, where it
-   was 5.7.  More would need its inside in assembly, or the compiler to
-   make an address that is a constant plus an offset into plain absolute
-   addressing for `peekw` and `peekl`.
+   by constant index; with `xpages` it was 4.6 KB of a C64 program, where it
+   had been 5.7.  Then (2026-12-09) the catalog's inside (header, entries,
+   checksums, the search by name) and the page cache's slots went into
+   6502 assembly: the same program 4,179 -> 3,049 bytes on the C64, 4,361
+   -> 3,540 on the C128, 3,566 -> 2,854 on the X16, 5,907 -> 4,736 on the
+   MEGA65.  For that a device has a second way in besides `stash` and
+   `fetch` with their arguments: `io_main`, `io_at` and `io_count` are
+   variables of the device, and `io_stash()` and `io_fetch()` copy what
+   they say (the REU's device puts them straight into the REC's
+   registers).  The assembly is the only version: every machine with a
+   device has a 6502, and a device for one that has not (the Model 4)
+   needs these routines in Prog8 again, as they were until
+   `lib` commit 3b1970b.  A try in the compiler instead (a variable that
+   is only an argument loaded at the call, not before the other
+   arguments) saved 16 bytes here and nothing over 96 test programs, and
+   was dropped.
