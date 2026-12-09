@@ -2060,6 +2060,18 @@ properties file in the format of the reference compiler's custom targets:
 memory map, zero page, startup code.  The machines the reference compiler
 has built in are such files too.
 
+A 68000 machine is a file as well, a short one: `cpu` (68000 or 68020),
+`output_format` (the kind of program file, which is also the system the
+program is for: the code generator's `amiga`, `tos`, `mac` and `genesis`
+come from it), `fpu`, and the two addresses that the IR file states.  What
+the compiler knows is the processors and how each kind of file is written
+(`gen68k.p8`, the build steps in `main.p8`, `macapp.p8`); no name of a
+machine is compared anywhere.  `target.builtin_file` has the text of the
+three files that upstream's compiler has built in (amiga500, amiga1200,
+qemu68k), for a library without them.  For the front end a 68000 machine is
+`importer.m68k` (pointers and floats of four bytes), an Amiga
+`importer.amiga`.
+
 The library that programs are built with is a separate repository: the
 reference compiler's standard library as it comes, and beside it the
 machines and modules that are added and a few modules with bug fixes that

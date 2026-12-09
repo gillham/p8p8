@@ -1069,9 +1069,11 @@ main {
             ; A machine with a configuration is compiled like prog8c does it: to a program,
             ; unless an option asks for something else; and by p8p8's own code generator,
             ; unless -codegen upstream asks for prog8c-llvm's back end.
-            is_m68k = strings.compare(tname, "qemu68k") == 0 or buf.bytes_equal(tname, "amiga", 5)
-                or strings.compare(tname, "atarist") == 0 or strings.compare(tname, "macplus") == 0
-                or strings.compare(tname, "genesis") == 0
+            ; a 68000 machine: its file says so (cpu = 68000 or 68020), and which kind of
+            ; program file it has (output_format), which is also which system it is for
+            is_m68k = target.m68k()
+            importer.m68k = is_m68k
+            importer.amiga = is_m68k and target.format("amigahunk")
             ; a Z80 machine: the language is what it is for llvm16 (16 bit addresses, no
             ; 6502 conventions), and the program is made by p8p8's Z80 code generator
             is_z80 = target.z80()
@@ -1115,8 +1117,12 @@ main {
             if is_m68k and opt_own {
                 ; floats without an FPU (p8p8's own routines) where the machine has a 68000,
                 ; which cannot have one; -floats soft or hard says it for the others
-                bool soft68k = strings.compare(tname, "amiga500") == 0 or strings.compare(tname, "atarist") == 0
-                    or strings.compare(tname, "macplus") == 0 or strings.compare(tname, "genesis") == 0
+                ; (fpu = none: it cannot; optional: it has none unless it is added; yes.
+                ; Not said: a 68000 has none, a 68020 has one)
+                bool no_fpu = target.is("fpu", "none")
+                bool soft68k = no_fpu or target.is("fpu", "optional")
+                if target.text("fpu") == 0
+                    soft68k = target.m68k_cpu() == 68000
                 if opt_floats {
                     if gen8086.floats_option == 2 {
                         out.err()
@@ -1125,8 +1131,7 @@ main {
                     }
                     soft68k = gen8086.floats_option == 1
                 }
-                if not soft68k and (strings.compare(tname, "atarist") == 0 or strings.compare(tname, "macplus") == 0
-                        or strings.compare(tname, "genesis") == 0) {
+                if not soft68k and no_fpu {
                     out.err()
                     out.puts("error: -floats hard: this machine's 68000 cannot have an FPU\n")
                     out.exit(1)
@@ -1135,9 +1140,7 @@ main {
                 importer.soft_floats = soft68k
             }
             if not target.loaded and (opt_ir or opt_build or not explicit_mode) and not buf.bytes_equal(tname, "llvm", 4)
-                    and strings.compare(tname, "virtual") != 0 and not buf.bytes_equal(tname, "amiga", 5)
-                    and strings.compare(tname, "qemu68k") != 0 and strings.compare(tname, "atarist") != 0
-                    and strings.compare(tname, "macplus") != 0 and strings.compare(tname, "genesis") != 0 {
+                    and strings.compare(tname, "virtual") != 0 {
                 out.puts("error: no configuration for target ")
                 out.puts(tname)
                 out.puts(": no ")
@@ -1236,7 +1239,10 @@ main {
         }
         if irtext != 0 {
             ; the IR is there already: no front end
-            types.set_target(importer.family)
+            if is_m68k
+                types.set_target("m68k")
+            else
+                types.set_target(importer.family)
             if importer.m6809
                 types.FLOAT_SIZE = 5        ; (the five bytes of the BASIC in the machine's ROM)
             if importer.i8086
@@ -1260,6 +1266,8 @@ main {
             }
             if not target.loaded
                 irprog.options = 0          ; (the options are a target file's; without one, the defaults)
+            else if is_m68k
+                irprog.options = target.m68k_options()
             ; the virtual registers that were moved into the zero page (irgen.zeropage_registers)
             ^^ir.Var rv = irprog.vars
             while rv != 0 {
@@ -1297,7 +1305,10 @@ main {
         resolver.resolve_program()
         if diag.errors > 0
             out.exit(1)
-        types.set_target(importer.family)
+        if is_m68k
+            types.set_target("m68k")
+        else
+            types.set_target(importer.family)
         if importer.m6809
             types.FLOAT_SIZE = 5        ; (the five bytes of the BASIC in the machine's ROM)
         if importer.i8086
@@ -3286,26 +3297,26 @@ main {
     ; programs that only use the console; P8P8_VAMOS names it)
     sub run_68k(^^ubyte name) {
         buf.clear(cmd)
-        if buf.bytes_equal(importer.target, "amiga", 5) {
-            if strings.compare(importer.target, "amiga500") == 0
+        if target.format("amigahunk") {
+            if target.m68k_cpu() == 68000
                 buf.add_str(cmd, "\"${P8P8_VAMOS:-vamos}\" -C 68000 ")
             else
                 buf.add_str(cmd, "\"${P8P8_VAMOS:-vamos}\" -C 68020 ")
             add_output(name, "")
         }
-        else if strings.compare(importer.target, "atarist") == 0 {
+        else if target.format("tos") {
             ; the Atari ST: Hatari starts a program that it is given (P8P8_HATARI names
             ; it, with the options that say which machine and TOS)
             buf.add_str(cmd, "${P8P8_HATARI:-hatari} ")
             add_output(name, ".tos")
         }
-        else if strings.compare(importer.target, "genesis") == 0 {
+        else if target.format("genesis") {
             ; the Sega Genesis: P8P8_GENESISRUN names what runs a cartridge (an emulator,
             ; or tests/genesisrun.sh)
             buf.add_str(cmd, "\"${P8P8_GENESISRUN:-p8p8-genesisrun}\" ")
             add_output(name, ".gen")
         }
-        else if strings.compare(importer.target, "macplus") == 0 {
+        else if target.format("macapp") {
             ; a Macintosh: the application has to be on a disk that the machine starts
             ; from; P8P8_MACRUN names what does that (tests/macrun.sh is one)
             buf.add_str(cmd, "\"${P8P8_MACRUN:-p8p8-macrun}\" ")
@@ -3578,9 +3589,9 @@ main {
         if is_m68k and opt_own {
             ; the assembly that p8p8 wrote: vasm makes an object file, vlink the program,
             ; laid out by the target's link.ld in the library
-            if buf.bytes_equal(importer.target, "amiga", 5) {
+            if target.format("amigahunk") {
                 ; AmigaOS: vasm writes the program file itself, a hunk file without an extension
-                if strings.compare(importer.target, "amiga500") == 0 {
+                if target.m68k_cpu() == 68000 {
                     ; a 68000 and Kickstart 1.3's hunks.  A program with floats needs an FPU and,
                     ; for the floats library's own assembly, a 68020, as upstream has it.
                     if gen68k.uses_fpu
@@ -3603,7 +3614,7 @@ main {
                     run_68k(name)
                 return
             }
-            if strings.compare(importer.target, "atarist") == 0 {
+            if target.format("tos") {
                 ; TOS: vasm writes the program file itself, with its relocations
                 buf.add_str(cmd, "vasmm68k_mot -m68000 -Ftos -opt-speed -ldots -spaces -nosym -quiet -o ")
                 add_output(name, ".tos")
@@ -3618,7 +3629,7 @@ main {
                     run_68k(name)
                 return
             }
-            if strings.compare(importer.target, "genesis") == 0 {
+            if target.format("genesis") {
                 ; the Sega Genesis: an object file, which vlink lays out as the library's
                 ; link.ld says (the code in the ROM, the variables in the machine's RAM
                 ; with their values in the ROM) and writes as the cartridge's bytes
@@ -3647,7 +3658,7 @@ main {
                     run_68k(name)
                 return
             }
-            if strings.compare(importer.target, "macplus") == 0 {
+            if target.format("macapp") {
                 ; a Macintosh: the assembler writes a TOS program file, for the list of
                 ; addresses that it has, and src/macapp.p8 makes the application of it
                 buf.add_str(cmd, "vasmm68k_mot -m68000 -Ftos -opt-speed -ldots -spaces -nosym -quiet -o ")
@@ -3786,9 +3797,9 @@ main {
                 ; (a 68000 machine: prog8c-llvm's back end writes the program as p8p8's own does)
                 run_cmd("building the program")
                 built_ext = ".elf"
-                if buf.bytes_equal(importer.target, "amiga", 5)
+                if target.format("amigahunk")
                     built_ext = ""
-                if strings.compare(importer.target, "atarist") == 0
+                if target.format("tos")
                     built_ext = ".tos"
                 if opt_run
                     run_68k(name)

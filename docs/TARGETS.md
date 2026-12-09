@@ -23,13 +23,46 @@ are files of the library too, with the values of its built-in targets; a
 library without them, such as a plain copy of upstream's `prog8lib`, has no
 6502 machine for p8p8.
 
-The llvm targets, `virtual` and the 68000 targets are not machines of this
-kind and have no file.  Three of the 68000 targets are p8p8's own and not
-upstream's: `atarist`, the Atari ST, `macplus`, the Macintosh Plus and
-the 68000 Macintoshes after it, and `genesis`, the Sega Genesis / Mega
-Drive, whose modules are in the library's `targets/atarist`,
-`targets/macplus` and `targets/genesis` (the last with the linker's
-script for a cartridge, `link.ld`).
+The llvm targets and `virtual` are not machines of this kind and have no
+file.
+
+## The 68000 machines
+
+A 68000 machine has a file too, and it is short, because the processor and
+the kinds of program file are what the compiler knows:
+
+```
+cpu = 68000                 # or 68020
+encoding = iso
+output_format = macapp      # amigahunk, tos, macapp, genesis, elf
+load_address = 0
+memtop = $fffffffe
+fpu = none                  # none, optional, yes
+```
+
+| Key | What |
+|---|---|
+| `cpu` | `68000` or `68020`: which instructions the code generator may use |
+| `output_format` | the program file, and with it the system the program is for: `amigahunk` (AmigaOS), `tos` (a GEMDOS program), `macapp` (a Macintosh application), `genesis` (a cartridge, laid out by the `link.ld` beside the file), `elf` (QEMU's virt machine) |
+| `fpu` | `none`: the machine cannot have one, floats are p8p8's own routines and `-floats hard` is an error; `optional`: none unless `-floats hard` is given; `yes`.  Not given: a 68000 has none, a 68020 has one |
+| `load_address`, `memtop` | what the IR file says of the program (`-ir`, and for `-codegen upstream`) |
+
+The files are in the library's `targets/<name>/`, beside the modules that
+p8p8 adds or changes for the machine; a module that is not there comes from
+upstream's `prog8lib/<name>/`, as for any machine.  Three of the six are
+p8p8's own and not upstream's: `atarist`, the Atari ST, `macplus`, the
+Macintosh Plus and the 68000 Macintoshes after it, and `genesis`, the Sega
+Genesis / Mega Drive.
+
+The other three (`amiga500`, `amiga1200`, `qemu68k`) are built into
+upstream's compiler.  p8p8 knows what their files say, and uses that when a
+library has no file for them, so that a plain copy of upstream's library
+still builds for them.  With p8p8's own library the files are what is read.
+
+A file of your own can make another machine of one of these kinds
+(`tests/m68k/ownmac.properties` is the Macintosh Plus under another name:
+`base` names the file it is made from, `library` where its modules are).
+A new kind of program file, or another system, is a change to the compiler.
 
 ## A machine that is the host
 
@@ -79,9 +112,8 @@ The compiler's own place is found in `PATH` when it was started by name, and
 symbolic links to it are followed.  `p8c -libpath` prints the library
 directory that is used.
 `p8c -target list` prints the targets in it: every directory of
-`targets/` with a `target.properties`, and the machines that p8p8 knows
-without one (the llvm targets, `virtual`, the Amigas, `qemu68k`, `atarist`,
-`macplus`, `genesis`), each with its processor.  A file of your own that is given as
+`targets/` with a `target.properties`, and the targets that have none
+(the llvm targets and `virtual`), each with its processor.  A file of your own that is given as
 `-target path/name.properties` is not in the list.
 
 ## The file

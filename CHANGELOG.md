@@ -4,6 +4,14 @@
 
 ### Changed
 
+- The 68000 machines are described by a `target.properties` in the library
+  like every other machine (`targets/amiga500/`, `amiga1200`, `qemu68k`,
+  `atarist`, `macplus`, `genesis`): the processor, the kind of program
+  file, whether there can be an FPU.  The compiler no longer knows them by
+  name, so a file of your own can make a variant of one
+  (`docs/TARGETS.md`, "The 68000 machines").  The programs built are the
+  same, byte for byte.  The three that upstream's compiler has built in
+  still work with a library that has no file for them.
 - Overlays on the C64 and the C128 are read from the disk once, not at
   every start: the REU keeps them while the machine is on, and a program
   first looks whether its overlays are there (it compares a sum of their

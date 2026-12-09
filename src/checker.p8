@@ -350,9 +350,7 @@ checker {
         if strings.compare(name, "llvm64") == 0 or strings.compare(name, "llvm32") == 0
             or strings.compare(name, "llvm16") == 0 or strings.compare(name, "virtual") == 0
             array_limit = 65535
-        else if strings.compare(name, "amiga500") == 0 or strings.compare(name, "amiga1200") == 0
-            or strings.compare(name, "qemu68k") == 0 or strings.compare(name, "atarist") == 0 or strings.compare(name, "macplus") == 0
-            or strings.compare(name, "genesis") == 0
+        else if importer.m68k
             array_limit = 32768
         if types.POINTER_SIZE == 4
             max_address = $ffffffff
@@ -624,7 +622,7 @@ checker {
                     error(d, "invalid option directive argument(s)")
                 else if level == L_BLOCK and not name_in(arg.name, &block_options, len(block_options))
                     error(d, "using an option that is not valid for blocks")
-                else if strings.compare(arg.name, "amiga_chipram") == 0 and not buf.bytes_equal(target_name, "amiga", 5)
+                else if strings.compare(arg.name, "amiga_chipram") == 0 and not importer.amiga
                     error(d, "amiga_chipram option is only valid on amiga targets")
                 else if level == L_SUB and strings.compare(arg.name, "noframe") != 0
                     error(d, "using an option that is not valid for subroutines")

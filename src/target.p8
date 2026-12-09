@@ -10,9 +10,15 @@
 ; into the compiler: its memory map, zero page and startup code are text, and
 ; the machines that Prog8 has built in are files of the library like any other.
 ;
-; The llvm, virtual and 68000 targets are not machines of this kind and have no
-; file; neither has a name nobody wrote one for (loaded stays false, and the
+; The llvm targets and the virtual machine are not machines of this kind and have
+; no file; neither has a name nobody wrote one for (loaded stays false, and the
 ; program gets neutral defaults).
+;
+; A 68000 machine has a file like any other (cpu = 68000 or 68020, and
+; output_format for the kind of program file, which is what the compiler knows
+; how to write).  The three that upstream's compiler has built in (amiga500,
+; amiga1200, qemu68k) are known here too, for a library that has no file for
+; them, such as a plain copy of upstream's: builtin_file() has their text.
 ;
 ; A properties file: "key = value" lines, # and ; comments, a value continued on
 ; the next line with a backslash at the end, and \n for a new line in a value.
@@ -59,8 +65,8 @@ target {
         return c == ' ' or c == '\t' or c == '\r'
     }
 
-    ; What p8p8 builds for a machine that it knows without a configuration file, or 0
-    ; when the name is not one of those.
+    ; What p8p8 builds for a target that is not a machine with a configuration file, or
+    ; 0 when the name is not one of those.
     sub builtin(^^ubyte name) -> ^^ubyte {
         if strings.compare(name, "llvm64") == 0
             return "llvm (the machine p8c runs on, and others with 64 bits)"
@@ -70,11 +76,18 @@ target {
             return "llvm (16 bits: llvm-mos, llvm-z80, llvm-mc6809)"
         if strings.compare(name, "virtual") == 0
             return "the virtual machine (a .p8ir file)"
-        if strings.compare(name, "amiga500") == 0 or strings.compare(name, "atarist") == 0 or strings.compare(name, "macplus") == 0
-                or strings.compare(name, "genesis") == 0
-            return "68000"
-        if strings.compare(name, "amiga1200") == 0 or strings.compare(name, "qemu68k") == 0
-            return "68020"
+        return 0
+    }
+
+    ; The 68000 machines that upstream's compiler has built in: what their file in the
+    ; library says (lib/targets/<name>/target.properties), for a library without one.
+    sub builtin_file(^^ubyte name) -> ^^ubyte {
+        if strings.compare(name, "amiga500") == 0
+            return "cpu = 68000\nencoding = iso\noutput_format = amigahunk\nload_address = 0\nmemtop = $fffffffe\nfpu = optional\n"
+        if strings.compare(name, "amiga1200") == 0
+            return "cpu = 68020\nencoding = iso\noutput_format = amigahunk\nload_address = 0\nmemtop = $fffffffe\nfpu = yes\n"
+        if strings.compare(name, "qemu68k") == 0
+            return "cpu = 68020\nencoding = iso\noutput_format = elf\nload_address = $00010000\nmemtop = $00100000\nfpu = yes\n"
         return 0
     }
 
@@ -129,8 +142,18 @@ target {
             if load(path.data)
                 return spec
         }
+        ; no file: one of upstream's own 68000 machines is known all the same
+        ^^ubyte known = builtin_file(spec)
+        if known != 0 {
+            count = 0
+            parse_text(known)
+            loaded = true
+            file = "(built in)"
+            dir = 0
+        }
         return spec
     }
+
 
     ; Reads a properties file; false when there is none.  A file may name another that
     ; it is made from ("base = file", beside it): what it says itself comes first, and
@@ -192,6 +215,26 @@ target {
         text[got] = 0
         if not more
             count = 0
+        parse_text(text)
+        if more
+            return true
+        loaded = true
+        file = strtab.intern_cstr(name)
+        dir = 0
+        long cut = -1
+        long di = 0
+        while name[di] != 0 {
+            if name[di] == '/' or name[di] == '\\'
+                cut = di
+            di++
+        }
+        if cut > 0
+            dir = strtab.intern(name, cut as uword)
+        return true
+    }
+
+    ; the keys of a text, after those that are there already
+    sub parse_text(^^ubyte text) {
         long i = 0
         while text[i] != 0 {
             ; one logical line
@@ -260,21 +303,57 @@ target {
                 count++
             }
         }
-        if more
-            return true
-        loaded = true
-        file = strtab.intern_cstr(name)
-        dir = 0
-        long cut = -1
-        long di = 0
-        while name[di] != 0 {
-            if name[di] == '/' or name[di] == '\\'
-                cut = di
-            di++
+    }
+
+    ; A 68000 machine: 68000 or 68020, which its processor is; 0 for any other target.
+    sub m68k_cpu() -> long {
+        ^^ubyte c = get("cpu")
+        if c == 0
+            return 0
+        if strings.compare(c, "68000") == 0
+            return 68000
+        if strings.compare(c, "68020") == 0
+            return 68020
+        return 0
+    }
+
+    sub m68k() -> bool {
+        return m68k_cpu() != 0
+    }
+
+    ; is the program file of the loaded target of this kind (output_format)?
+    sub format(str wanted) -> bool {
+        return is("output_format", wanted)
+    }
+
+    ; What the IR file of a program for a 68000 machine has as its options: what
+    ; upstream's compiler writes for the machines it has built in.
+    sub m68k_options() -> ^^ubyte {
+        ^^buf.Buf ob = buf.new(256)
+        buf.add_str(ob, "output=")
+        ^^ubyte f = text("output_format")
+        if f == 0
+            f = "elf"
+        long i = 0
+        while f[i] != 0 {
+            ubyte c = f[i]
+            if c >= 'a' and c <= 'z'
+                c -= 32
+            buf.add_byte(ob, c)
+            i++
         }
-        if cut > 0
-            dir = strtab.intern(name, cut as uword)
-        return true
+        buf.add_str(ob, "\nlauncher=NONE\nzeropage=DONTUSE\nzpAllowed=0,255\nloadAddress=")
+        f = text("load_address")
+        if f == 0
+            f = "0"
+        buf.add_str(ob, f)
+        buf.add_str(ob, "\nmemtop=")
+        f = text("memtop")
+        if f == 0
+            f = "$fffffffe"
+        buf.add_str(ob, f)
+        buf.add_str(ob, "\noptimize=false\nromable=false\nnoSysInit=false\n")
+        return strtab.intern(ob.data, ob.len as uword)
     }
 
     ; is the loaded target a Z80 machine?

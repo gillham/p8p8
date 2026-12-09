@@ -32,6 +32,7 @@
 %import strings
 %import strtab
 %import io_platform
+%import target
 
 gen68k {
     ^^ir.Program prog = 0
@@ -5417,15 +5418,16 @@ gen68k {
         grow_cells()
         mark_frame_variables()
         find_reentered()
-        mac = strings.compare(p.target, "macplus") == 0
-        tos = strings.compare(p.target, "atarist") == 0 or mac
+        ; (which system the program is for is what its file is: the target's output_format)
+        mac = target.format("macapp")
+        tos = target.format("tos") or mac
         fp_name = "a5"
         fp_ind = "(a5)"
         if mac {
             fp_name = "a6"
             fp_ind = "(a6)"
         }
-        genesis = strings.compare(p.target, "genesis") == 0
+        genesis = target.format("genesis")
         near = false
         if genesis {
             ; The variables go into the last 32 KB of the address space when they fit
@@ -5442,8 +5444,8 @@ gen68k {
             }
             near = ram <= 20000
         }
-        cpu68000 = strings.compare(p.target, "amiga500") == 0 or tos or genesis
-        amiga = buf.bytes_equal(p.target, "amiga", 5)
+        cpu68000 = target.m68k_cpu() == 68000
+        amiga = target.format("amigahunk")
         any_chip = false
         uses_fpu = false
         ^^ir.Block cb = p.blocks

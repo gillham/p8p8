@@ -38,6 +38,8 @@ importer {
     bool i8086 = false              ; the target is an 8086 machine (z80 is set for it too: what they share)
     bool m6809 = false              ; the target is a 6809 machine (z80 is set for it too: what the two share)
     bool z80 = false                ; the target is a Z80 machine
+    bool m68k = false               ; the target is a 68000 machine
+    bool amiga = false              ; and its system is AmigaOS
     ^^ubyte family = "llvm64"       ; the target whose language rules apply: the target itself, or llvm16 for a Z80 machine
     ^^ubyte triple = 0              ; -triple: a platform profile of an llvm target, or 0 for its default
     ^^ubyte common_library = 0      ; modules that come before those of libdir itself (a library in parts), or 0

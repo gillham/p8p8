@@ -321,6 +321,16 @@ test:	$(TESTBIN) $(P8P8)
 	@grep -q '^output=AMIGAHUNK$$' $(OUT)/m68kir.p8ir
 	@grep -q '^exec.OpenLibrary = -552 ; @bank 1$$' $(OUT)/m68kir.p8ir
 	@grep -q '^callfar #1,-552,exec.OpenLibrary(r[0-9]*\.p@s19,r[0-9]*\.l@s10):r[0-9]*\.p@s10$$' $(OUT)/m68kir.p8ir
+	@echo "test 68000 target files (upstream's three without one; a file of one's own)"
+	@$(P8P8) -lib lib/prog8lib -target amiga500 -ir -out $(OUT) tests/m68kir.p8
+	@grep -q '^output=AMIGAHUNK$$' $(OUT)/m68kir.p8ir
+	@$(P8P8) -lib lib/prog8lib -target qemu68k -ir -out $(OUT) tests/m68kir.p8
+	@grep -q '^loadAddress=\$$00010000$$' $(OUT)/m68kir.p8ir
+	@if $(P8P8) -lib lib/prog8lib -target macplus -ir -out $(OUT) tests/hello.p8 2>&1 | grep -q "no configuration for target macplus"; then :; else echo "macplus without its file: no error"; exit 1; fi
+	@mkdir -p $(OUT)/ownmac
+	@$(P8P8) -lib lib -target macplus -asm -out $(OUT)/ownmac tests/hello.p8 && mv $(OUT)/ownmac/hello.asm $(OUT)/ownmac/macplus.asm
+	@$(P8P8) -lib lib -target tests/m68k/ownmac.properties -asm -out $(OUT)/ownmac tests/hello.p8
+	@cmp $(OUT)/ownmac/macplus.asm $(OUT)/ownmac/hello.asm
 	@echo "test Amiga chip memory"
 	@$(P8P8) -lib lib -target amiga500 -codegen own -ir -out $(OUT) tests/programs/amiga/chipram.p8
 	@grep '^    section  .*_c,' $(OUT)/chipram.asm | diff -u tests/expected/chipram_sections.txt -

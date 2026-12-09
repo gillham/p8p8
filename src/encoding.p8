@@ -80,6 +80,8 @@ encoding {
     sub set_target(^^ubyte name) {
         target_default = E_ISO
         newline_to_cr = true
+        if target.m68k()
+            newline_to_cr = false       ; (and its encoding is what its file says)
         if target.loaded and not target.z80() and not target.m6809() {
             ; a machine with a configuration file says it itself
             ^^ubyte en = target.text("encoding")
@@ -97,9 +99,6 @@ encoding {
             target_default = E_ATASCII
         else if strings.compare(name, "llvm64") == 0 or strings.compare(name, "llvm32") == 0
             or strings.compare(name, "llvm16") == 0 or strings.compare(name, "virtual") == 0
-            or strings.compare(name, "amiga500") == 0 or strings.compare(name, "amiga1200") == 0
-            or strings.compare(name, "qemu68k") == 0 or strings.compare(name, "atarist") == 0 or strings.compare(name, "macplus") == 0
-            or strings.compare(name, "genesis") == 0
             newline_to_cr = false
     }
 

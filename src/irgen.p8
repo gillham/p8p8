@@ -1670,6 +1670,11 @@ irgen {
     sub program_options() {
         if not target.loaded
             return              ; not a machine with a configuration: the neutral defaults
+        if target.m68k() {
+            ; a 68000 machine: what upstream's compiler writes for those it has built in
+            prog.options = target.m68k_options()
+            return
+        }
         long loadaddress = target.number("load_address", $0801)
         long memtop = target.number("memtop", $ffff)
         ^^ubyte output = "PRG"
