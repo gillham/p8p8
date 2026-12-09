@@ -674,7 +674,8 @@ c64libcheck:	$(P8P8)
 	@tests/c64libcheck.sh $(P8P8) | diff -u tests/expected/c64libcheck.txt - && echo "c64 library check: as expected"
 
 # make keycheck: the keyboard scanner (the keyboard module): its events from scans that the
-# test makes up, on the host and on a C64, and the C64's own keyboard turned on and off
+# test makes up, on the host and on a C64, and the keyboards of the C64 and the VIC-20
+# turned on and off
 keycheck:	$(P8P8)
 	@tests/keycheck.sh $(P8P8) | diff -u tests/expected/keycheck.txt - && echo "keyboard check: as expected"
 

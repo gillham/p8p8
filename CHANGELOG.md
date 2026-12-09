@@ -128,7 +128,7 @@
 
 ### Added
 
-- C64: `keyboard`, a scanner of the keyboard's matrix that a program turns
+- C64 and VIC-20: `keyboard`, a scanner of the keyboard's matrix that a program turns
   on (`%import keyboard`; `lib/docs/keyboard.md`).  A key is an event of
   three things: what it types, which key it is (C= with X is `'x'`, CTRL
   with S is `'s'`), and the modifiers that were held when it went down,
@@ -138,7 +138,12 @@
   every other machine the module builds and says that there is no scanner
   (`keyboard.AVAILABLE`).  `make keycheck`.  First part of
   `docs/KEYBOARD-DESIGN.md`; what a pressed key gives on the real matrix
-  is tried by hand (`tests/keyboard/show.p8`), not by a suite.
+  is tried by hand (`tests/keyboard/show.p8`), not by a suite.  What a
+  scan makes of the keyboard is in 6502 assembly on these machines and in
+  Prog8 elsewhere (the tests run both): about 580 bytes, 0.3 ms a scan
+  with no key down and 1.5 ms when one goes down, and nothing of the
+  program's is saved for it (`on()` no longer goes through `sys.set_irq`).
+  The VIC-20's had no key pressed on it yet, real or emulated.
 
 - C64 and C128: `reu`, a driver for the RAM Expansion Unit
   (`%import reu`; `lib/docs/reu.md`).  `reu.detect()` finds the size, 128 KB

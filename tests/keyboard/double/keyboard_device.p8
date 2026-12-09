@@ -8,18 +8,22 @@ kdev {
 
     const ubyte ROWS = 8
     const ubyte MODS = 4
-    ubyte[MODS] mod_code = [15, 52, 61, 58]     ; left shift, right shift, C=, CTRL
+    ubyte[MODS] mod_row = [1, 6, 7, 7]          ; left shift (15), right shift (52), C= (61), CTRL (58)
+    ubyte[MODS] mod_mask = [$80, $10, $20, $04]
     ubyte[MODS] mod_bit = [1, 8, 2, 4]
+    const ubyte REPEATS = 4
+    ubyte[REPEATS] repeats = [60, 0, 2, 7]      ; space, DEL, the two cursor keys
+    ubyte[ROWS] now
 
     ubyte[ROWS] fake
     bool trusted = true
 
-    sub read(^^ubyte matrix) -> bool {
+    sub read() -> bool {
         if not trusted
             return false
         ubyte i
         for i in 0 to ROWS - 1
-            matrix[i] = fake[i]
+            now[i] = fake[i]
         return true
     }
 

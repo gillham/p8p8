@@ -136,12 +136,14 @@ main {
         txt.print("done\n")
     }
 
+    ubyte[] bits = [1, 2, 4, 8, 16, 32, 64, 128]
+
     sub press(ubyte code) {
-        kdev.fake[code >> 3] |= keyboard.bits[code & 7]
+        kdev.fake[code >> 3] |= bits[code & 7]
     }
 
     sub release(ubyte code) {
-        kdev.fake[code >> 3] &= ~keyboard.bits[code & 7]
+        kdev.fake[code >> 3] &= ~bits[code & 7]
     }
 
     sub release_all() {
