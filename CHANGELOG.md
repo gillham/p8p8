@@ -38,6 +38,9 @@
   upstream's routine (`math.asm`): p8p8's library has a copy with the test
   on all four.  Found by the p8vi editor, whose region for its text came
   out with a size of 0.  `make c64libcheck`.
+- `xmem.keep` and `xmem.reserve` refuse a size of 0 (they return 0 and set
+  `failed`): they gave out an address at the very end of the memory, where
+  nothing is, and what was written there came round to the catalog.
 - C64 and C128: `txt.setcc` put the colour into other memory when the
   program had moved its screen (and written the new rows into the
   library's table of screen rows, as a text UI with a font of its own

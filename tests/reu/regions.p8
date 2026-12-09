@@ -86,6 +86,18 @@ main {
         void xmem.reserve("largest", $01000000)
         void xmem.require()
 
+        ; a region of no size is not given out
+        void xmem.init()
+        txt.print("nothing ")
+        txt.print_bool(xmem.keep("empty", 0) == 0)
+        txt.spc()
+        txt.print_bool(xmem.reserve("empty", 0) == 0)
+        txt.spc()
+        txt.print_bool(xmem.failed)
+        txt.spc()
+        txt.print_bool(xmem.find("empty") == 0)
+        txt.nl()
+
         ; released: the room is there again
         xmem.release("text")
         txt.print("released ")
