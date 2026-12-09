@@ -1,8 +1,8 @@
 # Design: a keyboard scanner in the library
 
 Status: the shared part, the C64's device and the tests of both are built
-(`keyboard`, `lib/docs/keyboard.md`, `make keycheck`).  The other machines
-are to come.  This page is for working on the library and is not installed.
+(`keyboard`, `lib/docs/keyboard.md`, `make keycheck`), and the C64's was
+tried by hand on a C64 Ultimate.  The other machines are to come.  This page is for working on the library and is not installed.
 
 ## Why
 
