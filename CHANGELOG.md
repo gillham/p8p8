@@ -93,6 +93,18 @@
 
 ### Added
 
+- C64: `keyboard`, a scanner of the keyboard's matrix that a program turns
+  on (`%import keyboard`; `lib/docs/keyboard.md`).  A key is an event of
+  three things: what it types, which key it is (C= with X is `'x'`, CTRL
+  with S is `'s'`), and the modifiers that were held when it went down,
+  the two shift keys apart.  Several keys at once, `down()` for each, the
+  matrix as bytes, repeat with its delay and rate.  A scan with a ghost in
+  it, or with port 1's joystick on the lines, counts for nothing.  On
+  every other machine the module builds and says that there is no scanner
+  (`keyboard.AVAILABLE`).  `make keycheck`.  First part of
+  `docs/KEYBOARD-DESIGN.md`; what a pressed key gives on the real matrix
+  is tried by hand (`tests/keyboard/show.p8`), not by a suite.
+
 - C64 and C128: `reu`, a driver for the RAM Expansion Unit
   (`%import reu`; `lib/docs/reu.md`).  `reu.detect()` finds the size, 128 KB
   to 16 MB, without changing the REU's memory; `stash`, `fetch`, `exchange`,

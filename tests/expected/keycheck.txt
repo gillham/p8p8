@@ -1,0 +1,38 @@
+-- logic, host
+one: 110/110/0
+held: -
+lshift: 109/110/1
+early: 119/120/8
+3 keys: 109/109/0 118/118/0 127/127/0
+corner: 109/109/0 112/112/0 117/117/0
+true -
+stick: -
+130/130/0
+space: 32/32/0 32/32/0 32/32/0 32/32/0
+last: 133/133/0 134/134/0
+state: 6 true false 16 0/144/6
+full: 15
+flush: -
+done
+-- logic, c64
+one: 110/110/0
+held: -
+lshift: 109/110/1
+early: 119/120/8
+3 keys: 109/109/0 118/118/0 127/127/0
+corner: 109/109/0 112/112/0 117/117/0
+true -
+stick: -
+130/130/0
+space: 32/32/0 32/32/0 32/32/0 32/32/0
+last: 133/133/0 134/134/0
+state: 6 true false 16 0/144/6
+full: 15
+flush: -
+done
+-- the C64's keyboard, on and off
+on: the clock went on
+false 0 0 false false
+65 193 176 83 19 133 145
+off: true
+done

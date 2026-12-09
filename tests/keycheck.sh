@@ -1,0 +1,49 @@
+#!/bin/sh
+# The keyboard scanner (lib/common/shared_keyboard.p8).  tests/keyboard/logic.p8 tries its
+# shared part on a keyboard whose keys the test holds (tests/keyboard/double): built for
+# the host and run there, and built for the C64 and run in x64sc, which must print the
+# same.  tests/keyboard/c64on.p8 turns the scanner on and off on the C64's own keyboard,
+# with no key pressed (an emulator cannot be told to hold keys of the matrix: what a
+# pressed key gives is tried by hand with tests/keyboard/show.p8).  The Makefile compares
+# with tests/expected/keycheck.txt.
+#
+# Usage: tests/keycheck.sh <p8c>         (needs clang, 64tass and x64sc in the path)
+p8c=${1:-build/llvm64/p8c}
+lib=${P8P8_LIB:-lib}
+work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_key.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+run() {     # run <directory> <name>: the program in x64sc, its screen printed
+    address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$1/$2.vice-mon-list")
+    printf 'break %s\ncommand 1 "bsave \\"screen.bin\\" 0 0400 07e7"\n' "$address" > "$1/mon.txt"
+    rm -f "$1/screen.bin"
+    (cd "$1" && exec x64sc -console -warp -limitcycles 900000000 -moncommands mon.txt \
+        -autostartprgmode 1 -autostart $2.prg > vice.log 2>&1 < /dev/null) &
+    emulator=$!
+    n=0
+    while [ $n -lt 60 ] && [ ! -s "$1/screen.bin" ]; do n=$((n + 1)); /bin/sleep 1; done
+    pkill -P $emulator 2> /dev/null
+    kill $emulator 2> /dev/null
+    wait $emulator 2> /dev/null
+    python3 -c "
+import os, sys
+if not os.path.exists(sys.argv[1]):
+    print('(the program did not end)')
+    sys.exit(0)
+data = open(sys.argv[1], 'rb').read()
+for row in range(0, len(data), 40):
+    line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
+    if line and not line.startswith(('READY', 'RUN', 'LOAD', 'SEARCH')) and '*' not in line and 'BYTES FREE' not in line:
+        print(line.lower())" "$1/screen.bin"
+}
+
+mkdir -p "$work/host" "$work/c64" "$work/on"
+echo "-- logic, host"
+"$p8c" -lib "$lib" -target llvm64 -srcdirs tests/keyboard/double -o "$work/host/logic" tests/keyboard/logic.p8 || exit 1
+"$work/host/logic"
+echo "-- logic, c64"
+"$p8c" -lib "$lib" -target c64 -srcdirs tests/keyboard/double -out "$work/c64" tests/keyboard/logic.p8 || exit 1
+run "$work/c64" logic
+echo "-- the C64's keyboard, on and off"
+"$p8c" -lib "$lib" -target c64 -out "$work/on" tests/keyboard/c64on.p8 || exit 1
+run "$work/on" c64on
