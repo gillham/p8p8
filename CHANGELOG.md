@@ -38,6 +38,14 @@
   upstream's routine (`math.asm`): p8p8's library has a copy with the test
   on all four.  Found by the p8vi editor, whose region for its text came
   out with a size of 0.  `make c64libcheck`.
+- `xmem`'s catalog was in the wrong place: its entries were $800 from the
+  area's start and ran on to $17bf, into the first overlay's place at
+  $1000 (a cast without parentheses in the address).  A program with
+  overlays whose catalog was made after the overlays were loaded had the
+  start of overlay 1 zeroed in the REU, and stopped when that overlay was
+  brought back.  The entries are at $40 to $fff, as the documents and
+  `tools/reucat.py` have it.  A catalog that an earlier build left is not
+  found once, and what was kept in it is lost.  Found by the p8vi editor.
 - `xmem.keep` and `xmem.reserve` refuse a size of 0 (they return 0 and set
   `failed`): they gave out an address at the very end of the memory, where
   nothing is, and what was written there came round to the catalog.

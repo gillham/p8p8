@@ -44,7 +44,7 @@ for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
     if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
                         'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
-                        'FULL', 'STREAM', 'RECTS', 'BUILD', 'PAGES', 'NONE', 'NO EXT', 'XMEM', 'BANK 1', '?')) or (line and line[0].isdigit()):
+                        'FULL', 'STREAM', 'RECTS', 'BUILD', 'PAGES', 'NONE', 'NO EXT', 'XMEM', 'BANK 1', 'ENTRY', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }

@@ -32,6 +32,16 @@ main {
         show(xmem.reserve("one", 16384))        ; the same again
         txt.nl()
 
+        ; where the catalog has them: the first entry after the overlays' own is $60 from
+        ; the area's start (its name is there), and nothing of the catalog is beyond $1000
+        reu.fetch(&back, mklong2(xmem.base_bank, $0060), 3)
+        txt.print("entry ")
+        txt.print_bool(back[0] == 'o' and back[1] == 'n' and back[2] == 'e')
+        reu.fetch(&back, mklong2(xmem.base_bank, $0fe0), 16)       ; the last slot: empty
+        txt.spc()
+        txt.print_ub(back[0] | back[15])
+        txt.nl()
+
         ; a kept region, from the REU's end
         long text = xmem.keep("text", 65536)
         txt.print("kept ")
