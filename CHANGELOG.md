@@ -136,6 +136,13 @@
 
 ### Added
 
+- C128 and Commander X16: the `keyboard` scanner (below) for them too.
+  The C128's reads all eleven lines (number pad, ESC, TAB, ALT, the top
+  row's cursor keys) from thirteen bytes in low memory, because its
+  interrupt arrives with the BASIC ROM over the program.  The X16's takes
+  the KERNAL's word of each key (`cx16.KEYHDL`) and the KERNAL's tables of
+  the layout that is set; any number of keys at once.  In emulators only:
+  see "Tested" in `lib/docs/keyboard.md`.
 - C64 and VIC-20: `keyboard`, a scanner of the keyboard's matrix that a program turns
   on (`%import keyboard`; `lib/docs/keyboard.md`).  A key is an event of
   three things: what it types, which key it is (C= with X is `'x'`, CTRL

@@ -7,6 +7,7 @@ kdev {
     %option ignore_unused
 
     const ubyte ROWS = 8
+    const ubyte GHOSTS = 1              ; a matrix: three keys can make a fourth look pressed
     const ubyte MODS = 4
     ubyte[MODS] mod_row = [1, 6, 7, 7]          ; left shift (15), right shift (52), C= (61), CTRL (58)
     ubyte[MODS] mod_mask = [$80, $10, $20, $04]

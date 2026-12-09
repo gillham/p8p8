@@ -1,8 +1,9 @@
 # Design: a keyboard scanner in the library
 
-Status: the shared part, the C64's and the VIC-20's devices and the tests
-are built (`keyboard`, `lib/docs/keyboard.md`, `make keycheck`), and the
-C64's was tried by hand on a C64 Ultimate.  The other machines are to come.  This page is for working on the library and is not installed.
+Status: the shared part, the devices of the C64, the VIC-20, the C128 and
+the Commander X16 and the tests are built (`keyboard`,
+`lib/docs/keyboard.md`, `make keycheck`), and the C64's was tried by hand
+on a C64 Ultimate.  The MEGA65 is to come.  This page is for working on the library and is not installed.
 
 ## Why
 
@@ -52,6 +53,8 @@ program turns on, gives every program the same.
 ```prog8
 kdev {
     const ubyte ROWS            ; bytes of matrix: 8 on the C64
+    const ubyte GHOSTS          ; 1: a matrix, where three keys can make a fourth look
+                                ; pressed; 0: keys that report themselves (the X16)
     ubyte[ROWS] now             ; what read() found, a bit set for a key that is down
     const ubyte MODS            ; how many modifier keys
     ubyte[] mod_row             ; the byte of the matrix each is in
@@ -77,6 +80,26 @@ read their matrix with the same code (`lib/common/keyboard_cbm_matrix.asm`,
 given the two ports), and `hook()` puts a routine at the KERNAL's vector
 that does the scan, `UDTIM`, and the end of the KERNAL's own routine:
 nothing is saved for it, because the scan uses nothing but the registers.
+
+The C128: the same with eleven lines (three of them the VIC's `$d02f`) and
+the tables at `$fa80`, `$fad9`, `$fb32`, `$fb8b`.  Its interrupt arrives
+with the BASIC ROM mapped in at `$4000`, so `hook()` copies thirteen bytes
+to `$0290` that set the MMU to the program's configuration, call
+`kcore.step`, set it back and jump to the KERNAL's routine (`$fa65`).  That
+routine is not cut short as on the C64: the keyboard scan is called from
+inside the screen editor's interrupt part (`$c194`, which does the split
+screen and the cursor and is not to be copied), so the KERNAL's "a key is
+down" vector (`$033a`) is pointed at the end of its scan (`$c6c4`).
+
+The X16: `read()` reads nothing.  The KERNAL calls `cx16.KEYHDL` for every
+key down and up with the key's number (bit 7: up); the device's routine
+there keeps the bits of `now` and answers 0, which makes the KERNAL forget
+the key.  `kcore.step` runs from the interrupt vector before the KERNAL's
+routine, for the repeat.  `key_of` and `typed_of` look in the KERNAL's
+tables in RAM bank 0 (`keymap_data` at `$a000`: eleven tables of 128 bytes,
+byte 0 the modifiers they are for with bit 7 for ISO, byte n the key n),
+which is the KERNAL's inside and not an interface, but one that its source
+asserts the address of.
 
 ## The shared module
 
@@ -116,15 +139,11 @@ counts keys, which refuses four that are fine), turning off.
 
 ## Not decided or not there yet
 
-- The C128: three more rows (`$d02f`), ALT, CAPS LOCK (not in the matrix:
-  bit 6 of `$01`); its tables are at `$fa80`, `$fad9`, `$fb32`, `$fb8b`, 89
-  bytes each.  Its interrupt arrives with the BASIC ROM mapped in at
-  `$4000`, so a routine at the vector must be below that or be reached
-  through a few bytes that are (as the C128's `xmem` device does at
-  `$0200`), and it ends through `$ff33`.
-- The X16 (the KERNAL's key handler vector gives key down and key up) and
-  the MEGA65 (its matrix at `$d613`/`$d614`, as the user's own routine
-  reads it, or the typed-key queue at `$d610`).
+- The MEGA65 (its matrix at `$d613`/`$d614`, as the user's own routine
+  reads it, or the typed-key queue at `$d610`).  Nothing of the library
+  has run on a real one, so it waits for that.
+- CAPS LOCK on the C128 (bit 6 of `$01`) and on the X16 (the KERNAL's
+  `caps` table: for which keys it means shift); the X16's dead keys.
 - A program with an interrupt handler of its own calls `keyboard.step()`
   from it; `on()` is for the others.
 - Layouts other than the machine's.
