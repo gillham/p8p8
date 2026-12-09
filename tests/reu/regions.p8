@@ -81,7 +81,7 @@ main {
         void xmem.require()
 
         ; what require() says when it could never fit: more than this REU, more than any
-        void xmem.reserve("larger", reu.size())
+        void xmem.reserve("larger", reu.size() - 256)
         void xmem.require()
         void xmem.reserve("largest", $01000000)
         void xmem.require()
@@ -90,7 +90,7 @@ main {
         xmem.release("text")
         txt.print("released ")
         show(xmem.find("text"))
-        txt.print_bool(xmem.floor == reu.size())
+        txt.print_bool(xmem.floor_page == xdev.pages())
         txt.nl()
 
         ; a catalog that is there decides where the area is: one at 0, on any REU

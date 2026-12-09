@@ -29,7 +29,7 @@ main {
         txt.print("kept ")
         txt.print_bool(xmem.found)
         txt.spc()
-        txt.print_bool(text + 30000 == xmem.base + mklong2(xmem.size_kb() >> 6, xmem.size_kb() << 10))
+        txt.print_bool(text + 30208 == mklong(0, msb(xdev.pages()), lsb(xdev.pages()), 0))      ; whole pieces of 256
         ubyte i
         for i in 0 to 15
             data[i] = i * 3 + 1

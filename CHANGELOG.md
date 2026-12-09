@@ -123,6 +123,10 @@
   place; 8,064 KB in xmega65), copied by DMA.
 - C128: `xmem` uses RAM bank 1 (62 KB) when there is no REU, so every C128
   has extended memory; with an REU nothing changes.
+- `xmem` is smaller: with `xpages` it adds 4.6 KB to a C64 program, where
+  the first version added 5.7.  It counts in pieces of 256 bytes inside, so
+  a region starts at a multiple of 256 and its size is rounded up to one.
+  `xpages.slot()` puts a slot of the page cache at an address of its own.
 - `xpages`: a cache of pages in a region, after the page store of the p8vi
   editor: `map(page)` gives a page's bytes, `changed()` and `sync()` write
   back.  Up to four slots in main memory where the memory is copied (the

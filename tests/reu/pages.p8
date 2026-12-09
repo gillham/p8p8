@@ -8,14 +8,16 @@
 
 main {
     ubyte[xpages.STATE] text
-    uword slots = memory("slots", 768, 1)       ; three slots of 256 bytes
+    uword slots = memory("slots", 512, 1)       ; two slots of 256 bytes in one piece
+    uword apart = memory("apart", 256, 1)       ; and a third elsewhere
     ubyte[16] check
     const uword PAGES = 40
 
     sub start() {
         void xmem.init()
         txt.print("pages ")
-        txt.print_bool(xpages.open(&text, "text", PAGES, 256, slots, 3))
+        txt.print_bool(xpages.open(&text, "text", PAGES, 256, slots, 2))
+        xpages.slot(&text, 2, apart)
         txt.spc()
         txt.print_uw(xpages.count(&text))
         ; every page gets its number in all its bytes but the last, which gets 255 less it

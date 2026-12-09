@@ -42,15 +42,15 @@ def catalog(image):
         for slot in range(SLOTS):
             at = base + ENTRIES_AT + slot * ENTRY_SIZE
             entry = image[at:at + ENTRY_SIZE]
-            if len(entry) < ENTRY_SIZE or entry[12] == 0:
+            if len(entry) < ENTRY_SIZE or entry[26] == 0:
                 continue
             if word(entry, 30) != checksum(entry[:30]):
                 continue
             # (as the C64 has them: a program's small letters are these bytes)
             name = entry[:12].split(b'\0')[0].decode('latin-1').lower()
-            entries.append(dict(slot=slot, name=name, kind=entry[12], address=three(entry, 13),
-                                size=three(entry, 16), used=three(entry, 19), id=word(entry, 22)))
-        return base, three(header, 6), entries
+            entries.append(dict(slot=slot, name=name, kind=entry[26], address=three(entry, 12),
+                                size=three(entry, 16), used=three(entry, 20), id=word(entry, 24)))
+        return base, three(header, 8), entries
     return None
 
 

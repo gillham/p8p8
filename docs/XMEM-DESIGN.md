@@ -116,6 +116,16 @@ version, the area's `base`, the lowest address of a persistent region (the
 | id | a build or format number, for the owner to tell whether it knows the contents |
 | checksum | of a persistent region's contents, when its owner keeps one |
 
+*As built* (`lib/common/shared_xmem.p8`, `tools/reucat.py`): the header is 16
+bytes at offset $10 of the area: "P8XM", the version (1), the area's 64 KB
+bank, two bytes of 0, the floor (4 bytes), two of 0, and a checksum (2: the
+sum of the 14 bytes before it and $a55a).  The entries are 32 bytes each
+from offset $40, 126 of them: the name (12, padded with 0), the address
+(4), the size (4), the bytes used (4), the id (2), the kind (1: 0 free, 1
+scratch, 2 kept, 3 the overlays), three bytes of 0, and a checksum (2, as
+the header's, of the 30 bytes before it).  There is no owner and no
+checksum of a region's contents.  Addresses and sizes are multiples of 256.
+
 Entry 0 is the program's overlays, at a fixed place so that the compiler's
 own code reads it without a search.
 
@@ -253,5 +263,9 @@ user like any other: it reserves a region and counts its banks from there.
    are done.*  Still to come, each a device module after what the editor
    (p8vi) does on that machine: the Atari 130XE's banks, the Apple II's
    auxiliary memory, the TRS-80 Model 4's second 64 KB; the MEGA65's chip
-   RAM where there is no attic RAM.  And `xmem` wants to be smaller: with
-   `xpages` it is 5.7 KB of a C64 program.
+   RAM where there is no attic RAM.  `xmem` was made smaller once: it
+   counts in pieces of 256 bytes, 16 bits inside, and reads its two buffers
+   by constant index; with `xpages` it is 4.6 KB of a C64 program, where it
+   was 5.7.  More would need its inside in assembly, or the compiler to
+   make an address that is a constant plus an offset into plain absolute
+   addressing for `peekw` and `peekl`.

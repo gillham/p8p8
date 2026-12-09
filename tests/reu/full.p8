@@ -10,11 +10,11 @@ main {
         void xmem.init()
         ; what a program without overlays could have left: a kept region down to the
         ; catalog's end
-        xmem.next = mklong2(xmem.base_bank, $1000)
+        xmem.next_page = mkword(xmem.base_bank, $10)
         if xmem.keep("all", xmem.free()) == 0
             txt.print("full: not kept\n")
         txt.print("full ")
-        txt.print_bool(xmem.floor == xmem.next)
+        txt.print_bool(xmem.floor_page == xmem.next_page)
         txt.nl()
         txt.print_ub(first.one(4))
         txt.print("not reached\n")
