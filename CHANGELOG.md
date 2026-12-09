@@ -119,6 +119,10 @@
   overlay banks.  `xmem.ALWAYS` (the machine always has the memory) and
   `xmem.MAPPED` with `xmem.map()` (it can be used in place) say what is
   different.
+- MEGA65: `xmem` on the attic RAM (from $8020000, behind the overlays'
+  place; 8,064 KB in xmega65), copied by DMA.
+- C128: `xmem` uses RAM bank 1 (62 KB) when there is no REU, so every C128
+  has extended memory; with an REU nothing changes.
 - `xpages`: a cache of pages in a region, after the page store of the p8vi
   editor: `map(page)` gives a page's bytes, `changed()` and `sync()` write
   back.  Up to four slots in main memory where the memory is copied (the

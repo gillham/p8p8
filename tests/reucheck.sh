@@ -11,9 +11,10 @@
 # tools/reucat.py reads; and containers.p8, the stream and the stack of rectangles.
 #
 # pages.p8 is the cache of pages.  The X16 runs the same modules on its banked RAM, in
-# x16emu.  none.p8 is for a machine without extended memory (the PET, in xpet).
+# x16emu, the MEGA65 on its attic RAM in xmega65, and the C128 without an REU on its
+# RAM bank 1.  none.p8 is for a machine without extended memory (the PET, in xpet).
 #
-# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc, x128, xpet and x16emu in the path)
+# Usage: tests/reucheck.sh <p8c>         (needs 64tass, x64sc, x128, xpet, x16emu and xmega65 in the path)
 p8c=${1:-build/llvm64/p8c}
 lib=${P8P8_LIB:-lib}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_reu.XXXXXX")
@@ -43,7 +44,7 @@ for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
     if line.startswith(('SIZE', 'DETECT', 'ACROSS', 'SWAP', 'FILL', 'MEMORY', 'RECT', 'NOTHING', 'DONE', 'BASE', 'SCRATCH',
                         'KEPT', 'NEXT', 'ITS OWN', 'TOO MUCH', 'THE REU', 'NEEDS', 'RELEASED', 'FOUND', 'INIT', 'WITH',
-                        'FULL', 'STREAM', 'RECTS', 'BUILD', 'PAGES', 'NONE', 'NO EXT', '?')) or (line and line[0].isdigit()):
+                        'FULL', 'STREAM', 'RECTS', 'BUILD', 'PAGES', 'NONE', 'NO EXT', 'XMEM', 'BANK 1', '?')) or (line and line[0].isdigit()):
         print(line)
 PY
 }
@@ -167,6 +168,23 @@ x16 xregions
 x16 containers
 x16 pages
 x16 withoverlays
+# the MEGA65: the same on its attic RAM, in xmega65
+for program in xregions containers pages; do
+    mkdir -p "$work/m65"
+    "$p8c" -lib "$lib" -target mega65 -out "$work/m65" tests/reu/$program.p8 || exit 1
+    echo "-- $program, mega65"
+    (cd "$work/m65" && rm -f screen.txt && timeout 90 xmega65 -headless -sleepless -besure -prg $program.prg -prgexit \
+        -dumpscreen screen.txt > run.log 2>&1 < /dev/null)
+    sed -n '/ RUN:/,$p' "$work/m65/screen.txt" | sed 's/{\$A0}//g' | sed 's/ *$//' \
+        | grep -E '^(XMEM|SCRATCH|KEPT|NEXT|TOO MUCH|THE ATTIC|RELEASED|STREAM|RECTS|PAGES|DONE)'
+done
+# the C128 without an REU: its second 64 KB, RAM bank 1
+mkdir -p "$work/bank1"
+for program in xregions pages; do
+    "$p8c" -lib "$lib" -target c128 -out "$work/bank1" tests/reu/$program.p8 || exit 1
+    echo "-- $program, c128, no REU (bank 1)"
+    run x128 "$work/bank1" $program +reu
+done
 # a machine without extended memory (the PET): the same modules, with nothing behind them
 mkdir -p "$work/none"
 "$p8c" -lib "$lib" -target pet32 -out "$work/none" tests/reu/none.p8 || exit 1

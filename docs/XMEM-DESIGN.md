@@ -248,8 +248,10 @@ user like any other: it reserves a region and counts its banks from there.
    places before it reads the file.  That also notices an REU that
    something else wrote into, which an entry would not, and needs no
    catalog.  Entry 0 is still not written.
-5. The X16 and the MEGA65 behind the same interface; the VDC.  *The X16 is
-   done.*  Still to come, each a device module after what the editor
-   (p8vi) does on that machine: the MEGA65's attic RAM (DMA), the C128's
-   RAM bank 1, the Atari 130XE's banks, the Apple II's auxiliary memory,
-   the TRS-80 Model 4's second 64 KB.
+5. The X16 and the MEGA65 behind the same interface; the VDC.  *The X16,
+   the MEGA65 (attic RAM) and the C128's RAM bank 1 (when there is no REU)
+   are done.*  Still to come, each a device module after what the editor
+   (p8vi) does on that machine: the Atari 130XE's banks, the Apple II's
+   auxiliary memory, the TRS-80 Model 4's second 64 KB; the MEGA65's chip
+   RAM where there is no attic RAM.  And `xmem` wants to be smaller: with
+   `xpages` it is 5.7 KB of a C64 program.
