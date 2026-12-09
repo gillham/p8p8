@@ -5,12 +5,14 @@
 ; The scanner by hand, as a typewriter: what is typed appears as text, so that a missed or
 ; doubled letter shows.  Return starts a line, DEL takes a character back; keys that type
 ; nothing printable are not shown.  STOP ends it and says how many keys came, and how
-; many were lost because the queue was full.
+; many were lost because the queue was full.  The screen is in small and capital letters
+; while it runs.
 ;
 ;       p8c -target c64 tests/keyboard/typing.p8
 
 main {
     sub start() {
+        txt.lowercase()                     ; small and capital letters, as text is typed
         txt.clear_screen()
         txt.print("type; stop ends\n\n")
         keyboard.on()
@@ -38,5 +40,6 @@ main {
         txt.print("  lost: ")
         txt.print_uw(keyboard.lost)
         txt.nl()
+        txt.uppercase()                     ; (the machine's own letters again)
     }
 }
