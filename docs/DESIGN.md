@@ -1953,6 +1953,16 @@ assembly alone names stays.  Before that every program carried all of
 `textio`'s and `diskio`'s routines.  With both: divmix 903 bytes, functions
 2300, strlib 3986 (the 6809's are 1123, 2808 and 4227).
 
+**Defers and what is used.**  A program with `defer` has one routine that
+runs every pending defer at `sys.exit` (`prog8_defer.defer_unwind_all`,
+written by `irgen.gen_defer_block`): for each subroutine with defers a
+compare, a branch, a call of that subroutine's handler and a jump.  Those
+calls are not uses: `irprune.scan_chunk` does not follow them, and when
+everything that is used has been marked, `drop_dead_handlers` takes the
+four instructions out for each subroutine that is not.  (Before, any
+subroutine with a `defer` was kept as soon as one that is called had one
+too.)
+
 `sys.wait` counts 60ths of a second on the timer chip's first counter (the
 8253 that every PC has, read through ports $43 and $40).  The BIOS has it
 count down by two, so a 60th is 39772 of what is read; the first call

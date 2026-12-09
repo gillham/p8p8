@@ -125,6 +125,7 @@ irprune {
             else
                 visit_var(e)
         }
+        drop_dead_handlers()
         sweep(p)
     }
 
@@ -211,6 +212,57 @@ irprune {
 
     sub find_cstr(^^ubyte name) -> ^^Entry {
         return find(name, buf.cstr_len(name))
+    }
+
+    ; is this the routine that runs a subroutine's defers?  (irgen names it)
+    sub defer_handler(^^ubyte name) -> bool {
+        long n = buf.cstr_len(name)
+        return n > 20 and buf.bytes_equal(name + n - 20, ".prog8_invoke_defers", 20)
+    }
+
+    ; In the routine that runs all pending defers: for each subroutine with defers a
+    ; compare, a branch, the call of its handler and a jump (irgen's gen_defer_block).
+    ; The four for a subroutine that nothing uses are taken out.
+    sub drop_dead_handlers() {
+        ^^Entry unwind = find_cstr("prog8_defer.defer_unwind_all")
+        if unwind == 0 or not unwind.live
+            return
+        ^^ir.Sub s = unwind.item
+        ^^ir.Chunk c = s.chunks
+        while c != 0 {
+            ^^ir.Instr before = 0
+            ^^ir.Instr i = c.first
+            while i != 0 {
+                ^^ir.Instr second = i.next
+                ^^ir.Instr third = 0
+                ^^ir.Instr fourth = 0
+                if second != 0
+                    third = second.next
+                if third != 0
+                    fourth = third.next
+                bool dead = false
+                if fourth != 0 and i.op == ir.OP_CMPI and second.op == ir.OP_BSTNE and third.op == ir.OP_CALL
+                   and third.sym != 0 and fourth.op == ir.OP_JUMP and defer_handler(third.sym) {
+                    ^^Entry handler = find_cstr(third.sym)
+                    dead = handler == 0 or not handler.live
+                }
+                if dead {
+                    ^^ir.Instr after = fourth.next
+                    if before == 0
+                        c.first = after
+                    else
+                        before.next = after
+                    if after == 0
+                        c.last = before
+                    i = after
+                }
+                else {
+                    before = i
+                    i = i.next
+                }
+            }
+            c = c.next
+        }
     }
 
     sub mark(^^Entry e) {
@@ -312,9 +364,13 @@ irprune {
             scan_text(c.text, c.textlen, blockname, subname)
             return
         }
+        ; (the routine that runs every subroutine's defers at sys.exit calls the handler of
+        ; each: that does not make a subroutine used.  Its calls of the ones that are not
+        ; are taken out afterwards, in drop_dead_handlers.)
+        bool unwinding = subname != 0 and strings.compare(subname, "prog8_defer.defer_unwind_all") == 0
         ^^ir.Instr i = c.first
         while i != 0 {
-            if i.sym != 0 {
+            if i.sym != 0 and not (unwinding and i.op == ir.OP_CALL and defer_handler(i.sym)) {
                 mark_cstr(i.sym)
                 if i.op == ir.OP_CALLFAR or i.op == ir.OP_CALLFARVB
                     scan_text(i.sym, buf.cstr_len(i.sym), 0, 0)     ; "#bank,address,name"

@@ -30,6 +30,13 @@
 
 ### Fixed
 
+- A subroutine with a `defer` that nothing called was kept in the program,
+  with everything it calls, as soon as a subroutine that is called had a
+  `defer` too: the routine that runs all pending defers at `sys.exit` calls
+  the handler of each such subroutine, and that counted as a use.  It no
+  longer does, and the calls for the subroutines that are left out are
+  taken out of that routine.  A test case of 420 bytes is 341; a text UI's
+  editor demo lost 3.5 KB of menu code that it never called.
 - A long multiplied by a long gave 0 on every 6502 machine when the
   multiplier's bits were all in the high bytes of its two words after one
   shift: `x * 1024`, `x * 512`, `x * $20000`, `x * -1024` with variables
