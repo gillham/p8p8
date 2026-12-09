@@ -236,6 +236,9 @@ Options are upstream's where both have them, with one dash or two.
   directory, which is a repository of its own: upstream's library unchanged,
   with machines, modules, and minor bugfixes that are added beside it
   ([TARGETS.md](TARGETS.md)).
+- A long times a long is right for every multiplier on the 6502 machines:
+  upstream's `multiply_longs` ends its loop when the low bytes of the
+  multiplier's two words are 0, and gives 0 for `x * 1024` with variables.
 - `txt.setcc` on the C64 and the C128 takes the colour's address from the
   table of colour rows, where upstream's adds $d4 to the screen row's high
   byte: the same while the screen is at $0400, and right when a program has

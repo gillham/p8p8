@@ -30,6 +30,14 @@
 
 ### Fixed
 
+- A long multiplied by a long gave 0 on every 6502 machine when the
+  multiplier's bits were all in the high bytes of its two words after one
+  shift: `x * 1024`, `x * 512`, `x * $20000`, `x * -1024` with variables
+  (a constant power of two is a shift and was right).  The library's
+  routine ended its loop on two of the multiplier's four bytes.  It is
+  upstream's routine (`math.asm`): p8p8's library has a copy with the test
+  on all four.  Found by the p8vi editor, whose region for its text came
+  out with a size of 0.  `make c64libcheck`.
 - C64 and C128: `txt.setcc` put the colour into other memory when the
   program had moved its screen (and written the new rows into the
   library's table of screen rows, as a text UI with a font of its own
