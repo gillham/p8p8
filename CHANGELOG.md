@@ -30,6 +30,15 @@
 
 ### Fixed
 
+- C64 and C128: `txt.setcc` put the colour into other memory when the
+  program had moved its screen (and written the new rows into the
+  library's table of screen rows, as a text UI with a font of its own
+  does): it made the colour's address of the screen row's, by adding $d4
+  to its high byte, which is right at $0400 only.  It takes it from the
+  table of colour rows now.  With the screen at $0400 nothing changes; a
+  program that calls `setcc` and not `setclr` is some 70 bytes larger (that
+  table).  This is upstream's routine: the two targets have copies of
+  `textio` of their own now.  `make c64libcheck`.
 - Overlays on the C64, the C128 and the MEGA65: after a call from the main
   program into an overlay, the overlay that had been in the window before
   was copied back, though nobody waited for it; a loop in the main program

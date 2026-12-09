@@ -236,6 +236,10 @@ Options are upstream's where both have them, with one dash or two.
   directory, which is a repository of its own: upstream's library unchanged,
   with machines, modules, and minor bugfixes that are added beside it
   ([TARGETS.md](TARGETS.md)).
+- `txt.setcc` on the C64 and the C128 takes the colour's address from the
+  table of colour rows, where upstream's adds $d4 to the screen row's high
+  byte: the same while the screen is at $0400, and right when a program has
+  moved its screen and written the new rows into `txt.setchr._screenrows`.
 - A machine's description is a properties file in the format of upstream's
   custom targets, with a few keys of p8p8's own (the startup code among
   them, which upstream has in its Kotlin sources for its built-in machines).
