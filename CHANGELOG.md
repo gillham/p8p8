@@ -38,6 +38,9 @@
 
 ### Fixed
 
+- A block in an overlay, with a constant, of which no subroutine is used
+  (so that the overlay has nothing in it): the program did not assemble,
+  "not defined symbol", because the block's name was nowhere.
 - `-encoding` no longer changes the strings of the library's modules, only
   those of the program's own (as a `%encoding` in the main module does
   with upstream's compiler).  With `-encoding iso` on the Commander X16,

@@ -459,6 +459,10 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target cx16 -asm -out build/asmtest/6502 tests/hello.p8
 	@$(P8P8) -lib lib -target cpm -asm -out build/asmtest/z80 tests/hello.p8
 	@test "$$(ls build/asmtest/6502 build/asmtest/z80 | tr '\n' ' ')" = "build/asmtest/6502: hello.asm  build/asmtest/z80: hello.asm "
+	@echo "test an overlay with nothing in it"
+	@if command -v 64tass > /dev/null 2>&1; then \
+		$(P8P8) -lib lib -target c64 -out $(OUT) tests/overlay/emptyblock.p8 2>&1 | diff -u tests/expected/overlay_emptyblock.txt -; \
+	else echo "(no 64tass here: left out)"; fi
 	@echo "test bad_overlay (%overlay: where it may stand)"
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_overlay.p8 2>&1 | diff -u tests/expected/bad_overlay.txt -
 	@echo "test bad_builtin_names (an asmsub or extsub named as a builtin function)"

@@ -3016,6 +3016,13 @@ gen6502 {
                     subroutine(bl, lone, false)
                 lone = lone.next
             }
+            ; a block whose overlay has nothing in it is written nowhere: its name must
+            ; still be there for its constants, which are defined inside it
+            if cur_overlay == 0 and bl.overlay != 0 and not overlay_used(bl.overlay) {
+                put(bl.name)
+                raw("  .proc")
+                raw("    .pend")
+            }
             return
         }
         if true {
