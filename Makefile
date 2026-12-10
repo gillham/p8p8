@@ -299,6 +299,9 @@ test:	$(TESTBIN) $(P8P8)
 	else echo "(no 64tass here: the directive and ROM checks are left out)"; fi
 	@echo "test literals encoding_option"
 	@$(P8P8) -target c64 -encoding iso -types -ast -nopos -nolib tests/encoding_option.p8 | diff -u tests/expected/$(TARGET)_literals_encoding_option.txt -
+	@echo "test -encoding leaves the library alone"
+	@$(P8P8) -lib lib -target cx16 -encoding iso -asm -out $(OUT) tests/encoding_library.p8 > /dev/null
+	@grep -c -E 'modifier +\.byte +44,83,44,63,0|\.byte +72,101,108,108,111,32,97,98,99,0' $(OUT)/encoding_library.asm | diff -u tests/expected/encoding_library.txt -
 	@echo "test option order"
 	@$(P8P8) tests/encoding_option.p8 -nolib -nopos -ast -types -encoding iso -target c64 | diff -u tests/expected/$(TARGET)_literals_encoding_option.txt -
 	@$(P8P8) -lib lib -ir -out $(OUT) -target c64 tests/hello.p8 && mv $(OUT)/hello.p8ir $(OUT)/hello_before.p8ir

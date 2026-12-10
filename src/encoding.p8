@@ -40,6 +40,9 @@ encoding {
 
     ; set by set_target()
     ubyte target_default = E_ISO
+    ; the target's own encoding when -encoding gave another default: what the library's
+    ; modules stay in (their strings are commands for the machine's DOS and its KERNAL)
+    ubyte library_default = E_INVALID
     bool newline_to_cr = false
 
     ; the %encoding of each source file by file index, E_DEFAULT when none

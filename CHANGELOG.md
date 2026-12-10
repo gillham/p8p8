@@ -38,6 +38,11 @@
 
 ### Fixed
 
+- `-encoding` no longer changes the strings of the library's modules, only
+  those of the program's own (as a `%encoding` in the main module does
+  with upstream's compiler).  With `-encoding iso` on the Commander X16,
+  `diskio`'s `",s,?"`, `'w'` and `'s'` became lowercase ISO, which the DOS
+  does not know: every `f_open_w` and `delete` failed.
 - A subroutine with a `defer` that nothing called was kept in the program,
   with everything it calls, as soon as a subroutine that is called had a
   `defer` too: the routine that runs all pending defers at `sys.exit` calls

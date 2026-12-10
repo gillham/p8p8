@@ -411,7 +411,7 @@ Options p8p8 has that the reference compiler does not:
 
 | Option | What it does |
 |---|---|
-| `-encoding <name>` | the encoding of string and character literals without a prefix, in place of the target's (`%encoding` in a module and a prefix still override it) |
+| `-encoding <name>` | the encoding of string and character literals without a prefix, in place of the target's, in the program's own modules (`%encoding` in a module and a prefix still override it; the library's modules stay in the target's encoding, as their strings are commands for the machine) |
 | `-codegen own\|upstream` | which back end builds a 6502 program |
 | `-cpu 6502\|65c02\|65816\|45gs02` | the CPU a 6502 machine's program is written for, in place of the target's |
 | `-triple <name>` | the platform of an llvm32 program: a profile in the library's `triples/` (WebAssembly, 32-bit ARM and RISC-V Linux) |

@@ -370,6 +370,10 @@ typer {
     sub module_encodings() {
         ^^importer.Module m = importer.modules
         while m != 0 {
+            ; -encoding is for the program: a library module stays in the target's encoding
+            bool keeps = m.is_library and encoding.library_default != encoding.E_INVALID
+            if keeps
+                encoding.file_default[m.file.index as ubyte] = encoding.library_default
             ^^ast.Node d = m.tree.a
             while d != 0 {
                 if d.kind == ast.N_DIRECTIVE and strings.compare(d.name, "encoding") == 0 {
@@ -378,6 +382,8 @@ typer {
                         enc = encoding.from_name(d.a.name)
                     if enc == encoding.E_INVALID
                         error(d, "invalid encoding directive, expected one of default, petscii, sc, atascii, iso, iso5, iso16, cp437, kata, c64os")
+                    else if enc == encoding.E_DEFAULT and keeps
+                        encoding.file_default[m.file.index as ubyte] = encoding.library_default
                     else
                         encoding.file_default[m.file.index as ubyte] = enc
                 }

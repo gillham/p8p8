@@ -1324,8 +1324,10 @@ main {
                 types.far_bits = target.number("far_address_bits", 0) as ubyte
         }
         encoding.set_target(importer.family)
-        if opt_encoding != encoding.E_INVALID
+        if opt_encoding != encoding.E_INVALID {
+            encoding.library_default = encoding.target_default
             encoding.target_default = opt_encoding
+        }
         crumb.at("typing the program")
         typer.run()
         crumb.at("checking the program")
