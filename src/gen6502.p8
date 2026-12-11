@@ -645,10 +645,12 @@ gen6502 {
 
     sub zp_count_chunk(^^ir.Chunk c) {
         if zp_reg_sym == 0 {
-            zp_reg_sym = mem.alloc((ir.regcount + 2) * sizeof(pointer))
-            zp_reg_seq = mem.alloc((ir.regcount + 2) * 4)
+            ; (the count is a uword: the sizes are not, with 8190 registers or more)
+            long regs = ir.regcount as long + 2
+            zp_reg_sym = mem.alloc(regs * sizeof(pointer))
+            zp_reg_seq = mem.alloc(regs * 4)
             long z = 0
-            while z < ir.regcount + 2 {
+            while z < regs {
                 zp_reg_seq[z] = 0
                 z++
             }

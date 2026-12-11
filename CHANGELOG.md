@@ -38,6 +38,12 @@
 
 ### Fixed
 
+- A large program for a 6502 machine could crash the compiler ("internal
+  error: the compiler crashed while generating 6502 code"): with 8,190
+  or more registers in its intermediate code, two tables of the
+  zero-page allocation were made far too small.  Whether it then crashed
+  depended on the exact program, so a statement more or fewer made it go
+  away.
 - A block in an overlay, with a constant, of which no subroutine is used
   (so that the overlay has nothing in it): the program did not assemble,
   "not defined symbol", because the block's name was nowhere.
