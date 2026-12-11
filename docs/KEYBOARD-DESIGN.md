@@ -3,7 +3,7 @@
 Status: the shared part, the devices of the C64, the VIC-20, the C128 and
 the Commander X16 and the tests are built (`keyboard`,
 `lib/docs/keyboard.md`, `make keycheck`), and the C64's was tried by hand
-on a C64 Ultimate.  The MEGA65 is to come.  This page is for working on the library and is not installed.
+on a C64 Ultimate, the C128's in x128 and the X16's on a real machine.  The MEGA65 is to come.  This page is for working on the library and is not installed.
 
 ## Why
 
