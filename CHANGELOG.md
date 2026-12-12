@@ -1,5 +1,14 @@
 # Changes
 
+## Unreleased
+
+### Fixed
+
+- The Windows archive of a release has its name again
+  (`p8p8-<version>-windows-x86_64.zip`): the script that makes it named it
+  after the last document it copied, `SNES.zip`.  (0.12.0's was renamed on
+  the release page; what is in it was right.)
+
 ## 0.12.0
 
 Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,

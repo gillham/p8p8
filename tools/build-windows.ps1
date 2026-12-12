@@ -80,8 +80,8 @@ if ($Dist) {
     Copy-Item "README.md", "CHANGELOG.md", "LICENSE" "$root\"
     # the documents for writing programs, as make install lays them out
     Copy-Item "README.md", "CHANGELOG.md", "LICENSE" "$doc\"
-    foreach ($name in "TARGETS", "DIFFERENCES", "OVERLAYS", "GENESIS", "HATARI", "MACPLUS", "NES", "SNES") {
-        Copy-Item "docs\$name.md" "$doc\docs\"
+    foreach ($page in "TARGETS", "DIFFERENCES", "OVERLAYS", "GENESIS", "HATARI", "MACPLUS", "NES", "SNES") {
+        Copy-Item "docs\$page.md" "$doc\docs\"
     }
     Copy-Item "lib\docs\*.md" "$doc\lib\docs\"
     if (Test-Path "dist\$name.zip") { Remove-Item -Force "dist\$name.zip" }
