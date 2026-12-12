@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.12.0
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.11.1 was.
 
 ### Changed
 
@@ -155,7 +158,11 @@
   row's cursor keys) from thirteen bytes in low memory, because its
   interrupt arrives with the BASIC ROM over the program.  The X16's takes
   the KERNAL's word of each key (`cx16.KEYHDL`) and the KERNAL's tables of
-  the layout that is set; any number of keys at once.  In emulators only:
+  the layout that is set; any number of keys at once.  A key that is let
+  go is passed on to the KERNAL, so that its own modifiers and joystick
+  keys do not stay held, and Pause, which a PC keyboard sends without a
+  release, is one STOP for every press (RUN with shift).  The X16's was
+  tried on a real machine with the US layout, the C128's in x128 only:
   see "Tested" in `lib/docs/keyboard.md`.
 - C64 and VIC-20: `keyboard`, a scanner of the keyboard's matrix that a program turns
   on (`%import keyboard`; `lib/docs/keyboard.md`).  A key is an event of

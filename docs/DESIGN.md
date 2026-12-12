@@ -893,7 +893,7 @@ value on the stack, sets its own overlay's number, and afterwards fetches
 back what it takes off the stack unless that is 0.  (What is in the window,
 `current`, does not say that: after the main program has called overlay 1,
 it is still there, and a call from the main program into overlay 2 would
-copy overlay 1 back for nobody.  It did, until 0.11.2: 4,000 such calls
+copy overlay 1 back for nobody.  It did, until 0.12.0: 4,000 such calls
 took 116 jiffies on a C64 and take 25.)  The main program's code that an
 overlay calls needs nothing for this: it is called plainly, `active` stays
 that overlay's, and a call from there into another overlay brings it back.
