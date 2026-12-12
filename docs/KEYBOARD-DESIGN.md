@@ -93,8 +93,12 @@ down" vector (`$033a`) is pointed at the end of its scan (`$c6c4`).
 
 The X16: `read()` reads nothing.  The KERNAL calls `cx16.KEYHDL` for every
 key down and up with the key's number (bit 7: up); the device's routine
-there keeps the bits of `now` and answers 0, which makes the KERNAL forget
-the key.  `kcore.step` runs from the interrupt vector before the KERNAL's
+there keeps the bits of `now` and answers 0 for a key that goes down, which
+makes the KERNAL forget the key; a key that is let go is passed on, so
+that the KERNAL's own modifiers and joystick keys do not stay held.  (The
+lock keys are not passed on: their lights would say what the scanner does
+not do.)  Pause has no release on a PC keyboard: `read()` lets it go after
+one scan.  `kcore.step` runs from the interrupt vector before the KERNAL's
 routine, for the repeat.  `key_of` and `typed_of` look in the KERNAL's
 tables in RAM bank 0 (`keymap_data` at `$a000`: eleven tables of 128 bytes,
 byte 0 the modifiers they are for with bit 7 for ISO, byte n the key n),

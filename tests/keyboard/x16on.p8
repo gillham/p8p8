@@ -18,6 +18,18 @@ main {
         }}
     }
 
+    ; the same, and what the scanner answers the KERNAL
+    asmsub answer(ubyte code @A) clobbers(X,Y) -> ubyte @A {
+        %asm {{
+            php
+            sei
+            jsr  +
+            plp
+            rts
++           jmp  (cx16.KEYHDL)
+        }}
+    }
+
     sub frames(ubyte count) {
         uword before = cbm.RDTIM16()
         while cbm.RDTIM16() - before < count {
@@ -105,6 +117,23 @@ main {
         txt.spc()
         tell(kdev.PAUSE)
         frames(12)
+        show()
+
+        ; shift with Pause is RUN, as the KERNAL has it; and the KERNAL is told of a key
+        ; that is let go (so that it forgets a modifier), not of one that goes down
+        txt.print("pause with shift, and the answers: ")
+        txt.print_ub(answer(kdev.LEFT_SHIFT))
+        txt.spc()
+        frames(2)
+        tell(kdev.PAUSE)
+        frames(4)
+        txt.print_ub(answer(kdev.LEFT_SHIFT | $80))
+        txt.spc()
+        txt.print_ub(answer(31))
+        txt.spc()
+        txt.print_ub(answer(31 | $80))
+        txt.spc()
+        frames(2)
         show()
 
         ; 2, 3, 0 and - are the corners of a rectangle of a matrix; here they are four keys
