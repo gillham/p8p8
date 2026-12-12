@@ -95,6 +95,18 @@ main {
         frames(2)
         show()
 
+        ; a real keyboard never says that Pause was let go: each press is a STOP all the same
+        txt.print("pause three times, never let go: ")
+        tell(kdev.PAUSE)
+        frames(4)
+        tell(kdev.PAUSE)
+        frames(4)
+        txt.print_bool(keyboard.down(kdev.PAUSE))
+        txt.spc()
+        tell(kdev.PAUSE)
+        frames(12)
+        show()
+
         ; 2, 3, 0 and - are the corners of a rectangle of a matrix; here they are four keys
         txt.print("four at once: ")
         tell(3)

@@ -69,4 +69,4 @@ pkill -P $emulator 2> /dev/null
 kill $emulator 2> /dev/null
 wait $emulator 2> /dev/null
 tr -d '\000\r' < "$work/x16/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' | sed 's/ *$//' \
-    | grep -a -E '^(ON|A:|SHIFT|F1|FOUR|SPACE|OFF|DONE)' | tr 'A-Z' 'a-z'
+    | grep -a -E '^(ON|A:|SHIFT|F1|PAUSE|FOUR|SPACE|OFF|DONE)' | tr 'A-Z' 'a-z'
