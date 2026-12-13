@@ -116,7 +116,7 @@ printf 'trace exec %s\ncommand 1 "bsave \\"screen.bin\\" 0 0400 07e7"\n' "$addre
 again() {       # again <image> <directory of drive 8>
     rm -f "$work/again/screen.bin"
     (cd "$work/again" && exec x64sc -console -warp -reu -reusize 512 -reuimage "$1" -reuimagerw -devicebackend8 1 -fs8 "$2" \
-        +drive8truedrive -trapdevice8 -limitcycles 60000000 -moncommands mon.txt \
+        +drive8truedrive -trapdevice8 -limitcycles ${again_cycles:-60000000} -moncommands mon.txt \
         -autostartprgmode 1 -autostart waiting.prg > vice.log 2>&1 < /dev/null) &
     emulator=$!
     n=0
@@ -226,3 +226,14 @@ echo "-- overlays, a text file under the name"
 again new2.img "$work/again/text"
 echo "-- overlays, the file cut short"
 again new3.img "$work/again/short"
+# RUN again after a load that failed: the program is still in memory, and has to try
+# again (it took the overlays for loaded, and called into an empty window).  RUN is
+# typed by the monitor when the program ends; the screen is the one at its second end.
+address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$work/again/waiting.vice-mon-list")
+printf 'trace exec %s\ncommand 1 "keybuf run\\\\x0d"\nbreak exec %s\ncommand 2 "bsave \\"screen.bin\\" 0 0400 07e7"\nignore 2 1\n' "$address" "$address" > "$work/again/mon.txt"
+python3 -c "
+import sys
+open(sys.argv[1] + '/new4.img', 'wb').write(bytes(512 * 1024))" "$work/again"
+echo "-- overlays, no file, and RUN again"
+again_cycles=100000000
+again new4.img "$work/again/empty"

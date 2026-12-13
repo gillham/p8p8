@@ -945,8 +945,11 @@ look at the status, which ends a file that is too short.  After the last
 record the sum is taken again over what is in the REU now, and a file whose
 overlays fit but are another build's is refused there.  One byte, `state`,
 remembers for the message whether a file was read at all: `?mismatch` is
-printed only then, before the one message that ends the program.  All of it
-is some 100 bytes more than in 0.12.0 (2,783 for 2,682 in the suite's
+printed only then, before the one message that ends the program.  That
+exit also clears `loaded`, `current` and `active`: the program is still in
+memory, and a second `RUN` has to start from nothing (it hung, until
+0.12.1).  All of it
+is some 110 bytes more than in 0.12.0 (2,792 for 2,682 in the suite's
 program on the C64).
 
 **A constant that the compiler sets.**  Whether a program has overlays is

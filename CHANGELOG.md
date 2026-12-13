@@ -45,8 +45,12 @@
   file of another build ended at READY without a word.  Records are
   checked before they are written and the overlays' sum after reading;
   such a file gives `?mismatch` and the message, a file that ends too
-  early the message.  Some 100 bytes with the root's name (2,783 for 2,682
+  early the message.  Some 110 bytes with the root's name (2,792 for 2,682
   in the suite's program).
+- C64, C128 and MEGA65: `RUN` again after the overlays could not be loaded
+  hung the machine.  The program had noted the overlays as loaded before it
+  tried, and the second run called into an empty window.  It tries again
+  now, and gives its message again.
 - The Windows archive of a release has its name again
   (`p8p8-<version>-windows-x86_64.zip`): the script that makes it named it
   after the last document it copied, `SNES.zip`.  (0.12.0's was renamed on
