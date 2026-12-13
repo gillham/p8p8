@@ -155,8 +155,28 @@ from any other with `LOAD"//apps/game/:game.prg"`, when it was built with
 another place without touching the source.  The file has a stamp, a sum of
 its bytes that the loader has too: a file of that name which is of another
 build is passed over, and the next place tried.  When that is why no file
-was taken, the loader says so before it asks.  The other machines read the
-file from the current directory only, and `-ovpath` is an error there.
+was taken, the loader says so before it asks.
+
+**On the C64 and the C128** the program reads the file itself, at the first
+call into an overlay: from the current directory, and when it is not there
+or is not this program's, from the root of the disk (`//:game.non`, on a
+drive that has directories: an SD2IEC, a C64 Ultimate, a CMD drive; a 1541
+has only the one).  The file has no stamp there.  What is read is checked
+instead: every overlay in it must be as long as this program's and go where
+this program's go, or reading stops and nothing is written anywhere else;
+and when all are read, their sum must be the one the program was built
+with.  A file that fails either is `?mismatch` before the message that
+ends the program.  The sum is only known when the whole file was read, so
+a file of another build whose overlays happen to have the same lengths
+takes as long to refuse as the right one takes to load.  `-ovpath` is an
+error on these machines, and the MEGA65 reads from the current directory
+only.
+
+**Only beside the program.**  `-ovnofallback` builds a program that looks
+in the current directory and nowhere else: the X16's loader then neither
+tries the root nor asks (518 bytes for 702), and a C64 or C128 program is
+20 bytes shorter.  It is meant for builds whose place is known, such as
+the ones of an automated test, and it is an error together with `-ovpath`.
 
 `-meminfo` prints what the main program and each overlay take and what is
 left, what is in an overlay that has more than one thing in it, and what
@@ -663,7 +683,8 @@ timed.  A stub is six bytes, the routine 52.
 | "the main program and its variables reach the overlays' memory by ... bytes" when building (ZX Spectrum) | they have to end below $c000: move code into an overlay |
 | "this machine has no overlay 6" when building (ZX Spectrum) | its overlays are 1 to 5 |
 | `?cannot load the program's file` (X16), and a question for its name | the loader did not find `name.non` in the current directory, the `-ovpath` directories or the root of the device it was loaded from: type where it is, or nothing to give up.  With `(one that was found is of another build)`: a file of that name was there, but it belongs to another build of the program; copy the `.non` that was written with this `.prg` |
-| `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay.  The name is the one the build wrote (`-o other.prg` gives `other.non`): a `.non` file that was renamed afterwards is not found |
+| `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay: the file is not in the current directory (nor, on the C64 and the C128, in the root of the disk), or it ends too early.  The name is the one the build wrote (`-o other.prg` gives `other.non`): a `.non` file that was renamed afterwards is not found |
+| `?mismatch` before that message (C64, C128) | a file of that name was read, but it is not this program's: of another build, or not an overlay file at all.  Copy the `.non` that was written with this `.prg` |
 | `?overlays need a ram expansion unit` (C64, C128) | no REU answers |
 | `?reu full: kept data where overlays go` (C64, C128) | the REU's catalog has data that a program asked to be kept (`xmem.keep`) where this program's overlays belong.  Release them with the program that keeps them, or start with an empty REU |
 | "overlay n is too large by ... bytes" when building | more code than the window holds |

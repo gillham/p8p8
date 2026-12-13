@@ -15,6 +15,12 @@
   the two are written together.  The loader is some 700 bytes for 311; the
   part that stays in memory while the program is read is smaller than it
   was.
+- C64 and C128: a program with overlays that does not find its file in the
+  current directory looks in the root of the disk (`//:name.non`, on a
+  drive with directories).  Tried on a C64 Ultimate.
+- `-ovnofallback`: the overlay file is looked for in the current directory
+  only.  The X16's loader is 518 bytes for 702 then and does not ask; a C64
+  or C128 program is 20 bytes shorter.  An error together with `-ovpath`.
 - `-ovname FILE`: the overlay file under a name of its own, where `-o
   game-x16.prg` alone gives `game-x16.non`.  For the X16, the C64, the C128
   and the MEGA65.

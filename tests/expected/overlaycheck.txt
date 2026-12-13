@@ -289,3 +289,13 @@ tool.non
 -ovpath: only a machine whose program is started by a loader (the Commander X16) looks in more than one place
 -ovname: the name of the overlay file, without a directory (-ovpath has those)
 -ovname: a file name on this machine has 16 characters at most
+-- -ovnofallback on the X16: the file beside the program
+MAIN FIRST 42 SECOND FIRST 1238 2
+77 3825 102
+-- -ovnofallback on the X16: the file only in the root
+?CANNOT LOAD THE PROGRAM'S FILE
+-- -ovnofallback on the C64: whether the program has the root's name in it (without, with)
+0
+1
+-- -ovnofallback with -ovpath
+-ovnofallback and -ovpath: the one says to look nowhere else, the other where else

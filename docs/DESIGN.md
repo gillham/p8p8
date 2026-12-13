@@ -881,7 +881,8 @@ the root; `-ovname` gives the file another name than `name.non`) and reads
 the first record, which on a machine with a loader is two bytes for $07fe:
 the stamp, `overlay_step` over everything behind it.  A file with another
 stamp is closed and the next name tried; after the last the user is asked
-for one.  The file is left open, and the second part, moved to $0400, reads
+for one (with `-ovnofallback` the root is not among the names and the
+asking is not assembled, `p8_ask`: 518 bytes for 702).  The file is left open, and the second part, moved to $0400, reads
 the rest of it, over the first part too.  So what finds the file can be any
 size: only the reading has to fit into the golden RAM.  The device is the
 one the loader was loaded from itself (the ROM's current device at $0292,
@@ -930,6 +931,23 @@ main program, turns their numbers and bytes into a 16-bit number
 low byte) and gives it to the main program's assembly as
 `p8_overlay_id`; the support code does the same with what it fetches from
 the overlays' places and reads the file only when the numbers differ.
+
+The file is looked for beside the program and then in the root of the disk
+(`//:name`; the generator writes `p8_overlay_root`, 0 with `-ovnofallback`,
+and the second name is not assembled then).  Which of the two was tried is
+told by the KERNAL's length of the name, so there is no counter.  The C64's
+file has no stamp, since nothing would read it before the program is in
+memory; a record is checked as it comes instead: the number that selects an
+overlay is one the program has, and an overlay's record is for the window
+and has the length the program was built with (`p8_overlay_sizes`), so a
+file that is something else writes nowhere.  Every byte is read after a
+look at the status, which ends a file that is too short.  After the last
+record the sum is taken again over what is in the REU now, and a file whose
+overlays fit but are another build's is refused there.  One byte, `state`,
+remembers for the message whether a file was read at all: `?mismatch` is
+printed only then, before the one message that ends the program.  All of it
+is some 100 bytes more than in 0.12.0 (2,783 for 2,682 in the suite's
+program on the C64).
 
 **A constant that the compiler sets.**  Whether a program has overlays is
 known as soon as it is parsed.  `main.build_constants()` runs between

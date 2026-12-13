@@ -2872,6 +2872,10 @@ gen6502 {
                         raw("    .word  0")
                 }
             }
+            if ov_root
+                raw("p8_overlay_root = 1")
+            else
+                raw("p8_overlay_root = 0")
             raw("p8_overlay_file  .macro")
             put("    .byte  ")
             petscii_name(w(), file_name())
@@ -2899,6 +2903,7 @@ gen6502 {
     ; its shifted ones; everything else is as it is (an underscore is $5f, which is what
     ; the key gives and what the X16's DOS takes for it)
     ^^ubyte ov_name = 0             ; -ovname: the file's whole name
+    bool ov_root = true             ; -ovnofallback: the file is in the current directory or nowhere
     sub petscii_name(^^buf.Buf dest, ^^ubyte name) {
         if ov_name != 0 {
             petscii_text(dest, ov_name)

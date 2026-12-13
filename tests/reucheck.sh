@@ -208,3 +208,21 @@ for size in 512 2048; do
     python3 tools/reucat.py "$work/leave/reu.img"
     python3 tools/reucat.py "$work/leave/reu.img" note
 done
+# a file that is not this program's overlays (the C64's loader looks beside the program,
+# then in the root of the disk, which VICE's directory as a drive does not have): one of
+# another build, of the same length; a text file; and the right one cut short
+mkdir -p "$work/again/other" "$work/again/text" "$work/again/short"
+python3 -c "
+import sys
+d = bytearray(open(sys.argv[1] + '/waiting.non', 'rb').read())
+e = bytearray(d); e[len(e) // 2] ^= 0xff; open(sys.argv[1] + '/other/waiting.non', 'wb').write(e)
+open(sys.argv[1] + '/text/waiting.non', 'wb').write(b'not an overlay.\r\n')
+open(sys.argv[1] + '/short/waiting.non', 'wb').write(d[:len(d) // 2])
+for name in ('new1.img', 'new2.img', 'new3.img'):
+    open(sys.argv[1] + '/' + name, 'wb').write(bytes(512 * 1024))" "$work/again"
+echo "-- overlays, the file of another build"
+again new1.img "$work/again/other"
+echo "-- overlays, a text file under the name"
+again new2.img "$work/again/text"
+echo "-- overlays, the file cut short"
+again new3.img "$work/again/short"

@@ -394,6 +394,8 @@ main {
                 opt_noimage = true
             else if strings.compare(arg, "-nooverlays") == 0
                 gen6502.overlays_off = true
+            else if strings.compare(arg, "-ovnofallback") == 0
+                gen6502.ov_root = false
             else if strings.compare(arg, "-ovname") == 0 and value != 0 {
                 if value[0] == 0 or strings.contains(value, '/') or strings.contains(value, ':') {
                     out.err()
@@ -878,6 +880,8 @@ main {
         out.puts("  -noimage       a machine whose program file is the image of a whole cartridge (GameTank): the program alone")
         out.nl()
         out.puts("  -nooverlays    take no notice of %overlay: the program in one piece, as for a machine without overlays")
+        out.nl()
+        out.puts("  -ovnofallback  the file with a program's overlays is looked for in the current directory only: not in the root, and the Commander X16's loader does not ask")
         out.nl()
         out.puts("  -ovname FILE   the name of the file with a program's overlays, in place of name.non (written beside the program, and asked for by it)")
         out.nl()
@@ -2969,6 +2973,12 @@ main {
         data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
         long load = data[0] + (data[1] as long << 8)
         ^^ubyte loader = target.text("overlay_loader")
+        if not gen6502.ov_root and ov_dirs_count != 0 {
+            out.err()
+            out.puts("-ovnofallback and -ovpath: the one says to look nowhere else, the other where else")
+            out.nl()
+            out.exit(1)
+        }
         if loader == 0 and ov_dirs_count != 0 {
             out.err()
             out.puts("-ovpath: only a machine whose program is started by a loader (the Commander X16) looks in more than one place")
@@ -3067,6 +3077,11 @@ main {
         buf.add_long(ov_file, entry)
         buf.add_str(ov_file, "\np8_stamp = ")
         buf.add_long(ov_file, stamp)
+        buf.add_str(ov_file, "\np8_ask = ")
+        if gen6502.ov_root
+            buf.add_byte(ov_file, '1')
+        else
+            buf.add_byte(ov_file, '0')
         buf.add_str(ov_file, "\np8_files  .macro\n")
         ov_candidate(name, 0)
         ubyte dn = 0
@@ -3074,7 +3089,8 @@ main {
             ov_candidate(name, ov_dirs[dn])
             dn++
         }
-        ov_candidate(name, "//")
+        if gen6502.ov_root
+            ov_candidate(name, "//")
         buf.add_str(ov_file, "    .byte  0\n    .endm\n    .include \"")
         buf.add_str(ov_file, loader)
         buf.add_str(ov_file, "\"\n")

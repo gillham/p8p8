@@ -200,3 +200,22 @@ echo "-- -ovpath on the C64, -ovname with a directory, a name too long for the C
 "$p8c" -lib "$lib" -target c64 -out "$work/said" -ovpath //dev tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
 "$p8c" -lib "$lib" -target cx16 -out "$work/said" -ovname dev/tool.non tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
 "$p8c" -lib "$lib" -target c64 -out "$work/said" -ovname a-very-long-name.non tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
+# -ovnofallback: the file is looked for beside the program only.  The X16's loader does
+# not look in the root and does not ask; the C64's program has no second name in it.
+mkdir -p "$work/find/only"
+echo "-- -ovnofallback on the X16: the file beside the program"
+"$p8c" -lib "$lib" -target cx16 -o "$work/find/only/tool-x16.prg" -ovname tool.non -ovnofallback tests/overlay/overlays.p8 || exit 1
+find_disk
+cp "$work/find/only/tool-x16.prg" "$work/find/only/tool.non" "$work/find/disk/work/"
+find_run ""
+echo "-- -ovnofallback on the X16: the file only in the root"
+find_disk
+cp "$work/find/only/tool-x16.prg" "$work/find/disk/work/"
+cp "$work/find/only/tool.non" "$work/find/disk/"
+find_run ""
+echo "-- -ovnofallback on the C64: whether the program has the root's name in it (without, with)"
+"$p8c" -lib "$lib" -target c64 -o "$work/find/only/tool-c64.prg" -ovname tool.non -ovnofallback tests/overlay/overlays.p8 || exit 1
+grep -a -c '//:TOOL\.NON' "$work/find/only/tool-c64.prg"
+grep -a -c '//:TOOL\.NON' "$work/find/old/tool-c64.prg"
+echo "-- -ovnofallback with -ovpath"
+"$p8c" -lib "$lib" -target cx16 -out "$work/said" -ovnofallback -ovpath //dev tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
