@@ -872,11 +872,20 @@ run with the same labels, and cuts the overlay's bytes out of its run.  It
 writes `name.non`: the main program and the overlays as records of length,
 address and bytes (64tass's nonlinear format), an overlay after a record of
 one byte at `overlay_select` that chooses it.  Then it assembles the
-target's `overlay_loader` as `name.prg`, with the file's name and the
-program's entry (read from the assembler's list of labels): on the X16 a
-loader that moves itself to $0400 and reads the file, after the X16 Golden
-Loader.  It reads from the device it was loaded from itself (the ROM's
-current device at $0292, R47 and later; 8 when that is no disk device).
+target's `overlay_loader` as `name.prg`, with the names to try, the stamp
+and the program's entry (read from the assembler's list of labels): on the
+X16 a loader in two parts, after the X16 Golden Loader.  The first part
+stays where it was loaded and finds the file: it opens each name p8c wrote
+for it (the file in the current directory, in each `-ovpath` directory, in
+the root; `-ovname` gives the file another name than `name.non`) and reads
+the first record, which on a machine with a loader is two bytes for $07fe:
+the stamp, `overlay_step` over everything behind it.  A file with another
+stamp is closed and the next name tried; after the last the user is asked
+for one.  The file is left open, and the second part, moved to $0400, reads
+the rest of it, over the first part too.  So what finds the file can be any
+size: only the reading has to fit into the golden RAM.  The device is the
+one the loader was loaded from itself (the ROM's current device at $0292,
+R47 and later; 8 when that is no disk device).
 
 On the C64 and the C128 the overlays are in a RAM Expansion Unit and run in
 a window of main memory, one at a time ($c000-$cfdf on the C64, $b000-$bfff

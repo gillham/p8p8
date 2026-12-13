@@ -420,6 +420,8 @@ Options p8p8 has that the reference compiler does not:
 | `-verbose` | print the commands that are run and the assembler's summary |
 | `-noimage` | on a machine whose program file is the image of a whole cartridge (the GameTank: a 2 MB `.gtr`): write the program alone (a `.bin`) |
 | `-nooverlays` | take no notice of `%overlay`: the program is built in one piece, as on a machine without overlays |
+| `-ovname FILE` | the name of the file with a program's overlays, in place of `name.non`: it is written beside the program under that name, and the program asks for it.  p8p8's own |
+| `-ovpath DIR` | Commander X16: a directory on the machine where the program's loader looks for the overlay file when it is not in the current one (then the root, then it asks); may be given up to eight times.  p8p8's own |
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
 | `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |

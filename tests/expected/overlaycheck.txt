@@ -258,3 +258,34 @@ MAIN FIRST 42 SECOND FIRST 1238 2
 77 3825 102
 -- overlays, for a machine without them (pet32): one program
 overlays.prg
+-- finding the file: -o tool-x16.prg -ovname tool.non -ovpath //dev
+tool-x16.prg
+tool.non
+-- finding the file: only in the root
+MAIN FIRST 42 SECOND FIRST 1238 2
+77 3825 102
+-- finding the file: only in the -ovpath directory
+MAIN FIRST 42 SECOND FIRST 1238 2
+77 3825 102
+-- finding the file: another build's beside the program, the right one in the root
+MAIN FIRST 42 SECOND FIRST 1238 2
+77 3825 102
+-- finding the file: nowhere; asked, a wrong name, then the right one
+?CANNOT LOAD THE PROGRAM'S FILE
+ITS NAME (NOTHING: GIVE UP)? 
+?CANNOT LOAD THE PROGRAM'S FILE
+ITS NAME (NOTHING: GIVE UP)? 
+MAIN FIRST 42 SECOND FIRST 1238 2
+77 3825 102
+-- finding the file: only another build's; asked, nothing typed
+?CANNOT LOAD THE PROGRAM'S FILE
+(ONE THAT WAS FOUND IS OF ANOTHER BUILD)
+ITS NAME (NOTHING: GIVE UP)? 
+-- -ovname on the C64: the files, and the name in the program
+tool-c64.prg
+tool.non
+1
+-- -ovpath on the C64, -ovname with a directory, a name too long for the C64
+-ovpath: only a machine whose program is started by a loader (the Commander X16) looks in more than one place
+-ovname: the name of the overlay file, without a directory (-ovpath has those)
+-ovname: a file name on this machine has 16 characters at most

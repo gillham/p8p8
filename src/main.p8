@@ -90,6 +90,7 @@ main {
             or strings.compare(arg, "-O") == 0 or strings.compare(arg, "-address") == 0 or strings.compare(arg, "-breakinstr") == 0
             or strings.compare(arg, "-varshigh") == 0 or strings.compare(arg, "-varsaddress") == 0
             or strings.compare(arg, "-floats") == 0
+            or strings.compare(arg, "-ovname") == 0 or strings.compare(arg, "-ovpath") == 0
             or strings.compare(arg, "-out") == 0 or strings.compare(arg, "-o") == 0
             or strings.compare(arg, "-output") == 0 or strings.compare(arg, "-report") == 0
     }
@@ -393,6 +394,27 @@ main {
                 opt_noimage = true
             else if strings.compare(arg, "-nooverlays") == 0
                 gen6502.overlays_off = true
+            else if strings.compare(arg, "-ovname") == 0 and value != 0 {
+                if value[0] == 0 or strings.contains(value, '/') or strings.contains(value, ':') {
+                    out.err()
+                    out.puts("-ovname: the name of the overlay file, without a directory (-ovpath has those)")
+                    out.nl()
+                    out.exit(1)
+                }
+                gen6502.ov_name = value
+                i++
+            }
+            else if strings.compare(arg, "-ovpath") == 0 and value != 0 {
+                if ov_dirs_count == len(ov_dirs) or value[0] == 0 {
+                    out.err()
+                    out.puts("-ovpath: a directory, and no more than eight of them")
+                    out.nl()
+                    out.exit(1)
+                }
+                ov_dirs[ov_dirs_count] = value
+                ov_dirs_count++
+                i++
+            }
             else if strings.compare(arg, "-overlayinfo") == 0 {
                 opt_overlayinfo = true
                 gen6502.want_verdicts = true
@@ -856,6 +878,10 @@ main {
         out.puts("  -noimage       a machine whose program file is the image of a whole cartridge (GameTank): the program alone")
         out.nl()
         out.puts("  -nooverlays    take no notice of %overlay: the program in one piece, as for a machine without overlays")
+        out.nl()
+        out.puts("  -ovname FILE   the name of the file with a program's overlays, in place of name.non (written beside the program, and asked for by it)")
+        out.nl()
+        out.puts("  -ovpath DIR    Commander X16: a directory on the machine where the program's file is looked for when it is not in the current one; then the root, then the user is asked (may be given more than once)")
         out.nl()
         out.puts("  -overlayinfo   for a 6502 machine: list the blocks and main's subroutines with their sizes, and what stands against moving each into an overlay")
         out.nl()
@@ -2369,6 +2395,51 @@ main {
     long[256] ov_sizes              ; the bytes of each overlay's code
     long ov_loader_size = 0
     long ov_file_size = 0
+    ^^ubyte[8] ov_dirs              ; -ovpath: where else the loader looks for the file
+    ubyte ov_dirs_count = 0
+    ^^buf.Buf ov_try = 0
+
+    ; the path the overlay file is written to: name.non, or what -ovname gave
+    sub ov_non(^^ubyte name) -> ^^ubyte {
+        if gen6502.ov_name != 0
+            return ov_output(gen6502.ov_name, "")
+        return ov_output(name, ".non")
+    }
+
+    ; a name for the loader to try, into its source: the length and the text, with the
+    ; directory in front (0: none) the way the X16's DOS wants it, "//dir/:name"
+    sub ov_candidate(^^ubyte name, ^^ubyte dir) {
+        if ov_try == 0
+            ov_try = buf.new(512)
+        buf.clear(ov_try)
+        if dir != 0 {
+            long dl = strings.length(dir)
+            while dl > 0 and dir[dl - 1] == ':'
+                dl--
+            buf.add_bytes(ov_try, dir, dl)
+            if dl == 0 or dir[dl - 1] != '/'
+                buf.add_byte(ov_try, '/')
+            buf.add_byte(ov_try, ':')
+        }
+        if gen6502.ov_name != 0
+            buf.add_str(ov_try, gen6502.ov_name)
+        else {
+            buf.add_str(ov_try, name)
+            buf.add_str(ov_try, ".non")
+        }
+        if ov_try.len > 255 {
+            out.err()
+            out.puts("-ovpath: a directory and the overlay file's name are more than 255 characters")
+            out.nl()
+            out.exit(1)
+        }
+        buf.add_str(ov_file, "    .byte  ")
+        buf.add_long(ov_file, ov_try.len)
+        buf.add_byte(ov_file, ',')
+        buf.add_byte(ov_try, 0)
+        gen6502.petscii_text(ov_file, ov_try.data)
+        buf.add_byte(ov_file, '\n')
+    }
 
     ; the value of a label in the assembler's list ("al C:0817 .name"), or -1
     sub label_value(^^ubyte data, long size, str name) -> long {
@@ -2758,8 +2829,13 @@ main {
             out.puts(".prg ")
         report_number(ov_loader_size, 1)
         out.puts(" bytes, ")
-        out.puts(name)
-        out.puts(".non ")
+        if gen6502.ov_name != 0
+            out.puts(gen6502.ov_name)
+        else {
+            out.puts(name)
+            out.puts(".non")
+        }
+        out.puts(" ")
         report_number(ov_file_size, 1)
         out.puts(" bytes")
         out.nl()
@@ -2871,6 +2947,12 @@ main {
             n--
         }
         if target.image_size() != 0 {
+            if gen6502.ov_name != 0 or ov_dirs_count != 0 {
+                out.err()
+                out.puts("-ovname, -ovpath: this machine's overlays are in the cartridge, there is no file of them")
+                out.nl()
+                out.exit(1)
+            }
             if opt_noimage {
                 out.err()
                 out.puts("-noimage: a program with overlays is the image of the cartridge, its parts are banks of it")
@@ -2887,7 +2969,23 @@ main {
         data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
         long load = data[0] + (data[1] as long << 8)
         ^^ubyte loader = target.text("overlay_loader")
+        if loader == 0 and ov_dirs_count != 0 {
+            out.err()
+            out.puts("-ovpath: only a machine whose program is started by a loader (the Commander X16) looks in more than one place")
+            out.nl()
+            out.exit(1)
+        }
+        if loader == 0 and gen6502.ov_name != 0 and strings.length(gen6502.ov_name) > 16 {
+            out.err()
+            out.puts("-ovname: a file name on this machine has 16 characters at most")
+            out.nl()
+            out.exit(1)
+        }
         if loader != 0 {
+            ; (the stamp: a record of two bytes that are filled in below)
+            ov_word(2)
+            ov_word($07fe)
+            ov_word(0)
             ov_word(size - 2)
             ov_word(load)
             buf.add_bytes(ov_file, data + 2, size - 2)
@@ -2929,7 +3027,15 @@ main {
         }
         ov_word(0)
         ov_file_size = ov_file.len
-        if not io_platform.write_file(ov_output(name, ".non"), ov_file.data, ov_file.len) {
+        uword stamp = 0
+        if loader != 0 {
+            long sk
+            for sk in 6 to ov_file.len - 1
+                stamp = overlay_step(stamp, ov_file.data[sk])
+            ov_file.data[4] = lsb(stamp)
+            ov_file.data[5] = msb(stamp)
+        }
+        if not io_platform.write_file(ov_non(name), ov_file.data, ov_file.len) {
             out.err()
             out.puts("cannot write ")
             out.puts(ov_path.data)
@@ -2959,9 +3065,17 @@ main {
         buf.add_str(ov_file, name)
         buf.add_str(ov_file, ": written by p8c\np8_entry = ")
         buf.add_long(ov_file, entry)
-        buf.add_str(ov_file, "\np8_file  .macro\n    .byte  ")
-        gen6502.petscii_name(ov_file, name)
-        buf.add_str(ov_file, "\n    .endm\n    .include \"")
+        buf.add_str(ov_file, "\np8_stamp = ")
+        buf.add_long(ov_file, stamp)
+        buf.add_str(ov_file, "\np8_files  .macro\n")
+        ov_candidate(name, 0)
+        ubyte dn = 0
+        while dn < ov_dirs_count {
+            ov_candidate(name, ov_dirs[dn])
+            dn++
+        }
+        ov_candidate(name, "//")
+        buf.add_str(ov_file, "    .byte  0\n    .endm\n    .include \"")
         buf.add_str(ov_file, loader)
         buf.add_str(ov_file, "\"\n")
         if not io_platform.write_file(ov_output(name, ".loader.asm"), ov_file.data, ov_file.len) {
@@ -3479,6 +3593,12 @@ main {
                 zmade = ".bin"
             ; (the assembler's map, for a program with overlays and for -meminfo)
             bool zmem = genz80.overlay_max != 0 or opt_meminfo
+            if genz80.overlay_max != 0 and (gen6502.ov_name != 0 or ov_dirs_count != 0) {
+                out.err()
+                out.puts("-ovname, -ovpath: this machine's overlays are not in a file of that kind")
+                out.nl()
+                out.exit(1)
+            }
             if genz80.linked() {
                 ; A program with floats, or one that calls routines of z88dk's C library,
                 ; is linked by z88dk's zcc for the machine (zcc_platform); with floats

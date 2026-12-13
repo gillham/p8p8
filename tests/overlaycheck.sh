@@ -140,3 +140,63 @@ echo "-- overlays, for a machine without them (pet32): one program"
 mkdir -p "$work/flat"
 "$p8c" -lib "$lib" -target pet32 -out "$work/flat" tests/overlay/overlays.p8 || exit 1
 ls "$work/flat" | grep -E '\.(prg|non)$'
+
+# Where the X16's loader finds the program's file (-ovname, -ovpath; the loader's own
+# search and its stamp).  The machine's disk is a directory with three in it: the
+# program is in work, which is the current one.  "tool" is overlays.p8 and "old" is
+# words.p8 built under the same names: a file of another build.
+find_run() {        # the lines typed after RUN, if any
+    printf 'LOAD"TOOL-X16.PRG"\nRUN\n%s' "$1" > "$work/find/type.bas"
+    (cd "$work/find" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy x16emu -fsroot "$work/find/disk" -startin "$work/find/disk/work" \
+        -bas type.bas -warp -echo iso > screen.txt 2>&1 < /dev/null) &
+    emulator=$!
+    n=0
+    while [ $n -lt "$seconds" ]; do n=$((n + 1)); /bin/sleep 1; done
+    pkill -P $emulator 2> /dev/null
+    kill $emulator 2> /dev/null
+    wait $emulator 2> /dev/null
+    tr -d '\000\r' < "$work/find/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' \
+        | grep -a "^MAIN\|^77 \|^?CANNOT\|ANOTHER BUILD\|^ITS NAME"
+}
+find_disk() {
+    rm -rf "$work/find/disk"
+    mkdir -p "$work/find/disk/work" "$work/find/disk/dev" "$work/find/disk/else"
+    cp "$work/find/tool/tool-x16.prg" "$work/find/disk/work/"
+}
+mkdir -p "$work/find/tool" "$work/find/old"
+echo "-- finding the file: -o tool-x16.prg -ovname tool.non -ovpath //dev"
+"$p8c" -lib "$lib" -target cx16 -o "$work/find/tool/tool-x16.prg" -ovname tool.non -ovpath //dev tests/overlay/overlays.p8 || exit 1
+"$p8c" -lib "$lib" -target cx16 -o "$work/find/old/tool-x16.prg" -ovname tool.non tests/overlay/words.p8 || exit 1
+ls "$work/find/tool" | grep -E '\.(prg|non)$'
+echo "-- finding the file: only in the root"
+find_disk
+cp "$work/find/tool/tool.non" "$work/find/disk/"
+find_run ""
+echo "-- finding the file: only in the -ovpath directory"
+find_disk
+cp "$work/find/tool/tool.non" "$work/find/disk/dev/"
+find_run ""
+echo "-- finding the file: another build's beside the program, the right one in the root"
+find_disk
+cp "$work/find/old/tool.non" "$work/find/disk/work/"
+cp "$work/find/tool/tool.non" "$work/find/disk/"
+find_run ""
+echo "-- finding the file: nowhere; asked, a wrong name, then the right one"
+find_disk
+cp "$work/find/tool/tool.non" "$work/find/disk/else/other.non"
+find_run 'NOSUCH
+//ELSE/:OTHER.NON
+'
+echo "-- finding the file: only another build's; asked, nothing typed"
+find_disk
+cp "$work/find/old/tool.non" "$work/find/disk/work/"
+find_run '
+'
+echo "-- -ovname on the C64: the files, and the name in the program"
+"$p8c" -lib "$lib" -target c64 -o "$work/find/old/tool-c64.prg" -ovname tool.non tests/overlay/overlays.p8 || exit 1
+ls "$work/find/old" | grep -E 'c64\.prg$|\.non$'
+grep -a -c 'TOOL\.NON' "$work/find/old/tool-c64.prg"
+echo "-- -ovpath on the C64, -ovname with a directory, a name too long for the C64"
+"$p8c" -lib "$lib" -target c64 -out "$work/said" -ovpath //dev tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
+"$p8c" -lib "$lib" -target cx16 -out "$work/said" -ovname dev/tool.non tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"
+"$p8c" -lib "$lib" -target c64 -out "$work/said" -ovname a-very-long-name.non tests/overlay/overlays.p8 2>&1 | grep -v "^building\|^ *$"

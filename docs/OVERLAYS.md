@@ -127,7 +127,36 @@ The program asks for `game.non` by that name, on the device it was loaded
 from.  The name is the one the files were written with: the source's, or
 with `-o build/other.prg` the files are `other.prg` and `other.non` and the
 program asks for `other.non`.  So `game.prg` may be renamed on the disk, but
-`game.non` may not: to have another name, build with `-o`.
+`game.non` may not: to have another name, build with `-o`, or name the
+overlay file alone with `-ovname`:
+
+```
+p8c -target cx16 -o build/game-x16.prg -ovname game.non game.p8
+```
+
+writes `game-x16.prg` and `game.non`, and the program asks for `game.non`.
+(The name is the file's whole name, with no directory; on the C64, the C128
+and the MEGA65 it has 16 characters at most.)
+
+**Where the file is looked for (Commander X16).**  On the X16 `game.prg` is
+a loader, which looks for the file in more than one place:
+
+1. the current directory;
+2. each directory that the build named with `-ovpath`, in the order given
+   (`-ovpath //apps/game`, as the machine's DOS writes a directory; up to
+   eight);
+3. the root of the disk;
+4. and when it is in none of them, it asks for the file's name: type it as
+   the DOS takes it (`//else/:game.non`), or nothing to give up.
+
+So a program that is installed in a directory of its own can be started
+from any other with `LOAD"//apps/game/:game.prg"`, when it was built with
+`-ovpath //apps/game` or its `.non` is in the root; anyone can build it for
+another place without touching the source.  The file has a stamp, a sum of
+its bytes that the loader has too: a file of that name which is of another
+build is passed over, and the next place tried.  When that is why no file
+was taken, the loader says so before it asks.  The other machines read the
+file from the current directory only, and `-ovpath` is an error there.
 
 `-meminfo` prints what the main program and each overlay take and what is
 left, what is in an overlay that has more than one thing in it, and what
@@ -335,7 +364,8 @@ banks: `%overlay 10` and `%overlay 11` leave banks 1 to 9 alone.  A program
 that keeps data in banks has to keep it out of the overlays' banks: nothing
 stops it from writing over its own code there.  `game.prg` is a small loader:
 it reads `game.non`, which has the main program and all overlays in it, and
-starts the program, from the device the loader itself was loaded from.  The
+starts the program, from the device the loader itself was loaded from (where
+on it: "Where the file is looked for" above).  The
 banks above the last overlay are the program's.
 
 **C64 and C128.**  `game.prg` is the program itself.  The first time it
@@ -632,7 +662,7 @@ timed.  A stub is six bytes, the routine 52.
 | "This program's overlay files (/OV1, /OV2) are not on the disks" (Model 4) | `NAME/OV1` and `NAME/OV2` are not on a disk beside `NAME/CMD`, or the program was started by the emulator from a file of the host |
 | "the main program and its variables reach the overlays' memory by ... bytes" when building (ZX Spectrum) | they have to end below $c000: move code into an overlay |
 | "this machine has no overlay 6" when building (ZX Spectrum) | its overlays are 1 to 5 |
-| `?cannot load the program's file` (X16) | the loader did not find `name.non` beside `name.prg`, on the device it was loaded from |
+| `?cannot load the program's file` (X16), and a question for its name | the loader did not find `name.non` in the current directory, the `-ovpath` directories or the root of the device it was loaded from: type where it is, or nothing to give up.  With `(one that was found is of another build)`: a file of that name was there, but it belongs to another build of the program; copy the `.non` that was written with this `.prg` |
 | `?cannot load the program's overlays` (C64, C128, MEGA65) | the same, at the first call into an overlay.  The name is the one the build wrote (`-o other.prg` gives `other.non`): a `.non` file that was renamed afterwards is not found |
 | `?overlays need a ram expansion unit` (C64, C128) | no REU answers |
 | `?reu full: kept data where overlays go` (C64, C128) | the REU's catalog has data that a program asked to be kept (`xmem.keep`) where this program's overlays belong.  Release them with the program that keeps them, or start with an empty REU |

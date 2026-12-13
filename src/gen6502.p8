@@ -2894,22 +2894,33 @@ gen6502 {
         return prog.name
     }
 
-    ; "name.non" as the bytes a Commodore DOS takes for it, for .byte: small letters are
-    ; its unshifted ones and capitals its shifted ones; everything else is as it is (an
-    ; underscore is $5f, which is what the key gives and what the X16's DOS takes for it)
+    ; The overlay file's name as the bytes a Commodore DOS takes for it, for .byte: the
+    ; one -ovname gave, or name.non.  Small letters are its unshifted ones and capitals
+    ; its shifted ones; everything else is as it is (an underscore is $5f, which is what
+    ; the key gives and what the X16's DOS takes for it)
+    ^^ubyte ov_name = 0             ; -ovname: the file's whole name
     sub petscii_name(^^buf.Buf dest, ^^ubyte name) {
+        if ov_name != 0 {
+            petscii_text(dest, ov_name)
+            return
+        }
+        petscii_text(dest, name)
+        buf.add_str(dest, ",46,78,79,78")       ; ".NON"
+    }
+
+    sub petscii_text(^^buf.Buf dest, ^^ubyte text) {
         long k = 0
-        while name[k] != 0 {
-            ubyte c = name[k]
+        while text[k] != 0 {
+            ubyte c = text[k]
             if c >= 'a' and c <= 'z'
                 c -= 32
             else if c >= 'A' and c <= 'Z'
                 c += 128
+            if k != 0
+                buf.add_byte(dest, ',')
             buf.add_long(dest, c)
-            buf.add_byte(dest, ',')
             k++
         }
-        buf.add_str(dest, "46,78,79,78")       ; ".NON"
     }
 
     sub overlay_used(ubyte n) -> bool {

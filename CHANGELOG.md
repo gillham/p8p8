@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added
+
+- Commander X16: the loader of a program with overlays looks for the
+  program's file in more than one place: the current directory, the
+  directories the build names with the new option `-ovpath DIR`, the root
+  of the disk, and when it is in none of them it asks for the name.  So a
+  program can be started from another directory than its own.  The file
+  has a stamp that the loader has too: a file of the right name but of
+  another build is passed over (it was loaded, and ran or crashed).  A
+  loader of this version does not take a `.non` file of an earlier one;
+  the two are written together.  The loader is some 700 bytes for 311; the
+  part that stays in memory while the program is read is smaller than it
+  was.
+- `-ovname FILE`: the overlay file under a name of its own, where `-o
+  game-x16.prg` alone gives `game-x16.non`.  For the X16, the C64, the C128
+  and the MEGA65.
+
 ### Fixed
 
 - The Windows archive of a release has its name again
