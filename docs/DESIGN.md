@@ -948,7 +948,14 @@ remembers for the message whether a file was read at all: `?mismatch` is
 printed only then, before the one message that ends the program.  That
 exit also clears `loaded`, `current` and `active`: the program is still in
 memory, and a second `RUN` has to start from nothing (it hung, until
-0.12.1).  All of it
+0.12.1).  A program that is not `basicsafe` cannot go back to BASIC at all:
+its start put the reset's address on the stack, for the `rts` of its end.
+The generator says which kind it is (`p8_overlay_reset`), and in such a
+program the exit prints `press a key`, scans the keyboard itself until
+there is one (the program may have turned the interrupt off that does) and
+sets the stack pointer two below the saved one, so that the same end
+returns into the reset.  The MEGA65's `overlay_dma.asm` has the same
+lines.  All of it
 is some 110 bytes more than in 0.12.0 (2,792 for 2,682 in the suite's
 program on the C64).
 

@@ -2872,6 +2872,12 @@ gen6502 {
                         raw("    .word  0")
                 }
             }
+            ; (a program that uses BASIC's zero page ends with a reset: so does its loader
+            ; when it cannot load, after a key)
+            if zp_safe
+                raw("p8_overlay_reset = 0")
+            else
+                raw("p8_overlay_reset = 1")
             if ov_root
                 raw("p8_overlay_root = 1")
             else

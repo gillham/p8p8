@@ -325,3 +325,7 @@ Hello from the REU
 ?CANNOT LOAD THE PROGRAM'S OVERLAYS
 -- overlays, no file, and RUN again
 ?CANNOT LOAD THE PROGRAM'S OVERLAYS
+-- overlays, no file, a program that is not basicsafe
+?CANNOT LOAD THE PROGRAM'S OVERLAYS
+PRESS A KEY
+after the key: the machine was reset

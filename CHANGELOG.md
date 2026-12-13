@@ -51,6 +51,11 @@
   hung the machine.  The program had noted the overlays as loaded before it
   tried, and the second run called into an empty window.  It tries again
   now, and gives its message again.
+- C64, C128 and MEGA65: a program without `%zeropage basicsafe` that could
+  not load its overlays went back to BASIC, which then hung at the first
+  line typed: the program had used BASIC's zero page, and such a program
+  ends with a reset.  It now gives its message, waits for a key (`press a
+  key`) and resets.  41 bytes in such a program, none in a `basicsafe` one.
 - The Windows archive of a release has its name again
   (`p8p8-<version>-windows-x86_64.zip`): the script that makes it named it
   after the last document it copied, `SNES.zip`.  (0.12.0's was renamed on

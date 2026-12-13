@@ -237,3 +237,34 @@ open(sys.argv[1] + '/new4.img', 'wb').write(bytes(512 * 1024))" "$work/again"
 echo "-- overlays, no file, and RUN again"
 again_cycles=100000000
 again new4.img "$work/again/empty"
+# a program that uses BASIC's zero page (no %zeropage basicsafe) cannot go back to
+# BASIC: when it cannot load its overlays it says so, waits for a key and resets.
+# The screen where it waits, a key from the monitor, and whether the reset came.
+mkdir -p "$work/reset/empty"
+sed 's/^%zeropage basicsafe//' tests/overlay/waiting.p8 > "$work/reset/waiting.p8"
+"$p8c" -lib "$lib" -target c64 -out "$work/reset" "$work/reset/waiting.p8" || exit 1
+address=$(awk '$3 == ".p8_overlay:wait_key" { print $2 }' "$work/reset/waiting.vice-mon-list")
+printf 'trace exec %s\ncommand 1 "bsave \\"screen.bin\\" 0 0400 07e7"\ntrace exec %s\ncommand 2 "keybuf x"\nbreak exec fce2\ncommand 3 "bsave \\"reset.bin\\" 0 0400 07e7"\nignore 3 1\n' "$address" "$address" > "$work/reset/mon.txt"
+python3 -c "
+import sys
+open(sys.argv[1] + '/new.img', 'wb').write(bytes(512 * 1024))" "$work/reset"
+echo "-- overlays, no file, a program that is not basicsafe"
+(cd "$work/reset" && exec x64sc -console -warp -reu -reusize 512 -reuimage new.img -devicebackend8 1 -fs8 "$work/reset/empty" \
+    +drive8truedrive -trapdevice8 -limitcycles 80000000 -moncommands mon.txt \
+    -autostartprgmode 1 -autostart waiting.prg > vice.log 2>&1 < /dev/null) &
+emulator=$!
+n=0
+while [ $n -lt 60 ] && kill -0 $emulator 2> /dev/null && [ ! -s "$work/reset/reset.bin" ]; do n=$((n + 1)); /bin/sleep 1; done
+kill $emulator 2> /dev/null
+wait $emulator 2> /dev/null
+python3 -c "
+import os, sys
+if not os.path.exists(sys.argv[1] + '/screen.bin'):
+    print('(the program did not wait for a key)')
+    sys.exit(0)
+data = open(sys.argv[1] + '/screen.bin', 'rb').read()
+for row in range(0, len(data), 40):
+    line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
+    if line and (line[0] == '?' or line.startswith('PRESS')):
+        print(line)
+print('after the key: the machine was reset' if os.path.exists(sys.argv[1] + '/reset.bin') else 'after the key: no reset')" "$work/reset"
