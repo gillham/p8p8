@@ -3942,12 +3942,15 @@ irgen {
         if lt == types.T_STR and rt == types.T_STR
             return ir.T_POINTER, false
         bool signed = types.is_signed(lt) or types.is_signed(rt)
-        if e.b.kind == ast.N_INT
-            return irt(lt), types.is_signed(lt)
-        if e.a.kind == ast.N_INT
-            return irt(rt), types.is_signed(rt)
+        ; a literal is compared in the other side's type, when it is no larger than that
+        ; (a ubyte against 345 is a comparison of words: the byte is widened, as upstream
+        ; does it; cutting the number to a byte compared with 89)
         ubyte a = irt(lt)
         ubyte b = irt(rt)
+        if e.b.kind == ast.N_INT and (irt_size(b) <= irt_size(a) or typer.literal_fits(e.b.value, lt))
+            return a, types.is_signed(lt)
+        if e.a.kind == ast.N_INT and (irt_size(a) <= irt_size(b) or typer.literal_fits(e.a.value, rt))
+            return b, types.is_signed(rt)
         if irt_size(a) >= irt_size(b)
             return a, signed
         return b, signed

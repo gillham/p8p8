@@ -33,6 +33,11 @@
 
 ### Fixed
 
+- A byte compared with a number that does not fit a byte gave the wrong
+  answer: `if b > 345` (or `b > MAXIMUM - HEADER` with constants) compared
+  the byte with the number cut to eight bits, 89, so that 183 > 345 was
+  true.  For every machine and the host.  The comparison is one of words
+  now, as upstream's; the same for a word against a number beyond 65535.
 - A call of a subroutine with several values inside an expression (`if
   strings.find(s, c) != 255`, `if pair(x) == 3`) is an error now, with
   upstream's message.  It was built: for a 6502 with a value that was
