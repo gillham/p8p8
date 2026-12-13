@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.12.1
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.12.0 was.
 
 ### Added
 
