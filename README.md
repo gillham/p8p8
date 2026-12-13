@@ -420,6 +420,7 @@ Options p8p8 has that the reference compiler does not:
 | `-verbose` | print the commands that are run and the assembler's summary |
 | `-noimage` | on a machine whose program file is the image of a whole cartridge (the GameTank: a 2 MB `.gtr`): write the program alone (a `.bin`) |
 | `-nooverlays` | take no notice of `%overlay`: the program is built in one piece, as on a machine without overlays |
+| `-depfile FILE` | after a build: write a rule for make to `FILE`, the program and every file it was built from, for a Makefile's `-include` ("Dependencies for make" below).  p8p8's own |
 | `-ovname FILE` | the name of the file with a program's overlays, in place of `name.non`: it is written beside the program under that name, and the program asks for it.  p8p8's own |
 | `-ovpath DIR` | Commander X16: a directory on the machine where the program's loader looks for the overlay file when it is not in the current one (then the root, then it asks); may be given up to eight times.  p8p8's own |
 | `-ovnofallback` | the overlay file is looked for in the current directory only: the Commander X16's loader does not try the root and does not ask (184 bytes less), a C64 or C128 program does not try the root (20 bytes less).  An error together with `-ovpath`.  p8p8's own |
@@ -431,6 +432,50 @@ Options p8p8 has that the reference compiler does not:
 | `-target list` | print the targets that the library has, each with its processor, and stop.  p8p8's own |
 | `-report <dir>` | write a report of this run into the new directory `<dir>` (see below); `-reportnosource` leaves the program's sources out of it |
 
+
+## Dependencies for make: `-depfile`
+
+A Makefile has to know which files a program is built from, and a list
+kept by hand goes out of date: a module that was added, an included
+binary, a library that lives somewhere else.  `-depfile FILE` has the
+compiler write the list after a build, as a rule that make reads (what
+gcc's `-MD` does for C):
+
+```
+build/game.prg: game.p8
+	p8c -target c64 -o build/game.prg -depfile build/game.d game.p8
+
+-include build/*.d
+```
+
+`build/game.d` then says that `build/game.prg` depends on
+
+- every module that was imported, as the file it was taken from: the
+  program's own, the ones from `-srcdirs` (so also libraries that a tool
+  such as p8lib keeps elsewhere) and the library's.  A module that is in a
+  directory but was not imported is not in it;
+- the files of `%asminclude` and `%asmbinary`;
+- the target's file, and the files the assembler read by itself (64tass:
+  an `.include` or `.binary` inside `%asm`, the library's overlay code).
+
+Every file is also there as a target with nothing behind it, so that make
+does not stop when one of them is deleted or renamed; the next build writes
+the rule again.  The first build needs the plain rule above (there is no
+`.d` yet, and `-include` says nothing about that).
+
+What it does not know:
+
+- a program with overlays has a second file (`game.non`); the rule names
+  the program alone, and both are written by the one build;
+- files that an assembler other than 64tass reads by itself, from an
+  include directive in a program's own assembly (what p8c writes for the
+  other processors has none);
+- the compiler: add `$(shell command -v p8c)` to the rule to rebuild
+  after a new one was installed.
+
+The paths are as the compiler was given them, so make has to run in the
+directory the compiler ran in.  The option is an error on a run that
+builds no program (`-check`, `-asm`).
 
 ## Where a program's bytes go: `p8size`
 

@@ -1,0 +1,36 @@
+-- the first build, and the rule
+built
+build/main.prg: \
+    main.p8 \
+    ./part.p8 \
+    more\ parts/other.p8 \
+    extra.asm \
+    table.bin \
+main.p8:
+./part.p8:
+more\ parts/other.p8:
+extra.asm:
+table.bin:
+and more than five files of the library
+the target's file: 1
+-- nothing changed
+-- the main module touched
+built
+-- a module touched
+built
+-- the module in a directory with a space touched
+built
+-- the included assembly touched
+built
+-- the included binary touched
+built
+-- a file that nothing imports touched
+-- a module taken out of the program and deleted
+built
+0
+-- a program with overlays: the file that the assembler reads, and one target
+build/ov.prg: \
+    LIB/targets/c64/overlay_reu.asm
+LIB/targets/c64/overlay_reu.asm:
+-- without a build
+-depfile: the rule is for a program that is built; this run builds none

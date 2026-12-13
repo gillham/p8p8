@@ -28,6 +28,7 @@
 %import strtab
 %import strings
 %import io_platform
+%import source
 
 target {
     %option ignore_unused
@@ -213,6 +214,7 @@ target {
         if got < 0
             return false
         text[got] = 0
+        deps.add(name)
         if not more
             count = 0
         parse_text(text)

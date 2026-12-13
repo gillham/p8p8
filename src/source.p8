@@ -44,8 +44,16 @@ source {
         f.index = count
         files[count] = f
         count++
+        deps.add(path)
         total_bytes += got
         return f
+    }
+
+    sub length(^^ubyte text) -> long {
+        long n = 0
+        while text[n] != 0
+            n++
+        return n
     }
 
     sub get(uword index) -> ^^File {
@@ -59,5 +67,54 @@ source {
         out.putl(total_bytes)
         out.puts(" bytes")
         out.nl()
+    }
+}
+
+; The files a build read (-depfile): the sources, what they include, the target's
+; files, and what the assembler says it read.  Each once, in the order they came.
+deps {
+    %option ignore_unused
+
+    ^^pointer names = 0         ; ^^ubyte by index
+    uword count = 0
+    uword cap = 0
+
+    sub same(^^ubyte a, ^^ubyte b) -> bool {
+        long i = 0
+        while a[i] != 0 and a[i] == b[i]
+            i++
+        return a[i] == b[i]
+    }
+
+    sub add(^^ubyte path) {
+        add_bytes(path, source.length(path))
+    }
+
+    sub add_bytes(^^ubyte path, long size) {
+        if size == 0
+            return
+        ^^ubyte name = mem.alloc(size + 1)
+        mem.copy(path, name, size)
+        name[size] = 0
+        uword k = 0
+        while k < count {
+            ^^ubyte have = names[k]
+            if same(have, name)
+                return
+            k++
+        }
+        if count >= cap {
+            uword newcap = cap * 2
+            if newcap < 64
+                newcap = 64
+            names = mem.grow(names, cap * sizeof(pointer), newcap * sizeof(pointer))
+            cap = newcap
+        }
+        names[count] = name
+        count++
+    }
+
+    sub get(uword index) -> ^^ubyte {
+        return names[index]
     }
 }

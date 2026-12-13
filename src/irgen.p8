@@ -1964,6 +1964,7 @@ irgen {
         }
         ^^ubyte data = mem.alloc(size + 1)
         size = io_platform.read_file(pb.data, data, size)
+        deps.add(pb.data)
         long first = 0
         long count = size
         bool ok

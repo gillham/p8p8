@@ -15,6 +15,12 @@
   the two are written together.  The loader is some 700 bytes for 311; the
   part that stays in memory while the program is read is smaller than it
   was.
+- `-depfile FILE`: after a build, a rule for make with the program and
+  every file it was built from: the modules that were imported (the copy
+  that was taken, wherever it is), `%asminclude` and `%asmbinary` files,
+  the target's file, and what 64tass read by itself.  A Makefile includes
+  it (`-include build/*.d`) in place of a list kept by hand.  README,
+  "Dependencies for make".
 - C64 and C128: a program with overlays that does not find its file in the
   current directory looks in the root of the disk (`//:name.non`, on a
   drive with directories).  Tried on a C64 Ultimate.

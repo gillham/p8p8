@@ -2185,6 +2185,23 @@ region to the byte with nothing of the wrong kind in it.
 Not there: a program with overlays (its parts are assembled apart, at the
 same addresses), and the targets that `prog8c-llvm` or clang build.
 
+## The files a build read
+
+`-depfile` writes a rule for make: the program, and every file it was
+built from.  The list is `deps` (in `source.p8`), each path once in the
+order it came, and it is always kept, since the target's file is read
+before the options are all known.  It is filled where a file is read:
+`source.load` (every module, and `%asminclude`), `target.parse`, the
+`%asmbinary` of `irgen`, and an IR file given as the source.  What only the
+assembler reads is asked of the assembler: when the option is given,
+`run_cmd` puts `-M file` behind `64tass`, and what that file lists, but for
+its first entry (the assembly p8c wrote), is added.  That is how the
+library's overlay code gets there, which the generated assembly includes.
+The other assemblers are not asked: what p8c writes for them includes
+nothing.  The rule is written after the build and after the program has its
+final name; every file is also a target without prerequisites (gcc's
+`-MP`), and a space or `#` in a path has a backslash, a `$` is doubled.
+
 ## The formatter
 
 `tools/p8fmt.py` (`p8fmt`) is a tool beside the compiler, not part of it: a

@@ -91,6 +91,7 @@ main {
             or strings.compare(arg, "-varshigh") == 0 or strings.compare(arg, "-varsaddress") == 0
             or strings.compare(arg, "-floats") == 0
             or strings.compare(arg, "-ovname") == 0 or strings.compare(arg, "-ovpath") == 0
+            or strings.compare(arg, "-depfile") == 0
             or strings.compare(arg, "-out") == 0 or strings.compare(arg, "-o") == 0
             or strings.compare(arg, "-output") == 0 or strings.compare(arg, "-report") == 0
     }
@@ -423,6 +424,10 @@ main {
             }
             else if strings.compare(arg, "-traceimports") == 0
                 importer.trace = true
+            else if strings.compare(arg, "-depfile") == 0 and value != 0 {
+                opt_depfile = value
+                i++
+            }
             else if strings.compare(arg, "-warnunused") == 0
                 warn.unused = true
             else if strings.compare(arg, "-warnunreachable") == 0
@@ -875,6 +880,8 @@ main {
         out.nl()
         out.puts("  -traceimports  print which file every imported module comes from")
         out.nl()
+        out.puts("  -depfile FILE  after a build: write a rule for make to FILE, the program and every file it was built from (for the Makefile's -include)")
+        out.nl()
         out.puts("  -verbose       print the commands that are run, and let the assembler print its summary of the program")
         out.nl()
         out.puts("  -noimage       a machine whose program file is the image of a whole cartridge (GameTank): the program alone")
@@ -1029,6 +1036,7 @@ main {
         if is_ir_file(path) {
             ; an IR file says what it is for: that is the target, unless -target names one
             irtext, irsize = file_bytes(path)
+            deps.add(path)
             if irtext == 0 {
                 out.err()
                 out.puts("can't read ")
@@ -1134,6 +1142,12 @@ main {
                     opt_llvm = true
                 else if strings.compare(tname, "virtual") == 0
                     opt_ir = true
+            }
+            if opt_depfile != 0 and (not opt_build or opt_asm or opt_check) {
+                out.err()
+                out.puts("-depfile: the rule is for a program that is built; this run builds none")
+                out.nl()
+                out.exit(1)
             }
             opt_own = opt_codegen == 1 or (opt_codegen == 0 and target.loaded and opt_build)
             if is_z80 or is_m6809 or is_i8086
@@ -1395,6 +1409,7 @@ main {
     bool opt_map = false            ; -map: after the build, the program's map (sizemap)
     ^^ir.Program map_prog = 0       ; the program that was built, for its map
     bool opt_meminfo = false        ; -meminfo: after a 6502 program is built, how much memory it takes and leaves
+    ^^ubyte opt_depfile = 0         ; -depfile FILE: a rule for make, the program and every file it was built from
     bool opt_verbose = false        ; -verbose: say what is run, and let the assembler print its summary
 
     sub output_file(^^ubyte path) {
@@ -1623,7 +1638,99 @@ main {
                     out.exit(1)
                 }
             }
+            if opt_depfile != 0
+                write_depfile(oname)
         }
+    }
+
+    ; -depfile: "program: file file ..." as make reads it, and every file as a target
+    ; with nothing behind it, so that one that is gone later does not stop make.
+    sub dep_name(^^buf.Buf db, ^^ubyte path) {
+        long i = 0
+        while path[i] != 0 {
+            if path[i] == ' ' or path[i] == '#'
+                buf.add_byte(db, '\\')
+            else if path[i] == '$'
+                buf.add_byte(db, '$')
+            buf.add_byte(db, path[i])
+            i++
+        }
+    }
+
+    sub write_depfile(^^ubyte oname) {
+        ^^buf.Buf db = buf.new(4096)
+        ^^buf.Buf pb = buf.new(256)
+        if outdir != 0 {
+            buf.add_str(pb, outdir)
+            buf.add_byte(pb, '/')
+        }
+        buf.add_str(pb, oname)
+        if out_ext != 0 and built_ext != 0
+            buf.add_str(pb, out_ext)
+        else if built_ext != 0
+            buf.add_str(pb, built_ext)
+        buf.add_byte(pb, 0)
+        dep_name(db, pb.data)
+        buf.add_byte(db, ':')
+        uword k = 0
+        while k < deps.count {
+            buf.add_str(db, " \\\n    ")
+            dep_name(db, deps.get(k))
+            k++
+        }
+        buf.add_byte(db, '\n')
+        k = 0
+        while k < deps.count {
+            dep_name(db, deps.get(k))
+            buf.add_str(db, ":\n")
+            k++
+        }
+        if not io_platform.write_file(opt_depfile, db.data, db.len) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(opt_depfile)
+            out.nl()
+            out.exit(1)
+        }
+    }
+
+    ; 64tass lists the files it read (-M): all but the first, which is the assembly
+    ; that p8c wrote itself, are files the program was built from.
+    sub dep_assembler(^^ubyte path) {
+        ^^ubyte text
+        long size
+        text, size = file_bytes(path)
+        io_platform.delete_file(path)
+        if text == 0
+            return
+        long i = 0
+        while i < size and not (text[i] == ':' and (text[i + 1] == ' ' or text[i + 1] == '\n'))
+            i++
+        i++
+        ^^buf.Buf nb = buf.new(256)
+        bool first = true
+        while i < size {
+            ubyte c = text[i]
+            if c == '\\' and i + 1 < size and text[i + 1] != '\n' and text[i + 1] != '\r' {
+                buf.add_byte(nb, text[i + 1])
+                i += 2
+                continue
+            }
+            if c == ' ' or c == '\n' or c == '\r' or c == '\t' or c == '\\' {
+                if nb.len != 0 {
+                    if not first
+                        deps.add_bytes(nb.data, nb.len)
+                    first = false
+                    buf.clear(nb)
+                }
+                i++
+                continue
+            }
+            buf.add_byte(nb, c)
+            i++
+        }
+        if nb.len != 0 and not first
+            deps.add_bytes(nb.data, nb.len)
     }
 
     ; ---- -report: everything about one run of the compiler, in a directory ----
@@ -3414,7 +3521,23 @@ main {
             out.nl()
         }
         out.flush()
+        ^^buf.Buf listed = 0
+        if opt_depfile != 0 and buf.bytes_equal(cmd.data, "64tass ", 7) {
+            ; (the assembler's own list of what it read, into a file beside the rule's)
+            listed = buf.new(256)
+            buf.add_str(listed, opt_depfile)
+            buf.add_str(listed, ".tmp")
+            buf.add_byte(listed, 0)
+            ^^buf.Buf full = buf.new(cmd.len + 300)
+            buf.add_str(full, "64tass -M \"")
+            buf.add_bytes(full, listed.data, listed.len - 1)
+            buf.add_byte(full, '"')
+            buf.add_bytes(full, cmd.data + 6, cmd.len - 6)
+            cmd = full
+        }
         ubyte status = io_platform.run_command(cmd.data)
+        if listed != 0 and status == 0
+            dep_assembler(listed.data)
         if status != 0 {
             out.err()
             out.puts(what)
