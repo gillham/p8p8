@@ -924,6 +924,7 @@ checker {
             }
             ast.N_INCDEC -> target(n.a, true)
             ast.N_CALLSTMT -> {
+                whole = true
                 expression(n.a)
                 inline_shape(n.a)
             }
@@ -936,7 +937,12 @@ checker {
                 statements(n.b)
                 statements(n.c)
             }
-            ast.N_RETURN -> expressions(n.a)
+            ast.N_RETURN -> {
+                ; ("return f()" passes on every value of f)
+                whole = n.a != 0 and n.a.next == 0
+                expressions(n.a)
+                whole = false
+            }
             ast.N_FOR -> forloop(n)
             ast.N_WHILE -> {
                 expression(n.a)
@@ -1261,8 +1267,10 @@ checker {
                     error(n, "dirty variable can't have initialization value")
             }
         }
-        if init != 0
+        if init != 0 {
+            whole = true
             expression(init)
+        }
     }
 
     ; The tags upstream knows, and what each may stand on; several names in one
@@ -1335,6 +1343,7 @@ checker {
     sub value_shape(^^ast.Node at, ^^ast.Node value, uword tt) {
         if value.kind == ast.N_BINARY and (several_values(value.a) or several_values(value.b)) {
             error(value, "invalid assignment value")
+            shaped = value
             return
         }
         if value.kind == ast.N_IDENT and value.type != 0 and types.is_array(value.type) and tt != 0 and not types.is_array(tt) and tt != types.T_STR {
@@ -2721,8 +2730,10 @@ checker {
         }
         if value.kind == ast.N_ASSIGN
             assignment(value)
-        else
+        else {
+            whole = true
             expression(value)
+        }
         if n.a.next == 0 and n.a.kind != ast.N_VOID {
             if n.a.type != 0 and types.is_struct(n.a.type)
                 struct_target_value(n.a, value, false)
@@ -3225,9 +3236,23 @@ checker {
         }
     }
 
+    ; A call of a subroutine with several values is the whole value of an assignment, a
+    ; declaration or a return, or a statement of its own (also inside a cast, as
+    ; upstream has it); anywhere else in an expression there is no place for the other
+    ; values.  (Upstream says so for an asmsub or extsub only; a call of an ordinary
+    ; subroutine there it builds with the first value for a 6502 and fails on for the
+    ; virtual machine.)  whole: the expression that is entered next is such a place.
+    bool whole = false
+    ^^ast.Node shaped = 0           ; the operator that value_shape has refused already
+
     sub expression(^^ast.Node e) {
-        if e == 0
+        if e == 0 {
+            whole = false
             return
+        }
+        if e.kind == ast.N_CALL and not whole and several_values(e) and (shaped == 0 or (shaped.a != e and shaped.b != e))
+            error(e, "can't use subroutine call that returns multiple return values here")
+        whole = whole and e.kind == ast.N_CAST
         bool ok
         quad v
         if types.POINTER_SIZE == 2 and types.far_bits == 0 and e.kind == ast.N_MEMREAD and e.a != 0 and e.a.kind == ast.N_IDENT and e.a.type == types.T_LONG

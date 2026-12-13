@@ -185,6 +185,14 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
 - **Private means private.**  Upstream lets a private array of another
   block be read with an index (`other.table[1]`), and a variable inside
   another block's private subroutine be reached; p8p8 refuses both.
+- **A call with several values inside an expression** (`if pair(x) != 255`,
+  `f(pair(x))`) is an error for every subroutine: "can't use subroutine
+  call that returns multiple return values here".  Upstream says so for an
+  `asmsub` or `extsub`; for an ordinary subroutine it builds a 6502 program
+  that takes the first value, and stops with an internal error for the
+  virtual machine and in the LLVM branch.  As the whole value of an
+  assignment, a declaration or a `return`, and as a statement, such a call
+  is fine in both.
 
 ## The command line
 

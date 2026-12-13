@@ -1,0 +1,8 @@
+tests/bad_multivalue.p8:30:12: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:32:22: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:34:15: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:36:22: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:36:22: error: argument 1 invalid argument type
+tests/bad_multivalue.p8:37:12: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:39:15: error: can't use subroutine call that returns multiple return values here
+tests/bad_multivalue.p8:40:13: error: invalid assignment value

@@ -21,6 +21,12 @@
 
 ### Fixed
 
+- A call of a subroutine with several values inside an expression (`if
+  strings.find(s, c) != 255`, `if pair(x) == 3`) is an error now, with
+  upstream's message.  It was built: for a 6502 with a value that was
+  never set in place of the result, for the host as LLVM IR that clang
+  refused.  Upstream refuses it for an `asmsub`; p8p8 for an ordinary
+  subroutine too (`docs/DIFFERENCES.md`).
 - The Windows archive of a release has its name again
   (`p8p8-<version>-windows-x86_64.zip`): the script that makes it named it
   after the last document it copied, `SNES.zip`.  (0.12.0's was renamed on
