@@ -4,6 +4,16 @@
 
 ### Fixed
 
+- A signed value with a number that only the unsigned type of its size
+  holds is an error now, with upstream's message (`no implicit cast
+  available from UBYTE to BYTE for value 200.0`): `if sb > 200`, `sw ==
+  $ffff`, `sb + 200`, `sb += 200`.  It was built with the number taken as
+  the value's type, 200 as -56, so that -3 > 200 was true and a byte equal
+  to 253 was possible.  The same for an unsigned word compared with a
+  negative number (`uw == -1`: `left and right operands aren't the same
+  type: uword vs word`).  Bitwise operators take such numbers as before.
+  A program that has such a line says which it means with a cast:
+  `(sb as ubyte) > 200` or `sb > (200 as byte)`.
 - C64 and VIC-20 with JiffyDOS: after a `%zeropage basicsafe` program with
   many zero page variables the function keys printed garbage (F1 a stray
   character for the directory).  The list gives out the tape's locations

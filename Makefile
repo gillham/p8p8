@@ -469,6 +469,8 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_builtin_names.p8 2>&1 | diff -u tests/expected/bad_builtin_names.txt -
 	@echo "test bad_multivalue (a call with several values inside an expression)"
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_multivalue.p8 2>&1 | diff -u tests/expected/bad_multivalue.txt -
+	@echo "test bad_signed_number (a signed value with a number of the unsigned type only)"
+	@$(P8P8) -lib lib -target cx16 -check tests/bad_signed_number.p8 2>&1 | diff -u tests/expected/bad_signed_number.txt -
 	@echo "test bad_far (far memory on the MEGA65: what is refused)"
 	@$(P8P8) -lib lib -target mega65 -check tests/bad_far.p8 2>&1 | diff -u tests/expected/bad_far.txt -
 	@for t in bad_upstream bad_upstream2 bad_upstream_syntax bad_ranges bad_structvars bad_upstream3; do \

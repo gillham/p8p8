@@ -1,0 +1,17 @@
+tests/bad_signed_number.p8:19:18: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:20:18: error: no implicit cast available from UBYTE to BYTE for value 128.0
+tests/bad_signed_number.p8:21:13: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:22:19: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:23:18: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:24:18: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:25:18: error: no implicit cast available from UWORD to WORD for value 40000.0
+tests/bad_signed_number.p8:26:19: error: no implicit cast available from UWORD to WORD for value 65535.0
+tests/bad_signed_number.p8:27:19: error: no implicit cast available from UWORD to WORD for value 40000.0
+tests/bad_signed_number.p8:28:13: error: left and right operands aren't the same type: uword vs word
+tests/bad_signed_number.p8:29:13: error: left and right operands aren't the same type: uword vs word
+tests/bad_signed_number.p8:30:19: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:31:19: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:32:15: error: no implicit cast available from UBYTE to BYTE for value 200.0
+tests/bad_signed_number.p8:33:15: error: no implicit cast available from UBYTE to BYTE for value 255.0
+tests/bad_signed_number.p8:34:15: error: no implicit cast available from UWORD to WORD for value 40000.0
+tests/bad_signed_number.p8:35:19: error: no implicit cast available from UWORD to WORD for value 40000.0

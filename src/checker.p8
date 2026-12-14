@@ -921,6 +921,8 @@ checker {
                     error(n, "right operand of bit shift must be an integer")
                 else if n.op == token.T_PERCENTEQ and (at == types.T_FLOAT or vt == types.T_FLOAT)
                     error(n, "remainder (%) requires integer operands, use floats.mod() for floats")
+                else if n.op == token.T_PLUSEQ or n.op == token.T_MINUSEQ or n.op == token.T_STAREQ or n.op == token.T_SLASHEQ or n.op == token.T_PERCENTEQ
+                    signed_with_number(n, at, n.b, false)
             }
             ast.N_INCDEC -> target(n.a, true)
             ast.N_CALLSTMT -> {
@@ -3573,6 +3575,56 @@ checker {
         error_scratch(e)
     }
 
+    ; A number as upstream has it after folding: a literal, a constant's name, or
+    ; arithmetic of those.  Not a cast, which gives the number a type of its own.
+    sub plain_number(^^ast.Node e) -> bool {
+        when e.kind {
+            ast.N_INT, ast.N_CHAR -> return true
+            ast.N_IDENT -> {
+                if e.extra == 0 or e.type == 0 or not types.is_integer(e.type)
+                    return false
+                ^^symtab.Sym cs = e.extra
+                return cs.kind == symtab.K_CONST
+            }
+            ast.N_UNARY -> return (e.op == token.T_MINUS or e.op == token.T_PLUS) and plain_number(e.a)
+            ast.N_BINARY -> {
+                if e.op != token.T_PLUS and e.op != token.T_MINUS and e.op != token.T_STAR and e.op != token.T_SLASH
+                    return false
+                return plain_number(e.a) and plain_number(e.b)
+            }
+            else -> return false
+        }
+    }
+
+    ; A signed value with a number that only the unsigned type of its size holds
+    ; (a byte with 200, a word with 40000), or an unsigned word compared with a
+    ; negative number: upstream has no type for the two together and says so.  (p8p8
+    ; took the number as the value's type, 200 as -56, and compared wrongly.)  The
+    ; number's own type says which: 176 that came of (240-64 as word) is a word.
+    sub signed_with_number(^^ast.Node at, uword vt, ^^ast.Node number, bool comparison) {
+        if vt == 0 or not plain_number(number)
+            return
+        bool ok
+        quad v
+        ok, v = typer.const_eval(number)
+        if not ok
+            return
+        if vt == types.T_BYTE and number.type == types.T_UBYTE and v >= 128 and v <= 255 {
+            begin_message("no implicit cast available from UBYTE to BYTE for value ")
+            buf.add_quad(parser.scratch, v)
+            buf.add_str(parser.scratch, ".0")
+            error_scratch(number)
+        }
+        else if vt == types.T_WORD and number.type == types.T_UWORD and v >= 32768 and v <= 65535 {
+            begin_message("no implicit cast available from UWORD to WORD for value ")
+            buf.add_quad(parser.scratch, v)
+            buf.add_str(parser.scratch, ".0")
+            error_scratch(number)
+        }
+        else if comparison and vt == types.T_UWORD and (number.type == types.T_BYTE or number.type == types.T_WORD) and v < 0 and v >= -32768
+            error(at, "left and right operands aren't the same type: uword vs word")
+    }
+
     sub binary(^^ast.Node e) {
         bool ok
         quad v
@@ -3618,6 +3670,13 @@ checker {
                 types.name_into(parser.scratch, rt)
                 error_scratch(e)
             }
+        }
+        bool compares = op == token.T_EQ or op == token.T_NE or op == token.T_LT or op == token.T_LE or op == token.T_GT or op == token.T_GE
+        if compares or op == token.T_PLUS or op == token.T_MINUS or op == token.T_STAR or op == token.T_SLASH or op == token.T_PERCENT {
+            if not plain_number(e.a)
+                signed_with_number(e, lt, e.b, compares)
+            else if not plain_number(e.b)
+                signed_with_number(e, rt, e.a, compares)
         }
         boolean_operands(e)
         if op == token.T_SLASH or op == token.T_PERCENT {
