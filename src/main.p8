@@ -64,6 +64,98 @@ main {
     ^^ubyte opt_level = 0           ; -O: 0, 1, 2, 3, s or z
     ^^ubyte opt_target = 0          ; -target: a name, or a .properties file
 
+    ; A subroutine that is defined in the body of a while, a do-until or a repeat
+    ; without a count is the enclosing subroutine's own, as if it stood after the
+    ; loop: upstream turns these loops into labels and jumps before anything looks,
+    ; and their statements are the subroutine's then.  (In a for, a counted repeat, an
+    ; if or a when a subroutine stays where it is, and the checker refuses it, as
+    ; upstream does.)  Programs have them: a parser's helpers inside its "repeat {".
+    ^^ast.Node lifted_first = 0
+    ^^ast.Node lifted_last = 0
+
+    sub lift_program() {
+        ^^importer.Module m = importer.modules
+        while m != 0 {
+            ^^ast.Node b = m.tree.a
+            while b != 0 {
+                if b.kind == ast.N_BLOCK {
+                    ^^ast.Node s = b.a
+                    while s != 0 {
+                        if s.kind == ast.N_SUB
+                            lift_in_sub(s)
+                        s = s.next
+                    }
+                }
+                b = b.next
+            }
+            m = m.next
+        }
+    }
+
+    sub lift_in_sub(^^ast.Node owner) {
+        lifted_first = 0
+        lifted_last = 0
+        ^^ast.Node s = owner.c
+        ^^ast.Node tail = 0
+        while s != 0 {
+            lift_in_loop(s)
+            tail = s
+            s = s.next
+        }
+        if lifted_first != 0 {
+            if tail == 0
+                owner.c = lifted_first
+            else
+                tail.next = lifted_first
+        }
+        ; the subroutines inside this one, the ones that came out of loops too
+        s = owner.c
+        while s != 0 {
+            if s.kind == ast.N_SUB
+                lift_in_sub(s)
+            s = s.next
+        }
+    }
+
+    ; a loop whose body is the subroutine's own: its subroutines come out
+    sub lift_in_loop(^^ast.Node n) {
+        if n.kind == ast.N_WHILE
+            n.b = lift_from(n.b)
+        else if n.kind == ast.N_UNTIL
+            n.a = lift_from(n.a)
+        else if n.kind == ast.N_REPEAT and n.a == 0
+            n.b = lift_from(n.b)
+    }
+
+    ; the list without its subroutines, which go to the end of the lifted ones
+    sub lift_from(^^ast.Node first) -> ^^ast.Node {
+        ^^ast.Node head = 0
+        ^^ast.Node last = 0
+        ^^ast.Node s = first
+        while s != 0 {
+            ^^ast.Node following = s.next
+            if s.kind == ast.N_SUB {
+                s.next = 0
+                if lifted_first == 0
+                    lifted_first = s
+                else
+                    lifted_last.next = s
+                lifted_last = s
+            }
+            else {
+                lift_in_loop(s)
+                s.next = 0
+                if head == 0
+                    head = s
+                else
+                    last.next = s
+                last = s
+            }
+            s = following
+        }
+        return head
+    }
+
     ; -target with a file of the user's own (upstream has those too) and not a name
     sub target_is_file(^^ubyte t) -> bool {
         if t == 0
@@ -1356,6 +1448,7 @@ main {
         if diag.errors > 0
             out.exit(1)
         build_constants()
+        lift_program()
         crumb.at("building the symbol table")
         symtab.build()
         if opt_symbols

@@ -16,6 +16,14 @@
 
 ### Fixed
 
+- A subroutine defined in the body of a `while`, a `do`-`until` or a
+  `repeat` without a count was refused ("subroutines can only be defined in
+  the scope of a block or within another subroutine").  Upstream takes it
+  there, because it makes labels and jumps of these loops before it checks,
+  and programs have it: a parser with its helpers inside its `repeat {`.
+  Such a subroutine is the enclosing subroutine's own now, as upstream's.
+  In a `for`, a counted `repeat`, an `if` or a `when` it is an error in
+  both compilers, as before.
 - A signed value with a number that only the unsigned type of its size
   holds is an error now, with upstream's message (`no implicit cast
   available from UBYTE to BYTE for value 200.0`): `if sb > 200`, `sw ==

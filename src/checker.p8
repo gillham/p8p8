@@ -834,6 +834,20 @@ checker {
         loop_depth--
     }
 
+    ; The body of while, do-until and repeat without a count.  Upstream turns these
+    ; loops into labels and jumps before it checks, so their statements are the
+    ; subroutine's own by then: a subroutine defined in such a body is "within another
+    ; subroutine" and allowed, which one in a for, a counted repeat, an if or a when
+    ; is not.  (Programs have them: a parser's helpers inside its "repeat {".)
+    sub flat_loop_body(^^ast.Node s) {
+        loop_depth++
+        while s != 0 {
+            statement(s, L_SUB)
+            s = s.next
+        }
+        loop_depth--
+    }
+
     ; the words of the language (upstream: every lower case word of its grammar)
     str[] reserved_words = ["alias", "and", "as", "asmsub", "bool", "break", "byte", "call", "clobbers", "const", "continue",
         "defer", "do", "downto", "else", "enum", "extsub", "false", "float", "for", "goto", "if", "if_cc", "if_cs", "if_eq",
@@ -980,10 +994,10 @@ checker {
             ast.N_FOR -> forloop(n)
             ast.N_WHILE -> {
                 expression(n.a)
-                loop_body(n.b)
+                flat_loop_body(n.b)
             }
             ast.N_UNTIL -> {
-                loop_body(n.a)
+                flat_loop_body(n.a)
                 expression(n.b)
             }
             ast.N_REPEAT -> {
@@ -995,8 +1009,10 @@ checker {
                     count_known, count = typer.const_eval(n.a)
                     if count_known and count < 0
                         error(n.a, "repeat count can't be negative")
+                    loop_body(n.b)
                 }
-                loop_body(n.b)
+                else
+                    flat_loop_body(n.b)
             }
             ast.N_UNROLL -> unroll_check(n)
             ast.N_WHEN -> whenstmt(n)

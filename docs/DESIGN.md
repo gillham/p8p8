@@ -49,6 +49,16 @@ There is one syntax tree, typed in place.  The reference compiler has two
 (a compiler tree and a simplified one); that split is its history and not
 something the language needs.
 
+**A subroutine inside a loop.**  Upstream turns `while`, `do`-`until` and
+`repeat` without a count into labels and jumps before its checks, so a
+subroutine that is defined in such a body is the enclosing subroutine's by
+then, and allowed; one in a `for`, a counted `repeat`, an `if` or a `when`
+is not.  p8p8 keeps its loops, so the driver moves such subroutines to the
+end of the enclosing subroutine before the symbol table is built
+(`main.lift_program`); the checker refuses the others with upstream's
+message.  The printed source (`-print`, `p8fmt`) is made before that and
+keeps them where they were written.
+
 **What upstream would not take (`-compat`).**  Where p8p8 knowingly takes
 more than upstream, the place that takes it also says so when the option
 is given: `checker.compat_note` (a byte with an unsigned word and the
