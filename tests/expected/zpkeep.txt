@@ -1,0 +1,6 @@
+c64 keep: 4 locations saved; $b0=a1 $b1=a2 $be=a3 $bf=a4
+c64 exit: 4 locations saved; $b0=a1 $b1=a2 $be=a3 $bf=a4
+vic20 keep: 4 locations saved; $9b=a1 $b0=a2 $b1=a3 $be=a4
+vic20 exit: 4 locations saved; $9b=a1 $b0=a2 $b1=a3 $be=a4
+vic20plus8 keep: 4 locations saved; $9b=a1 $b0=a2 $b1=a3 $be=a4
+vic20plus8 exit: 4 locations saved; $9b=a1 $b0=a2 $b1=a3 $be=a4

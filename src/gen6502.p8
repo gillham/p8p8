@@ -461,14 +461,29 @@ gen6502 {
 
     ^^bool zp_free = 0              ; 256 of them
     long zp_count = 0               ; variables placed
+    ; Locations that the machine's ROM may keep something in between two programs
+    ; (zp_restore: JiffyDOS's, on a C64).  A program that goes back to BASIC and got one
+    ; of them for a variable saves it at the start and puts it back at the end.
+    ^^bool zp_keep = 0              ; 256 of them: in the target's zp_restore list
+    ^^bool zp_kept = 0              ; 256 of them: given to the program
+    long zp_kept_count = 0
 
     ; the free locations of this machine for this %zeropage
     sub zp_free_map() {
         uword k
-        if zp_free == 0
+        if zp_free == 0 {
             zp_free = mem.alloc(256)
-        for k in 0 to 255
+            zp_keep = mem.alloc(256)
+            zp_kept = mem.alloc(256)
+        }
+        for k in 0 to 255 {
             zp_free[k] = false
+            zp_keep[k] = false
+            zp_kept[k] = false
+        }
+        zp_kept_count = 0
+        if target.loaded and zp_safe
+            void target.mark_ranges("zp_restore", zp_keep, true)
         if not target.loaded
             return              ; a machine nobody described: the zero page is left alone
         ^^ubyte mode = option("zeropage")
@@ -590,8 +605,13 @@ gen6502 {
                 }
             }
             if fits {
-                for k in 0 to size - 1
+                for k in 0 to size - 1 {
                     zp_free[at + k] = false
+                    if zp_keep[at + k] and not zp_kept[at + k] {
+                        zp_kept[at + k] = true
+                        zp_kept_count++
+                    }
+                }
                 return at
             }
             at++
@@ -1570,6 +1590,46 @@ gen6502 {
         return buf.bytes_equal(s, prefix, buf.cstr_len(prefix))
     }
 
+    ; The zero page locations of zp_restore that the program got are saved first thing.
+    ; The library's clean-up at the end (cleanup_at_exit, which sys.exit() goes through
+    ; too) calls p8_zp_restore when p8_zp_kept says there is something.  (Not by an
+    ; address on the stack under the program: a program can see the stack pointer.)
+    sub zp_save_code() {
+        long n = 0
+        uword k
+        for k in 2 to 255 {
+            if zp_kept[k] {
+                put("    lda  ")
+                putn(k)
+                nl()
+                put("    sta  p8_zp_saved+")
+                putn(n)
+                nl()
+                n++
+            }
+        }
+    }
+
+    sub zp_restore_code() {
+        if zp_kept_count == 0
+            return
+        raw("p8_zp_restore:")
+        long n = 0
+        uword k
+        for k in 2 to 255 {
+            if zp_kept[k] {
+                put("    lda  p8_zp_saved+")
+                putn(n)
+                nl()
+                put("    sta  ")
+                putn(k)
+                nl()
+                n++
+            }
+        }
+        ins("rts", 0)
+    }
+
     sub header() {
         put("; Program: ")
         put(prog.name)
@@ -1614,6 +1674,10 @@ gen6502 {
             symbols = target.text("asm_symbols_floats")
         if symbols != 0
             raw(symbols)
+        ; (the library's clean-up asks: how many zero page locations to put back)
+        put("p8_zp_kept = ")
+        putn(zp_kept_count)
+        nl()
         ^^ubyte custom = target.text("custom_launcher_code")
         if custom != 0 {
             ; the machine brings its whole launcher and startup code
@@ -1625,11 +1689,17 @@ gen6502 {
                 raw("prog8_zeropage_safe = 1")
             else
                 raw("prog8_zeropage_safe = 0")
+            ; (and what it has to save of the zero page: a launcher of a machine with a
+            ; zp_restore list has this in front of its tsx)
+            raw("p8_zp_save .macro")
+            zp_save_code()
+            raw("    .endm")
             put("* = ")
             puthex(load_address)
             nl()
             raw("prog8_program_start:")
             raw(custom)
+            zp_restore_code()
             raw("")
             return
         }
@@ -1664,6 +1734,7 @@ gen6502 {
         if target.text("startup_code") != 0
             raw(target.text("startup_code"))
         ins("cld", 0)
+        zp_save_code()
         ins("tsx", 0)
         ins("stx", "prog8_lib.orig_stackpointer")
         if not no_sysinit
@@ -1697,6 +1768,7 @@ gen6502 {
         ins("jmp", "p8_sys_startup.cleanup_at_exit")
         if target.text("exit_code") != 0
             raw(target.text("exit_code"))
+        zp_restore_code()
         raw("")
     }
 
@@ -9494,6 +9566,12 @@ gen6502 {
         put("    .fill  ")
         putn(regfile_used + 1)
         nl()
+        if zp_kept_count != 0 {
+            raw("p8_zp_saved:")
+            put("    .fill  ")
+            putn(zp_kept_count)
+            nl()
+        }
         raw("    .send BSS_NOCLEAR")
         raw("")
         raw("    .section BSS")

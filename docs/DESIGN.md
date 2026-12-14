@@ -255,6 +255,26 @@ so that assembly can use one as a pointer: `irgen.zeropage_registers` gives
 `virtual_registers_zp` before anything is declared, and those 32 bytes are
 not given to variables.
 
+**Locations the ROM wants back.**  A target file can name zero page
+locations that its ROM keeps something in between two programs
+(`zp_restore`: on the C64 and the VIC-20 what JiffyDOS has in the tape's
+cells, the address of its function keys' texts among it;
+`lib/docs/jiffydos.md`).  They stay in the `basicsafe` list, so the program
+has them, and `zp_take` notes which of them it gave out.  For those the
+startup code of a program that goes back to BASIC begins with a copy to
+`p8_zp_saved` (in `BSS_NOCLEAR`), and the compiler writes `p8_zp_restore`,
+the code that copies them back, and `p8_zp_kept`, how many there are.  The
+library's `cleanup_at_exit`, which the end of the program and `sys.exit()`
+both go through, calls it when the number is not 0, before it loads the
+program's result into the registers.  A machine with a launcher of its own
+(`custom_launcher_code`) gets the saving as the macro `p8_zp_save`.
+Two things were tried first and dropped.  The address of the restoring code
+on the stack under the program, so that every return goes through it,
+needs nothing from the library, but a program can see the stack pointer
+(upstream's `minus.p8` prints it).  Leaving the locations out of the list: on the
+C64 that left one pair of neighbours for words and pointers where there were
+three.
+
 ### A walking pointer for `p[i]`
 
 `p[i]` with a word `i` is a 16-bit addition on the 6502, every time.  In a

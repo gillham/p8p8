@@ -183,6 +183,7 @@ serves both.
 | Key | Meaning |
 |-----|---------|
 | `zp_floatsafe` | the free zero page locations for `%zeropage floatsafe` (without it: the basicsafe list) |
+| `zp_restore` | zero page locations that the machine's ROM may keep something in between two programs (JiffyDOS's, on the C64 and the VIC-20).  A `%zeropage basicsafe` program that gets one of them for a variable saves it at its start and puts it back at its end.  The compiler writes the saving into its own startup code (a `custom_launcher_code` has `#p8_zp_save` at its start, a macro the compiler defines, empty when there is nothing to save) and the code that puts them back as `p8_zp_restore`; the library's `cleanup_at_exit` calls that when `p8_zp_kept`, which the compiler defines, is not 0 |
 | `asm_symbols` | lines for the assembler before the program: symbols the library expects |
 | `asm_symbols_floats` | used in place of `asm_symbols` in a program that uses floats |
 | `startup_code` | the first instructions of the program, before the stack pointer is saved |
@@ -370,8 +371,8 @@ The upstream list a file replaced is in a comment beside the new one.
 
 `tools/romzpdiff.py` asks the other question, for a ROM that replaces a
 stock one: which locations of a list does its changed code use?  The
-`basicsafe` lists of the C64 and the VIC-20 are without what JiffyDOS
-keeps between its commands because of it (`lib/docs/jiffydos.md`).
+`zp_restore` lines of the C64 and the VIC-20, what JiffyDOS keeps between
+its commands, came of it (`lib/docs/jiffydos.md`).
 
 ```
 python3 tools/romzpdiff.py e000 jiffydos.bin '$02-$06,$b0-$b1,$be-$bf' kernal.bin

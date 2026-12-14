@@ -6,15 +6,16 @@
 
 - C64 and VIC-20 with JiffyDOS: after a `%zeropage basicsafe` program with
   many zero page variables the function keys printed garbage (F1 a stray
-  character for the directory).  The lists gave out the tape's locations
+  character for the directory).  The list gives out the tape's locations
   that JiffyDOS uses between its commands: `$b0-$b1`, the address of its
   function keys' texts, `$be`, its default drive, `$bf` on the C64 and
-  `$9b` on the VIC-20.  They are out of the `basicsafe` lists (and the
-  C64's `floatsafe` list) now, which upstream's lists still have; a
-  program that used them has those variables outside the zero page and
-  may be a few bytes longer.  `kernalsafe` and `full` are as they were.
-  Found by reading JiffyDOS 6.01's ROMs against the stock ones
-  (`tools/romzpdiff.py`); the C128's needs no change.
+  `$9b` on the VIC-20.  A program that gets one of them for a variable now
+  saves it at its start and puts it back at its end, at `sys.exit()` too:
+  10 bytes for each location and 4 once (44 for all four of a C64),
+  nothing in a program that gets none.  The lists are upstream's as
+  before.  The locations are a line of the target file, `zp_restore`
+  (`docs/TARGETS.md`).  Found by reading JiffyDOS 6.01's ROMs against the
+  stock ones (`tools/romzpdiff.py`); the C128's needs nothing.
   `lib/docs/jiffydos.md`.
 
 ## 0.12.1
