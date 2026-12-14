@@ -1116,6 +1116,8 @@ peep6502 {
             fold_swapped()
             shift_in_a()
             argument_order()
+            pair_to_registers()
+            jump_through_variable()
             word_increment()
             backward()
             if not changed
@@ -2304,6 +2306,123 @@ peep6502 {
                             }
                             changed = true
                             i = callat
+                        }
+                    }
+                }
+            }
+            i++
+        }
+    }
+
+    ; The two halves of a word on their way into Y and A, each through a cell: "lda m1 /
+    ; sta c1 / lda m2 / sta c2 / ldy c1 / lda c2", the cells for nothing else: "ldy m1 /
+    ; lda m2".  (An element of a split array as an argument: words[3].)  A and the
+    ; flags are those of "lda m2" both ways.  Also the form that is left when the
+    ; second cell is gone already, "lda m1 / sta c1 / lda m2 / ldy c1", where the flags
+    ; were Y's: only when nothing reads them.
+    ; A call or jump through a pointer that is a variable: "lda v / sta w1 / lda v+1 /
+    ; sta w1+1 / (the return address pushed) / jmp (w1)" is "jmp (v)" with the 65C02,
+    ; and the scratch pointer is not written.  Not with the 6502, whose jmp (v) reads
+    ; the wrong second byte when v is the last byte of a page; the scratch pointer is
+    ; never there.
+    sub jump_through_variable() {
+        if not c02 or w1lo == 0
+            return
+        ^^strtab.Sym through = scanned("(P8ZP_SCRATCH_W1)")
+        long i = 0
+        while i < count {
+            if lkind[i] == L_INS and lmn[i] == M_LDA and lok[i] == O_VAR and lsym[i] != w1lo and lsym[i] != vreg {
+                long b = next_live(i)
+                long c = count
+                if b < count
+                    c = next_live(b)
+                long d = count
+                if c < count
+                    d = next_live(c)
+                if d < count and lkind[b] == L_INS and lmn[b] == M_STA and lok[b] == O_VAR and lsym[b] == w1lo and lval[b] == 0
+                        and lkind[c] == L_INS and lmn[c] == M_LDA and lok[c] == O_VAR and lsym[c] == lsym[i] and lval[c] == lval[i] + 1
+                        and lkind[d] == L_INS and lmn[d] == M_STA and lok[d] == O_VAR and lsym[d] == w1lo and lval[d] == 1 {
+                    ; the pushes of the return address, if any, then the jump
+                    long j = next_live(d)
+                    ubyte steps = 0
+                    while j < count and steps < 4 and lkind[j] == L_INS
+                            and ((lmn[j] == M_LDA and lok[j] == O_IMMTEXT) or lmn[j] == M_PHA) {
+                        j = next_live(j)
+                        steps++
+                    }
+                    if j < count and lkind[j] == L_INS and lmn[j] == M_JMP and lsym[j] == through and (steps == 0 or steps == 4) {
+                        ^^strtab.Sym vs = lsym[i]
+                        buf.clear(tb)
+                        buf.add_byte(tb, '(')
+                        buf.add_str(tb, vs.text)
+                        if lval[i] != 0 {
+                            buf.add_byte(tb, '+')
+                            buf.add_long(tb, lval[i])
+                        }
+                        buf.add_byte(tb, ')')
+                        buf.add_byte(tb, 0)
+                        lsym[j] = scanned(tb.data)
+                        drop(i)
+                        drop(b)
+                        drop(c)
+                        drop(d)
+                        changed = true
+                    }
+                }
+            }
+            i++
+        }
+    }
+
+    ; a number, or memory by its name alone (no index, no pointer): ldy takes it as lda does
+    sub loadable(long i) -> bool {
+        if lok[i] == O_NUM or lok[i] == O_IMMTEXT or lok[i] == O_VAR
+            return true
+        if lok[i] == O_OTHER {
+            ^^strtab.Sym s = lsym[i]
+            return s.mark & K_INDIRECT == 0
+        }
+        return false
+    }
+
+    sub pair_to_registers() {
+        long i = 0
+        while i < count {
+            if lkind[i] == L_INS and lmn[i] == M_LDA and loadable(i) {
+                long s1 = next_live(i)
+                long l2 = count
+                if s1 < count
+                    l2 = next_live(s1)
+                long l3 = count
+                if l2 < count
+                    l3 = next_live(l2)
+                if l3 < count and lkind[s1] == L_INS and lmn[s1] == M_STA and lok[s1] == O_CELL
+                        and lkind[l2] == L_INS and lmn[l2] == M_LDA and loadable(l2)
+                        and lkind[l3] == L_INS {
+                    long c1 = lval[s1]
+                    if lmn[l3] == M_LDY and lok[l3] == O_CELL and lval[l3] == c1 {
+                        if cell_lines(c1) == 2 and flags_unused_after(l3) {
+                            lmn[i] = M_LDY
+                            drop(s1)
+                            drop(l3)
+                            changed = true
+                        }
+                    }
+                    else if lmn[l3] == M_STA and lok[l3] == O_CELL and lval[l3] != c1 {
+                        long c2 = lval[l3]
+                        long l4 = next_live(l3)
+                        long l5 = count
+                        if l4 < count
+                            l5 = next_live(l4)
+                        if l5 < count and lkind[l4] == L_INS and lmn[l4] == M_LDY and lok[l4] == O_CELL and lval[l4] == c1
+                                and lkind[l5] == L_INS and lmn[l5] == M_LDA and lok[l5] == O_CELL and lval[l5] == c2
+                                and cell_lines(c1) == 2 and cell_lines(c2) == 2 {
+                            lmn[i] = M_LDY
+                            drop(s1)
+                            drop(l3)
+                            drop(l4)
+                            drop(l5)
+                            changed = true
                         }
                     }
                 }
