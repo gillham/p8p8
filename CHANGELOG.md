@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- `-compat`: warnings for what upstream's compiler would not take, in the
+  program's own modules: a `byte` together with an unsigned word (`sb >
+  300`, `sb > uw`, which p8p8 computes and upstream refuses), the remainder
+  of a signed value on a 6502 machine, `%overlay`
+  and the overlay options, `%zeropage floatsafe`, an import of a module
+  that only p8p8's library has, a machine that upstream does not have
+  built in.  For a program that should build with `prog8c` as well.  It
+  knows these differences and no others.  README, "For a program that
+  should build with `prog8c` too".
+
 ### Fixed
 
 - A signed value with a number that only the unsigned type of its size

@@ -1,0 +1,15 @@
+tests/compat/main.p8:2:1: warning: module 'xmem' is p8p8's: upstream's library has none of that name (-compat)
+tests/compat/main.p8:3:1: warning: module 'keyboard' is p8p8's: upstream's library has none of that name (-compat)
+tests/compat/main.p8:6:1: warning: %overlay is p8p8's: upstream's compiler has no such directive (-compat)
+tests/compat/main.p8:15:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+tests/compat/main.p8:16:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+tests/compat/main.p8:17:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+tests/compat/main.p8:18:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: uword vs word (-compat)
+tests/compat/main.p8:19:14: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+tests/compat/main.p8:20:9: warning: upstream's compiler refuses this: cannot assign word to byte, maybe use msb() or lsb() (-compat)
+tests/compat/main.p8:21:14: warning: upstream's compiler refuses this: remainder can only be used on unsigned integer operands on 6502 target for now (-compat)
+tests/compat/main.p8:22:9: warning: upstream's compiler refuses this: remainder can only be used on unsigned integer operands on 6502 target for now (-compat)
+tests/compat/part.p8:2:5: warning: this option is p8p8's: upstream's compiler has no overlays (-compat)
+-- a machine of p8p8's own
+warning: the machine 'coco2' is p8p8's: upstream's compiler does not have it built in (-compat)
+-- without the option: 0 lines

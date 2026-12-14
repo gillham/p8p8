@@ -383,6 +383,33 @@ They look at the program's own modules only, and say nothing in a block or
 module with `%option ignore_unused`, about a `@shared` variable, or about
 the variables of a subroutine or block that has assembly in it.
 
+### For a program that should build with `prog8c` too: `-compat`
+
+`-compat` (an option of p8p8's own) warns about what upstream's compiler
+would not take, in the program's own modules:
+
+```
+p8c -target c64 -check -compat main.p8
+main.p8:2:1: warning: module 'xmem' is p8p8's: upstream's library has none of that name (-compat)
+main.p8:6:1: warning: %overlay is p8p8's: upstream's compiler has no such directive (-compat)
+main.p8:15:13: warning: upstream's compiler refuses this: left and right operands aren't the same type: word vs uword (-compat)
+```
+
+| It warns about | Example |
+|---|---|
+| a `byte` together with an unsigned word, in a comparison or in arithmetic: p8p8 computes with both as words, upstream stops | `sb > 300`, `sb > uw`, `sb + uw`, `sb += 300` |
+| the remainder of a signed value on a 6502 machine | `sw % 7`, `sb %= 3` |
+| `%overlay`, `%option overlay_data` and `overlay_safe` | |
+| `%zeropage floatsafe` | |
+| an import of a module that only p8p8's library has | `%import xmem`, `keyboard`, `reu`, `p8c_build` |
+| a machine that upstream's compiler does not have built in | `-target coco2` |
+
+It changes nothing else: the same program is built.  It knows the
+differences in this table and no others ([docs/DIFFERENCES.md](docs/DIFFERENCES.md)
+has more, most of them rare), so a run without warnings says that none of
+these is in the program, not that `prog8c` will build it.  Only `prog8c`
+says that.
+
 `-traceimports` prints, as it does for `prog8c`, which file every imported
 module comes from and what imported it.  With a library in parts it also says
 which file a module takes the place of:
@@ -424,6 +451,7 @@ Options p8p8 has that the reference compiler does not:
 | `-ovname FILE` | the name of the file with a program's overlays, in place of `name.non`: it is written beside the program under that name, and the program asks for it.  p8p8's own |
 | `-ovpath DIR` | Commander X16: a directory on the machine where the program's loader looks for the overlay file when it is not in the current one (then the root, then it asks); may be given up to eight times.  p8p8's own |
 | `-ovnofallback` | the overlay file is looked for in the current directory only: the Commander X16's loader does not try the root and does not ask (184 bytes less), a C64 or C128 program does not try the root (20 bytes less).  An error together with `-ovpath`.  p8p8's own |
+| `-compat` | warn about what upstream's compiler would not take, of the differences that are known ("For a program that should build with `prog8c` too" above).  p8p8's own |
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
 | `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |

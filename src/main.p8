@@ -63,6 +63,19 @@ main {
     ^^ubyte opt_clang = 0           ; -clang: the clang that builds programs of the llvm targets
     ^^ubyte opt_level = 0           ; -O: 0, 1, 2, 3, s or z
     ^^ubyte opt_target = 0          ; -target: a name, or a .properties file
+
+    ; -target with a file of the user's own (upstream has those too) and not a name
+    sub target_is_file(^^ubyte t) -> bool {
+        if t == 0
+            return false
+        long i = 0
+        while t[i] != 0 {
+            if t[i] == '/' or t[i] == '.' or t[i] == 92
+                return true
+            i++
+        }
+        return false
+    }
     bool opt_own = false            ; p8p8's 6502 code generator, not prog8c-llvm's back end
     bool is_m68k = false            ; the target is a 68000 machine
     bool opt_floats = false         ; -floats was given (p8p8)
@@ -428,6 +441,8 @@ main {
                 opt_depfile = value
                 i++
             }
+            else if strings.compare(arg, "-compat") == 0
+                importer.compat = true
             else if strings.compare(arg, "-warnunused") == 0
                 warn.unused = true
             else if strings.compare(arg, "-warnunreachable") == 0
@@ -833,6 +848,8 @@ main {
         out.puts("  -warnunreachable  warn about statements after a return, goto, break or continue")
         out.nl()
         out.puts("  -warnshadow    let the assembler warn about symbols that hide others;  -warnall: all of these")
+        out.nl()
+        out.puts("  -compat        warn about what upstream's compiler (prog8c) would not take, of the differences that are known")
         out.nl()
         out.puts("  (options may be written with two dashes; -emu is -run; -plaintext, -quiet, -quietasm, -nosourcelines,")
         out.nl()
@@ -1375,6 +1392,14 @@ main {
         crumb.at("typing the program")
         typer.run()
         crumb.at("checking the program")
+        if importer.compat and not importer.upstream_target() and not target_is_file(opt_target) {
+            buf.clear(parser.scratch)
+            buf.add_str(parser.scratch, "the machine '")
+            buf.add_str(parser.scratch, importer.target)
+            buf.add_str(parser.scratch, "' is p8p8's: upstream's compiler does not have it built in (-compat)")
+            buf.add_byte(parser.scratch, 0)
+            diag.warning_at(0, 0, 0, parser.scratch.data)
+        }
         checker.run()
         if diag.errors == 0
             warn.run()

@@ -49,6 +49,20 @@ There is one syntax tree, typed in place.  The reference compiler has two
 (a compiler tree and a simplified one); that split is its history and not
 something the language needs.
 
+**What upstream would not take (`-compat`).**  Where p8p8 knowingly takes
+more than upstream, the place that takes it also says so when the option
+is given: `checker.compat_note` (a byte with an unsigned word and the
+signed remainder on a 6502 machine, in `checker.binary` and the augmented
+assignment, `%overlay`, the overlay
+options, `%zeropage floatsafe`) and `importer.compat_import` (a module of
+p8p8's library that upstream's `prog8lib` has none of that name for, by
+looking for the file).  Only the program's own modules are spoken about.
+The machine is asked about once, in the driver: upstream has it when
+`prog8lib` has a directory for it.  A new difference of this kind gets its
+note where it is made, a row in the README's table and a line in
+`tests/compat/`.  Where p8p8's answer would be wrong, it is an error and
+not a note (`checker.signed_with_number`).
+
 ### Why the IR is the reference compiler's
 
 Every back end takes the same intermediate representation, and it is the

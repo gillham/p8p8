@@ -578,6 +578,28 @@ checker {
         }
     }
 
+    ; -compat: a warning for something in the program's own modules that upstream's
+    ; compiler would not take (docs/DIFFERENCES.md has them all; these are the ones
+    ; that are looked for)
+    sub compat_note(^^ast.Node at, str text) {
+        if not importer.compat
+            return
+        ^^source.File f = source.get(at.file)
+        ^^importer.Module m = importer.modules
+        while m != 0 {
+            if m.file == f {
+                if m.is_library
+                    return
+                break
+            }
+            m = m.next
+        }
+        begin_message(text)
+        buf.add_str(parser.scratch, " (-compat)")
+        buf.add_byte(parser.scratch, 0)
+        diag.warning_at(f, at.line, at.col, parser.scratch.data)
+    }
+
     sub directive(^^ast.Node d, ubyte level) {
         ^^ast.Node arg = d.a
         long nargs = ast.list_length(arg)
@@ -626,6 +648,8 @@ checker {
                     error(d, "amiga_chipram option is only valid on amiga targets")
                 else if level == L_SUB and strings.compare(arg.name, "noframe") != 0
                     error(d, "using an option that is not valid for subroutines")
+                else if strings.compare(arg.name, "overlay_data") == 0 or strings.compare(arg.name, "overlay_safe") == 0
+                    compat_note(d, "this option is p8p8's: upstream's compiler has no overlays")
                 else if level == L_MODULE and not name_in(arg.name, &module_options, len(module_options))
                     error(d, "using an option that is not valid for modules")
                 arg = arg.next
@@ -634,6 +658,8 @@ checker {
         else if strings.compare(nm, "zeropage") == 0 {
             if nargs != 1 or arg.kind != ast.N_IDENT or not name_in(arg.name, &zeropage_kinds, len(zeropage_kinds))
                 error(d, "invalid zp type, expected basicsafe, floatsafe, kernalsafe, dontuse, or full")
+            else if strings.compare(arg.name, "floatsafe") == 0
+                compat_note(d, "%zeropage floatsafe is p8p8's: upstream's compiler has basicsafe, kernalsafe, dontuse and full")
         }
         else if strings.compare(nm, "output") == 0 {
             if nargs != 1 or arg.kind != ast.N_IDENT or not name_in(arg.name, &output_kinds, len(output_kinds))
@@ -658,6 +684,7 @@ checker {
                 error(d, "start and end addresss must be in Zeropage so 0..255")
         }
         else if strings.compare(nm, "overlay") == 0 {
+            compat_note(d, "%overlay is p8p8's: upstream's compiler has no such directive")
             ; (p8p8's own: the code of the block, or of the one subroutine, goes into that
             ; overlay on a machine that has them)
             ; In a module it is a list: the number, then the blocks and subroutines that
@@ -921,8 +948,13 @@ checker {
                     error(n, "right operand of bit shift must be an integer")
                 else if n.op == token.T_PERCENTEQ and (at == types.T_FLOAT or vt == types.T_FLOAT)
                     error(n, "remainder (%) requires integer operands, use floats.mod() for floats")
-                else if n.op == token.T_PLUSEQ or n.op == token.T_MINUSEQ or n.op == token.T_STAREQ or n.op == token.T_SLASHEQ or n.op == token.T_PERCENTEQ
+                else if n.op == token.T_PLUSEQ or n.op == token.T_MINUSEQ or n.op == token.T_STAREQ or n.op == token.T_SLASHEQ or n.op == token.T_PERCENTEQ {
                     signed_with_number(n, at, n.b, false)
+                    if at == types.T_BYTE and vt == types.T_UWORD
+                        compat_note(n, "upstream's compiler refuses this: cannot assign word to byte, maybe use msb() or lsb()")
+                    if n.op == token.T_PERCENTEQ and for_6502() and at != 0 and vt != 0 and (types.is_signed(at) or types.is_signed(vt)) and types.is_integer(at) and types.is_integer(vt)
+                        compat_note(n, "upstream's compiler refuses this: remainder can only be used on unsigned integer operands on 6502 target for now")
+                }
             }
             ast.N_INCDEC -> target(n.a, true)
             ast.N_CALLSTMT -> {
@@ -3677,6 +3709,19 @@ checker {
                 signed_with_number(e, lt, e.b, compares)
             else if not plain_number(e.b)
                 signed_with_number(e, rt, e.a, compares)
+            if op == token.T_PERCENT and for_6502() and (types.is_signed(lt) or types.is_signed(rt)) and types.is_integer(lt) and types.is_integer(rt)
+                compat_note(e, "upstream's compiler refuses this: remainder can only be used on unsigned integer operands on 6502 target for now")
+            ; a byte with an unsigned word: both compilers make the byte a word; upstream
+            ; then has a word and a uword and stops, p8p8 computes with them
+            if lt == types.T_BYTE and rt == types.T_UWORD
+                compat_note(e, "upstream's compiler refuses this: left and right operands aren't the same type: word vs uword")
+            else if lt == types.T_UWORD and rt == types.T_BYTE and not plain_number(e.b) {
+                ; (a number on the left: upstream has turned the two around by then)
+                if plain_number(e.a)
+                    compat_note(e, "upstream's compiler refuses this: left and right operands aren't the same type: word vs uword")
+                else
+                    compat_note(e, "upstream's compiler refuses this: left and right operands aren't the same type: uword vs word")
+            }
         }
         boolean_operands(e)
         if op == token.T_SLASH or op == token.T_PERCENT {

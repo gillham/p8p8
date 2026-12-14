@@ -169,8 +169,10 @@ importer {
             return 0
         }
         ^^Module existing = find_loaded(name)
-        if existing != 0
+        if existing != 0 {
+            compat_import(existing, by, directive)
             return existing
+        }
         ^^Module m = 0
         ; 1. the -srcdirs directories: also for an import by a library module, so that a
         ; program's own textio (say) is the one the library's diskio gets too, as upstream has it
@@ -210,6 +212,7 @@ importer {
             diag.error_at(by.file, directive.line, directive.col, path.data)
             return 0
         }
+        compat_import(m, by, directive)
         return m
     }
 
@@ -289,6 +292,49 @@ importer {
         buf.add_str(path, name)
         buf.add_str(path, ".p8")
         return io_platform.file_size(path.data) >= 0
+    }
+
+    ; -compat: warnings for what upstream's compiler would not take.  Here: a module of
+    ; p8p8's library that upstream's has none of that name for, and a machine that is
+    ; not one of upstream's own.  (checker.compat_note has the rest.)
+    bool compat = false
+
+    ; is the machine one that upstream's library has a directory for?
+    sub upstream_target() -> bool {
+        if target == 0
+            return false
+        buf.clear(path)
+        buf.add_str(path, libdir)
+        buf.add_byte(path, '/')
+        buf.add_str(path, target)
+        buf.add_str(path, "/syslib.p8")
+        buf.add_byte(path, 0)
+        return io_platform.file_size(path.data) >= 0
+    }
+
+    sub upstream_module(^^ubyte name) -> bool {
+        if module_file(libdir, name)
+            return true
+        buf.clear(path)
+        buf.add_str(path, libdir)
+        buf.add_byte(path, '/')
+        buf.add_str(path, target)
+        ^^ubyte dir = strtab.intern(path.data, path.len as uword)
+        return module_file(dir, name)
+    }
+
+    sub compat_import(^^Module m, ^^Module by, ^^ast.Node directive) {
+        if not compat or m == 0 or not m.is_library or by.is_library
+            return
+        ; (on a machine of p8p8's own every module is: the machine is what is said)
+        if not upstream_target() or upstream_module(m.name)
+            return
+        buf.clear(path)
+        buf.add_str(path, "module '")
+        buf.add_str(path, m.name)
+        buf.add_str(path, "' is p8p8's: upstream's library has none of that name (-compat)")
+        buf.add_byte(path, 0)
+        diag.warning_at(by.file, directive.line, directive.col, path.data)
     }
 
     ; -traceimports: which file each module comes from, and through whom

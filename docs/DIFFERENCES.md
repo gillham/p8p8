@@ -11,6 +11,10 @@ is named.
 branch (<https://github.com/gillham/prog8>), which is a fork of upstream's
 compiler with LLVM targets added.
 
+`p8c -compat` warns about some of these in a program: the ones a program
+is most likely to run into without noticing (the README has the list,
+"For a program that should build with `prog8c` too").
+
 ## What is the same
 
 - **The language.**  The parser takes upstream's whole grammar.  Every file
@@ -140,6 +144,12 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
     documentation says it is allowed on every target; `prog8c` took it for
     the virtual machine only (seen at e13ac65c7).  The LLVM branch takes it
     everywhere since 94f9494c2.
+
+  - a `byte` together with an unsigned word, in a comparison or in
+    arithmetic (`sb > 300`, `sb > uw`, `sb + uw`): both compilers make the
+    byte a word; upstream then has a `word` and a `uword` and stops ("left
+    and right operands aren't the same type: word vs uword"), p8p8 computes
+    with them.  `-compat` warns.
 
   And the other way round, programs that upstream accepts and p8p8 does not:
   - an `if` expression whose first value begins with a sign and has no

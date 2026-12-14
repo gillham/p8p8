@@ -469,6 +469,8 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_builtin_names.p8 2>&1 | diff -u tests/expected/bad_builtin_names.txt -
 	@echo "test bad_multivalue (a call with several values inside an expression)"
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_multivalue.p8 2>&1 | diff -u tests/expected/bad_multivalue.txt -
+	@echo "test compat (-compat: what upstream's compiler would not take)"
+	@{ $(P8P8) -lib lib -target cx16 -check -compat tests/compat/main.p8; echo "-- a machine of p8p8's own"; $(P8P8) -lib lib -target coco2 -check -compat tests/hello.p8; echo "-- without the option: $$($(P8P8) -lib lib -target cx16 -check tests/compat/main.p8 2>&1 | wc -l | tr -d ' ') lines"; } 2>&1 | diff -u tests/expected/compat.txt -
 	@echo "test bad_signed_number (a signed value with a number of the unsigned type only)"
 	@$(P8P8) -lib lib -target cx16 -check tests/bad_signed_number.p8 2>&1 | diff -u tests/expected/bad_signed_number.txt -
 	@echo "test bad_far (far memory on the MEGA65: what is refused)"
