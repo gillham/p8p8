@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Fixed
+
+- C64 and VIC-20 with JiffyDOS: after a `%zeropage basicsafe` program with
+  many zero page variables the function keys printed garbage (F1 a stray
+  character for the directory).  The lists gave out the tape's locations
+  that JiffyDOS uses between its commands: `$b0-$b1`, the address of its
+  function keys' texts, `$be`, its default drive, `$bf` on the C64 and
+  `$9b` on the VIC-20.  They are out of the `basicsafe` lists (and the
+  C64's `floatsafe` list) now, which upstream's lists still have; a
+  program that used them has those variables outside the zero page and
+  may be a few bytes longer.  `kernalsafe` and `full` are as they were.
+  Found by reading JiffyDOS 6.01's ROMs against the stock ones
+  (`tools/romzpdiff.py`); the C128's needs no change.
+  `lib/docs/jiffydos.md`.
+
 ## 0.12.1
 
 Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,

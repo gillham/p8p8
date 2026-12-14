@@ -368,6 +368,15 @@ that knows better takes such a location itself, by its address:
 
 The upstream list a file replaced is in a comment beside the new one.
 
+`tools/romzpdiff.py` asks the other question, for a ROM that replaces a
+stock one: which locations of a list does its changed code use?  The
+`basicsafe` lists of the C64 and the VIC-20 are without what JiffyDOS
+keeps between its commands because of it (`lib/docs/jiffydos.md`).
+
+```
+python3 tools/romzpdiff.py e000 jiffydos.bin '$02-$06,$b0-$b1,$be-$bf' kernal.bin
+```
+
 ## Platforms of llvm32: triple profiles
 
 `-target llvm32` is for 32-bit platforms through LLVM, and which one is a
