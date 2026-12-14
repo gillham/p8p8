@@ -49,6 +49,18 @@ There is one syntax tree, typed in place.  The reference compiler has two
 (a compiler tree and a simplified one); that split is its history and not
 something the language needs.
 
+**When 64tass does not settle.**  With `--long-branch`, 64tass sends a
+branch that does not reach its label to a `jmp` to the same label nearby,
+if an earlier long branch left one.  With many branches to one label at
+the wrong distance its passes undo each other and it stops ("can't
+calculate stable value", "too many passes").  `main.run_64tass` keeps what
+the assembler says in a file beside the assembly (`name.asm.err`, deleted
+afterwards, its text passed on); for that error it rewrites the branch on
+the line that is named as `bxx *+5` / `jmp label` (`long_branch_at`) and
+runs the assembler again, at most 40 times.  `tests/unstable.sh` does it
+with a stand-in assembler; a real case is a file of someone's program and
+not in the repository.
+
 **A subroutine inside a loop.**  Upstream turns `while`, `do`-`until` and
 `repeat` without a count into labels and jumps before its checks, so a
 subroutine that is defined in such a body is the enclosing subroutine's by
@@ -193,6 +205,13 @@ over each subroutine's lines before they are written out:
   / + / jmp top`: the end of a loop over a word), and a local label moves
   behind a branch that nobody who comes to it can take (`bne + / lda hi /
   cmp / + / beq done`).
+- **Shapes of arguments:** the two halves of a word on their way into Y
+  and A, each through a cell (`lda m1 / sta c1 / lda m2 / sta c2 / ldy c1 /
+  lda c2`, an element of a split array as an argument), are `ldy m1 / lda
+  m2` (`pair_to_registers`); and a call through a pointer that is a
+  variable jumps through the variable on a 65C02 (`jmp (v)`) and does not
+  copy it to the scratch pointer (`jump_through_variable`; not on the 6502,
+  whose `jmp (v)` reads the wrong byte when `v` ends a page).
 - **Forward, with value numbers** for A, X, Y, the cells, plain variables,
   the virtual registers and the scratch pointer: a load of what a register
   already holds goes, a cell that is a copy of a variable is read as the

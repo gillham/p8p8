@@ -3632,6 +3632,155 @@ main {
         return -1
     }
 
+    ; 64tass, with what it says kept in a file beside the assembly so that one of its
+    ; errors can be dealt with: "can't calculate stable value" at a branch.  With
+    ; --long-branch it sends a branch that does not reach to a jmp to the same label
+    ; nearby, when another branch has left one there; with many branches to one label
+    ; at the wrong distance, each pass undoes the pass before and it gives up.  The
+    ; branch it names is written out as the long form then ("bne x" as "beq *+5 / jmp
+    ; x"), which takes it out of the question, and the assembler runs again.
+    sub run_64tass() -> ubyte {
+        ; the assembly is the last thing on the line, in quotes
+        long last = cmd.len - 2
+        while last > 0 and cmd.data[last] != '"'
+            last--
+        long first = last - 1
+        while first > 0 and cmd.data[first] != '"'
+            first--
+        if last <= first + 1 or cmd.data[first] != '"'
+            return io_platform.run_command(cmd.data)
+        ^^buf.Buf said = buf.new(300)
+        buf.add_bytes(said, cmd.data + first + 1, last - first - 1)
+        buf.add_str(said, ".err")
+        buf.add_byte(said, 0)
+        ^^buf.Buf line = buf.new(cmd.len + 320)
+        buf.add_bytes(line, cmd.data, cmd.len - 1)
+        buf.add_str(line, " 2> \"")
+        buf.add_bytes(line, said.data, said.len - 1)
+        buf.add_str(line, "\"")
+        buf.add_byte(line, 0)
+        ubyte status
+        ubyte tries = 0
+        repeat {
+            status = io_platform.run_command(line.data)
+            long size = io_platform.file_size(said.data)
+            ^^ubyte text = 0
+            if size > 0 {
+                text = mem.alloc(size + 1)
+                size = io_platform.read_file(said.data, text, size)
+                if size < 0
+                    size = 0
+                text[size] = 0
+            }
+            if status != 0 and text != 0 and tries < 40 and long_branch_at(text) {
+                tries++
+                continue
+            }
+            if text != 0 and size > 0 {
+                out.flush()
+                out.err()
+                out.put_bytes(text, size)
+                out.flush()
+                out.std()
+            }
+            io_platform.delete_file(said.data)
+            break
+        }
+        return status
+    }
+
+    ; the assembler's "file:line:column: error: can't calculate stable value": the
+    ; branch on that line as its long form.  False when it is not that, or not a branch.
+    sub long_branch_at(^^ubyte text) -> bool {
+        str wanted = ": error: can't calculate stable value"
+        long wl = buf.cstr_len(wanted)
+        long i = 0
+        long start = 0
+        while text[i] != 0 {
+            if text[i] == '\n'
+                start = i + 1
+            else if text[i] == ':' and buf.bytes_equal(text + i, wanted, wl)
+                break
+            i++
+        }
+        if text[i] == 0
+            return false
+        ; back over ":column" and ":line"
+        long e = i - 1
+        while e > start and text[e] >= '0' and text[e] <= '9'
+            e--
+        if text[e] != ':'
+            return false
+        long lend = e
+        e--
+        while e > start and text[e] >= '0' and text[e] <= '9'
+            e--
+        if text[e] != ':' or e + 1 >= lend
+            return false
+        long lineno = 0
+        long k
+        for k in e + 1 to lend - 1
+            lineno = lineno * 10 + (text[k] - '0')
+        ^^buf.Buf name = buf.new(e - start + 1)
+        buf.add_bytes(name, text + start, e - start)
+        buf.add_byte(name, 0)
+        long asize = io_platform.file_size(name.data)
+        if asize <= 0
+            return false
+        ^^ubyte asm = mem.alloc(asize + 1)
+        asize = io_platform.read_file(name.data, asm, asize)
+        if asize <= 0
+            return false
+        asm[asize] = 0
+        ; the line
+        long at = 0
+        long n = 1
+        while n < lineno and at < asize {
+            if asm[at] == '\n'
+                n++
+            at++
+        }
+        if n != lineno
+            return false
+        long eol = at
+        while eol < asize and asm[eol] != '\n'
+            eol++
+        long m = at
+        while m < eol and (asm[m] == ' ' or asm[m] == '\t')
+            m++
+        if m + 4 >= eol or asm[m] != 'b' or (asm[m + 3] != ' ' and asm[m + 3] != '\t')
+            return false
+        ; the branch for the other case
+        str pairs = "neeqeqnecccscsccplmimiplvcvsvsvc"
+        ubyte other1 = 0
+        ubyte other2 = 0
+        ubyte p = 0
+        while p < 32 {
+            if pairs[p] == asm[m + 1] and pairs[p + 1] == asm[m + 2] {
+                other1 = pairs[p + 2]
+                other2 = pairs[p + 3]
+                break
+            }
+            p += 4
+        }
+        if other1 == 0
+            return false
+        long operand = m + 3
+        while operand < eol and (asm[operand] == ' ' or asm[operand] == '\t')
+            operand++
+        if operand >= eol or asm[operand] == '*'
+            return false
+        ^^buf.Buf made = buf.new(asize + 64)
+        buf.add_bytes(made, asm, at)
+        buf.add_str(made, "    b")
+        buf.add_byte(made, other1)
+        buf.add_byte(made, other2)
+        buf.add_str(made, "  *+5\n    jmp  ")
+        buf.add_bytes(made, asm + operand, eol - operand)
+        buf.add_bytes(made, asm + eol, asize - eol)
+        return io_platform.write_file(name.data, made.data, made.len)
+    }
+
     sub run_cmd(str what) {
         buf.add_byte(cmd, 0)
         if opt_verbose {
@@ -3653,7 +3802,11 @@ main {
             buf.add_bytes(full, cmd.data + 6, cmd.len - 6)
             cmd = full
         }
-        ubyte status = io_platform.run_command(cmd.data)
+        ubyte status
+        if buf.bytes_equal(cmd.data, "64tass ", 7)
+            status = run_64tass()
+        else
+            status = io_platform.run_command(cmd.data)
         if listed != 0 and status == 0
             dep_assembler(listed.data)
         if status != 0 {

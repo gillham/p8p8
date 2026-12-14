@@ -54,6 +54,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make c64zp` | a C64 program with floating point keeps its zero page variables (`tests/programs/floatzp.p8` in VICE) |
 | `make zpcheck` | the zero page lists of the Commodore targets (C64, C128, VIC-20, Plus/4, PET): each list is filled and compared after five seconds in VICE, for every `%zeropage` mode, and the interrupt handler in the ROM is followed for what it uses |
 | `make zpkeep` | the target's `zp_restore` locations (JiffyDOS's): a `basicsafe` program that has its variables there is run in x64sc and xvic with known bytes in them, which must be there again when BASIC is back, after the program's end and after `sys.exit()` |
+| `make unstable` | 64tass's "can't calculate stable value": with a stand-in assembler that says it once for a branch, p8c must write that branch out long and build the program |
 | `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
 | `make depcheck` | `-depfile`: a program built by a Makefile that includes the rule, and what make does after each kind of file was touched |
 | `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |

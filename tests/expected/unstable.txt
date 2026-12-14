@@ -1,0 +1,6 @@
+the program was built: yes
+branches written out long: 1
+bytes more than the plain build: 3
+what the assembler said was cleared away: yes
+some.asm:3:1: error: not defined symbol 'x'
+building the program failed: 64tass --cbm-prg --ascii --case

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+
+- Smaller 6502 code in two places.  An element of a split word array as an
+  argument (`conv.str2ubyte(words[1])`) loads its two halves straight into
+  A and Y: 6 bytes for 14.  A call through a pointer variable
+  (`call(comparefunc)`) on a 65C02 jumps through the variable and no
+  longer copies it to the scratch pointer first: 8 bytes less.  A game for
+  the X16 that parses text with such calls is 27,401 bytes for 27,719.
+
 ### Added
 
 - `-compat`: warnings for what upstream's compiler would not take, in the
@@ -16,6 +25,15 @@
 
 ### Fixed
 
+- A 6502 program could fail to build with `error: can't calculate stable
+  value` and `64tass: fatal error: too many passes` at a branch.  It is
+  the assembler's: with `--long-branch` it sends a branch that does not
+  reach its label to a `jmp` to the same label nearby, and with many
+  branches to one label at the wrong distance each pass undoes the one
+  before.  p8c now writes the branch that 64tass names out as the long
+  form itself (`bne x` as `beq *+5` / `jmp x`, three bytes) and runs the
+  assembler again.  Seen in a program with 22 branches to the end of one
+  subroutine.
 - A subroutine defined in the body of a `while`, a `do`-`until` or a
   `repeat` without a count was refused ("subroutines can only be defined in
   the scope of a block or within another subroutine").  Upstream takes it
