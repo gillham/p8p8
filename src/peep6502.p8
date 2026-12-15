@@ -71,7 +71,7 @@ peep6502 {
     long cap = 0
 
     ; the mnemonics, three letters each; the constants are the positions
-    str mnemonics = "ldaldxldystastxstystzadcsbcandoraeorcmpcpxcpybitincdecasllsrrolrorinxinydexdeytaxtaytxatyatsxtxsphaplaphpplpphxplxphyplyclcseccldseiclijsrjmprtsbnebeqbmibplbccbcsbvcbvsbranoptsbtrb"
+    str mnemonics = "ldaldxldystastxstystzadcsbcandoraeorcmpcpxcpybitincdecasllsrrolrorinxinydexdeytaxtaytxatyatsxtxsphaplaphpplpphxplxphyplyclcseccldseiclijsrjmprtsbnebeqbmibplbccbcsbvcbvsbranoptsbtrbldqstqadqsbqanqorqeoqcpqldz"
     const ubyte M_LDA = 0
     const ubyte M_LDX = 1
     const ubyte M_LDY = 2
@@ -132,7 +132,19 @@ peep6502 {
     const ubyte M_NOP = 57
     const ubyte M_TSB = 58          ; (65C02) sets, clears the bits of A in memory; Z from A and memory
     const ubyte M_TRB = 59
-    const ubyte M_COUNT = 60
+    ; (45GS02) the instructions on Q, which is A, X, Y and Z as one value of 32 bits; their
+    ; operand is four bytes of memory.  Z itself is not followed: the generator makes it
+    ; zero again (ldz #0) wherever its code needs that.
+    const ubyte M_LDQ = 60
+    const ubyte M_STQ = 61
+    const ubyte M_ADQ = 62
+    const ubyte M_SBQ = 63
+    const ubyte M_ANQ = 64
+    const ubyte M_ORQ = 65
+    const ubyte M_EOQ = 66
+    const ubyte M_CPQ = 67
+    const ubyte M_LDZ = 68
+    const ubyte M_COUNT = 69
 
     ; what an instruction does to the registers and the N and Z flags
     const ubyte RA = 1
@@ -158,7 +170,10 @@ peep6502 {
         0, 0, 0,                    ; jsr jmp rts
         128, 128, 128, 128,         ; bne beq bmi bpl
         0, 0, 0, 0, 0, 0,           ; bcc bcs bvc bvs bra nop
-        1, 1                        ; tsb trb
+        1, 1,                       ; tsb trb
+        106, 85,                    ; ldq stq (which sets the flags, by its prefix)
+        127, 127, 127, 127, 127,    ; adq sbq anq orq eoq
+        85, 64                      ; cpq ldz
     ]
 
     ; what is known of an operand text, in its symbol's mark
@@ -579,6 +594,11 @@ peep6502 {
         long n = add_line(L_INS)
         lmn[n] = m
         classify(n, operand)
+        if m >= M_LDQ and m <= M_CPQ and (lok[n] == O_CELL or lok[n] == O_POOL or lok[n] == O_NUM or lok[n] == O_IMMTEXT or lok[n] == O_NONE or lok[n] == O_ACC) {
+            ; (four bytes of a cell that is followed a byte at a time: not known here)
+            count--
+            unknown(mnemonic, operand)
+        }
     }
 
     sub ins_imm(^^ubyte mnemonic, long value) {
@@ -1049,7 +1069,7 @@ peep6502 {
                 ubyte m = lmn[i]
                 if m == M_LDY
                     zero = lok[i] == O_NUM and lval[i] == 0
-                else if m == M_INY or m == M_DEY or m == M_TAY or m == M_PLY or m == M_JSR
+                else if m == M_INY or m == M_DEY or m == M_TAY or m == M_PLY or m == M_JSR or (m >= M_LDQ and m <= M_CPQ)
                     zero = false
                 else if zero and lok[i] == O_OTHER and (m == M_LDA or m == M_STA or (m >= M_ADC and m <= M_CMP)) {
                     ^^strtab.Sym s = lsym[i]
@@ -1860,9 +1880,9 @@ peep6502 {
         while j < count {
             if lkind[j] == L_INS {
                 when lmn[j] {
-                    M_ADC, M_SBC, M_ROL, M_ROR, M_BCC, M_BCS, M_PHP -> return false
+                    M_ADC, M_SBC, M_ROL, M_ROR, M_BCC, M_BCS, M_PHP, M_ADQ, M_SBQ -> return false
                     ; (a carry argument of a call is set just before the call)
-                    M_CMP, M_CPX, M_CPY, M_CLC, M_SEC, M_ASL, M_LSR, M_PLP, M_RTS, M_JMP, M_BRA, M_JSR -> return true
+                    M_CMP, M_CPX, M_CPY, M_CLC, M_SEC, M_ASL, M_LSR, M_PLP, M_RTS, M_JMP, M_BRA, M_JSR, M_CPQ -> return true
                 }
             }
             else if lkind[j] == L_LABEL
@@ -2039,9 +2059,26 @@ peep6502 {
             if m >= M_INC and m <= M_ROR
                 flags_of_a = ok == O_ACC or ok == O_NONE
         }
-        if m == M_JSR
-            flags_of_a = false
+        if m == M_JSR or m >= M_LDQ
+            flags_of_a = false          ; (of all of Q, not of A)
         when m {
+            M_LDQ, M_ADQ, M_SBQ, M_ANQ, M_ORQ, M_EOQ -> {
+                va = fresh()
+                vx = fresh()
+                vy = fresh()
+            }
+            M_STQ -> {
+                ; four bytes: A, X, Y and Z
+                long first_off = lval[i]
+                written(i, va, false)
+                lval[i] = first_off + 1
+                written(i, vx, false)
+                lval[i] = first_off + 2
+                written(i, vy, false)
+                lval[i] = first_off + 3
+                written(i, fresh(), false)
+                lval[i] = first_off
+            }
             M_LDA -> va = operand_value(i)
             M_LDX -> vx = operand_value(i)
             M_LDY -> vy = operand_value(i)
@@ -2653,8 +2690,8 @@ peep6502 {
                 continue
             }
             ubyte m = lmn[i]
-            if m == M_JSR or m == M_RTS or m == M_JMP or (m >= M_BNE and m <= M_BRA)
-                block++
+            if m == M_JSR or m == M_RTS or m == M_JMP or (m >= M_BNE and m <= M_BRA) or (m >= M_LDQ and m <= M_CPQ)
+                block++             ; (an instruction on Q reads or writes four bytes of a variable)
             else if lok[i] == O_CELL {
                 c = lval[i]
                 if m == M_STA or m == M_STX or m == M_STY {
@@ -2895,7 +2932,7 @@ peep6502 {
                 return
             if lkind[k] == L_INS {
                 ubyte m = lmn[k]
-                if m == M_JSR or m == M_RTS
+                if m == M_JSR or m == M_RTS or (m >= M_LDQ and m <= M_CPQ)
                     return
                 if lok[k] == O_VAR and lsym[k] == lsym[j] and lval[k] == lval[j]
                     return
@@ -2957,7 +2994,7 @@ peep6502 {
         long k = from + 1
         while k < upto {
             if lkind[k] == L_INS {
-                if lok[k] == O_VAR and lsym[k] == lsym[v] and lval[k] == lval[v]
+                if lok[k] == O_VAR and lsym[k] == lsym[v] and (lval[k] == lval[v] or (lmn[k] >= M_LDQ and lmn[k] <= M_CPQ))
                     return false
                 if lok[k] == O_OTHER {
                     ^^strtab.Sym s = lsym[k]
@@ -3371,9 +3408,9 @@ peep6502 {
                 ly = true
             if p & RNZ != 0
                 lnz = true
-            if m == M_CLC or m == M_SEC or m == M_CMP or m == M_CPX or m == M_CPY or m == M_ASL or m == M_LSR or m == M_PLP
+            if m == M_CLC or m == M_SEC or m == M_CMP or m == M_CPX or m == M_CPY or m == M_ASL or m == M_LSR or m == M_PLP or m == M_CPQ
                 lc = false
-            else if m == M_ADC or m == M_SBC or m == M_ROL or m == M_ROR or m == M_PHP
+            else if m == M_ADC or m == M_SBC or m == M_ROL or m == M_ROR or m == M_PHP or m == M_ADQ or m == M_SBQ
                 lc = true
             if ok == O_OTHER {
                 ^^strtab.Sym s = lsym[i]

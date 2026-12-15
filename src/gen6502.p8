@@ -6673,6 +6673,36 @@ gen6502 {
 
     sub q_text(str mnemonic, ^^ubyte operand, long offset) {
         q_note(mnemonic)
+        if peep6502.active and mnemonic[3] == 0 and offset >= 0 {
+            ; the ones the peephole passes know: what they do to A, X and Y and to the
+            ; four bytes they name is followed there (the others are text to them, and
+            ; text makes them forget everything)
+            bool known = false
+            ubyte m0 = mnemonic[0]
+            ubyte m1 = mnemonic[1]
+            if operand == 0
+                known = (m0 == 'c' and m1 == 'l' and mnemonic[2] == 'c') or (m0 == 's' and m1 == 'e' and mnemonic[2] == 'c')
+            else if mnemonic[2] == 'z'
+                known = m0 == 'l' and m1 == 'd' and operand[0] == '#'
+            else if mnemonic[2] == 'q' {
+                when m0 {
+                    'l' -> known = m1 == 'd'
+                    's' -> known = m1 == 't' or m1 == 'b'
+                    'a' -> known = m1 == 'd' or m1 == 'n'
+                    'o' -> known = m1 == 'r'
+                    'e' -> known = m1 == 'o'
+                    'c' -> known = m1 == 'p'
+                    else -> known = false
+                }
+            }
+            if known {
+                if operand == 0 or mnemonic[2] == 'z'
+                    ins(mnemonic, operand)
+                else
+                    ins_at(mnemonic, operand, offset)
+                return
+            }
+        }
         put("    ")
         put(mnemonic)
         if operand != 0 {
@@ -6779,6 +6809,7 @@ gen6502 {
         wchunk = c
         qacc = 0
         qacc_stored = true
+        qearly_call = 0
         ; (Z is zero where a subroutine begins; where another chunk begins it is whatever
         ; the code that jumps there left, when the subroutine has longs at all)
         if cursub != q_scanned_sub or cursub == 0 {
@@ -7319,7 +7350,12 @@ gen6502 {
             return
         ^^ir.Arg a = i.args
         while a != 0 {
-            if a.slot == 255 and a.name != 0 and a.type == ir.T_LONG and a.reg != 0 {
+            if i == qearly_call and a.reg == qearly_reg {
+                ; (it is in the parameter already)
+                qearly_call = 0
+                q_long_args = true
+            }
+            else if a.slot == 255 and a.name != 0 and a.type == ir.T_LONG and a.reg != 0 {
                 q_load(a.reg)
                 if starts_with(a.name, "cx16.")
                     q_text("stq", a.name, 0)
@@ -7343,6 +7379,83 @@ gen6502 {
             }
             a = a.next
         }
+    }
+
+    ; An instruction that is not written with Q, but that only computes in registers
+    ; that are not longs: nothing it does can change a variable.
+    sub q_light(^^ir.Instr i) -> bool {
+        if i.scale >= 200 or i.type == ir.T_LONG or i.type == ir.T_FLOAT
+            return false
+        when i.op {
+            ir.OP_LOAD, ir.OP_LOADM, ir.OP_LOADMZ, ir.OP_EXT, ir.OP_EXTS, ir.OP_LSL, ir.OP_LSR, ir.OP_LSLI, ir.OP_LSRI,
+            ir.OP_ADD, ir.OP_ADDR, ir.OP_SUB, ir.OP_SUBR, ir.OP_AND, ir.OP_ANDR, ir.OP_OR, ir.OP_ORR,
+            ir.OP_XOR, ir.OP_XORR, ir.OP_INC, ir.OP_DEC -> { }
+            else -> return false
+        }
+        if q_long_reg(i.r2) or q_long_reg(i.r3)
+            return false
+        if q_long_reg(i.r1) and i.op != ir.OP_EXT and i.op != ir.OP_EXTS
+            return false
+        return true
+    }
+
+    sub q_long_reg(uword r) -> bool {
+        return r != 0 and r <= ir.regcount and ir.regtypes[r] == ir.T_LONG
+    }
+
+    ; Q holds a long that nothing wants but a call a little further on, as an argument
+    ; by name, with only loads into other registers before the call (its other
+    ; arguments): it is stored in the parameter now, and not in its cell to be fetched
+    ; again when the call is written.
+    ^^ir.Instr qearly_call = 0
+    uword qearly_reg = 0
+
+    sub q_early_argument(^^ir.Instr i) -> bool {
+        if qacc == 0 or qacc_stored or not q_local(qacc)
+            return false
+        ^^ir.Instr c = i
+        long at = q_index
+        while c != 0 and c.op != ir.OP_CALL {
+            if c.op != ir.OP_LOAD and c.op != ir.OP_LOADM and c.op != ir.OP_LOADMZ
+                return false
+            if c.type == ir.T_LONG or c.type == ir.T_FLOAT or c.scale >= 200 or c.r1 == qacc
+                return false
+            c = c.next
+            at++
+        }
+        if c == 0 or wlast[qacc] != at or c.scale >= 200 or convention(find_sub(c.sym)) != CONV_NONE
+            return false
+        ^^ir.Arg found = 0
+        ^^ir.Arg a = c.args
+        while a != 0 {
+            if a.reg == qacc {
+                if found != 0
+                    return false
+                found = a
+            }
+            a = a.next
+        }
+        if found == 0 or found.slot != 255 or found.name == 0 or found.type != ir.T_LONG or starts_with(found.name, "cx16.")
+            return false
+        if pb == 0
+            pb = buf.new(128)
+        buf.clear(pb)
+        buf.add_str(pb, c.sym)
+        buf.add_byte(pb, '.')
+        buf.add_str(pb, found.name)
+        buf.add_byte(pb, 0)
+        ; (none of the loads reads the parameter itself)
+        ^^ir.Instr between = i
+        while between != c {
+            if between.sym != 0 and strings.compare(between.sym, pb.data) == 0
+                return false
+            between = between.next
+        }
+        q_text("stq", pb.data, 0)
+        qacc_stored = true
+        qearly_call = c
+        qearly_reg = qacc
+        return true
     }
 
     ; a long instruction with the 32-bit instructions; false where the instruction is
@@ -7628,7 +7741,21 @@ gen6502 {
             q_long_args = false
             if i.op == ir.OP_CALL or i.op == ir.OP_CALLFAR or i.op == ir.OP_CALLFARVB
                 quad_arguments(i)
-            q_flush()
+            if q_light(i) {
+                ; it writes no memory and names no long: the longs that are variables
+                ; for now stay that, and only Q (A, X and Y) is given up
+                if not q_early_argument(i)
+                    q_spill(0)
+                if qacc == i.r1 or i.op == ir.OP_EXT or i.op == ir.OP_EXTS
+                    q_unalias(i.r1)
+                qz_keep_flags = false
+                qflags = false
+                qmirror = 0
+                qacc = 0
+                qacc_stored = true
+            }
+            else
+                q_flush()
             ; (not between a comparison and the branch on its flags: after the branch)
             if qz_dirty and i.op != ir.OP_BSTEQ and i.op != ir.OP_BSTNE and i.op != ir.OP_BSTNEG and i.op != ir.OP_BSTPOS and z_wanted_from(i)
                 z_restore()

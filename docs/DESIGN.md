@@ -698,7 +698,27 @@ it, which for a long that is a variable means a copy of all of it (`ldq` /
 `stq`) to its cell.  A byte or a word out of such a long (`msw`, `lsw`,
 `msb`, `lsb`) is not worth that copy: `quad_instruction` reads those bytes
 from the variable where it is, as the 6502's code does (a routine of the
-library that takes a size apart went from 131 bytes to 55).  There is no immediate form: a constant operand is four
+library that takes a size apart went from 131 bytes to 55).  And an
+instruction that only computes in registers that are not longs (`q_light`:
+a load, a widening, a shift or an addition of bytes and words) cannot change
+a variable, so the longs that are variables stay that through it; only Q is
+given up.  A long in Q that nothing wants but a call a little further on,
+with only loads of the other arguments before it, is stored in the
+parameter there and then (`q_early_argument`), and not in its cell to be
+fetched again at the call.
+
+The peephole passes know `ldq`, `stq`, `adq`, `sbq`, `anq`, `orq`, `eoq`,
+`cpq` and `ldz` as instructions (`q_text` hands them over): what they do to
+A, X, Y, the flags and the carry, and that `stq` writes four bytes.  Before,
+each was text, which makes the passes forget everything: an argument loaded
+before a long expression stayed in its cell and was copied to the parameter
+afterwards.  Z is not followed.  Where a pass moves a store or folds a cell
+across other lines they count as a call does (`forward_stores`,
+`forward_arms`, `untouched_between`); their operand is never a cell that is
+followed (a long's cell is opaque; `ins` makes text of one that is).  A
+subroutine that calls with `(&word, long + byte * 2, 2)` and then with
+`(pointer, long + word, 20)`: 255 bytes, now 163 (157 as 6502 code).
+There is no immediate form: a constant operand is four
 bytes of data (`p8_qconst_N`).  A signed comparison is a subtraction whose
 sign the overflow flag turns round; the top byte is in Z, so `tza` first.
 

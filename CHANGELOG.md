@@ -18,6 +18,14 @@
   and copies to and from it is 2,862 bytes for 4,651; the same program for
   the C64 with an REU is 2,884.  `xdev.bytes` (a long) is `xdev.banks` (the
   size in 64 KB).
+- 45GS02: smaller code around the 32-bit instructions.  A call with a long
+  expression among its arguments (`xmem.fetch(&offset, region + index * 2,
+  2)`) put every argument in a temporary first and copied it to the
+  parameter afterwards; the long variable was copied before it was added
+  to, and the sum stored and fetched again.  Now the arguments go to the
+  parameters, the variable is read where it is and the sum is stored in the
+  parameter: a subroutine with two such calls is 163 bytes for 255 (157 as
+  6502 code).
 - 45GS02: a byte or a word out of a long variable (`msw(size)`,
   `lsb(lsw(size))`) is read where the variable is; the whole long was
   copied to a temporary first.
