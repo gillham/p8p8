@@ -11,6 +11,12 @@
   longer copies it to the scratch pointer first: 8 bytes less.  A game for
   the X16 that parses text with such calls is 27,401 bytes for 27,719.
 
+- MEGA65: `mega65_fb` keeps its cells at `$1a000` and `$1a800` in bank 1
+  (they were at `$12000` and `$12800`), which leaves `$12000-$19fff` in one
+  piece: room for a network stack mapped in at `$12000`.  A program that
+  kept data of its own at `$1a000-$1afff` beside the frame buffer has to
+  move it.
+
 ### Added
 
 - `-compat`: warnings for what upstream's compiler would not take, in the
