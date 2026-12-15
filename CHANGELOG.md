@@ -42,6 +42,13 @@
 
 ### Fixed
 
+- Building a very large program for the host (the LLVM targets) never
+  ended once the program had more than 16,384 variables: the size of a
+  table in the LLVM back end was a 16-bit number, and doubling it past
+  32,768 made it 0.  The compiler's own source reached that number.  The
+  seed is new with this fix, since the seed of 0.12.1 cannot build the
+  sources any more.
+
 - A 6502 program could fail to build with `error: can't calculate stable
   value` and `64tass: fatal error: too many passes` at a branch.  It is
   the assembler's: with `--long-branch` it sends a branch that does not

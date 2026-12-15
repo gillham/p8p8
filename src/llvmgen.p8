@@ -82,9 +82,10 @@ llvmgen {
 
     ; the variables that are stack locals, by name, and the symbol table of all variables
     ^^pointer vartab = 0        ; open addressing hash of ^^ir.Var by name
-    uword vartab_size = 0
+    long vartab_size = 0            ; (a long: the compiler's own source has more than 16384 variables,
+                                    ; and a table of 65536 does not fit a uword)
     ^^pointer subtab = 0        ; ^^ir.Sub by name
-    uword subtab_size = 0
+    long subtab_size = 0
 
     ; what was declared or emitted already (names)
     ^^pointer declared = 0
@@ -257,10 +258,10 @@ llvmgen {
 
     ; ---- symbol tables ----
 
-    sub hash_ptr(pointer p, uword size) -> uword {
+    sub hash_ptr(pointer p, long size) -> long {
         uquad h = p as uquad
         h = (h >> 4) ^ (h >> 20)
-        return (h as uword) & (size - 1)
+        return (h as long) & (size - 1)
     }
 
     sub build_tables() {
@@ -273,10 +274,10 @@ llvmgen {
         vartab_size = 1024
         while vartab_size < nvars * 2
             vartab_size <<= 1
-        vartab = mem.alloc((vartab_size as long) * sizeof(pointer))     ; (a uword product would overflow)
+        vartab = mem.alloc(vartab_size * sizeof(pointer))
         v = prog.vars
         while v != 0 {
-            uword h = hash_ptr(v.name, vartab_size)
+            long h = hash_ptr(v.name, vartab_size)
             while vartab[h] != 0
                 h = (h + 1) & (vartab_size - 1)
             vartab[h] = v
@@ -295,12 +296,12 @@ llvmgen {
         subtab_size = 256
         while subtab_size < nsubs * 2
             subtab_size <<= 1
-        subtab = mem.alloc((subtab_size as long) * sizeof(pointer))
+        subtab = mem.alloc(subtab_size * sizeof(pointer))
         bl = prog.blocks
         while bl != 0 {
             ^^ir.Sub s2 = bl.subs
             while s2 != 0 {
-                uword h2 = hash_ptr(s2.name, subtab_size)
+                long h2 = hash_ptr(s2.name, subtab_size)
                 while subtab[h2] != 0
                     h2 = (h2 + 1) & (subtab_size - 1)
                 subtab[h2] = s2
@@ -489,7 +490,7 @@ llvmgen {
     sub find_var(^^ubyte name) -> ^^ir.Var {
         if name == 0
             return 0
-        uword h = hash_ptr(name, vartab_size)
+        long h = hash_ptr(name, vartab_size)
         while vartab[h] != 0 {
             ^^ir.Var v = vartab[h]
             if v.name == name
@@ -502,7 +503,7 @@ llvmgen {
     sub find_sub(^^ubyte name) -> ^^ir.Sub {
         if name == 0
             return 0
-        uword h = hash_ptr(name, subtab_size)
+        long h = hash_ptr(name, subtab_size)
         while subtab[h] != 0 {
             ^^ir.Sub s = subtab[h]
             if s.name == name
