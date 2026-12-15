@@ -561,33 +561,54 @@ The map is a text file with a line for each thing; its format is in
 beside `p8c` when there is a `python3`) reads what a build leaves beside a
 6502 program with overlays, its assembly (`name.asm`) and its map (`p8c
 -map`, `name.p8map`), to see where the overlays cost time or memory.  It is
-meant to grow other analyses; `overlays` is the first.
+meant to grow other analyses; `overlays` is the first.  It is
+experimental: its reports and options may still change.
 
 ```
+p8c -target mega65 -map main.p8          # main.asm and main.p8map, also when it does not fit
 p8analyze overlays main.asm              # the calls that cross overlays, and what could move for free
 p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
-p8analyze overlays main.asm --suggest --keep uilib.getkey --margin 1024
+p8analyze overlays main.asm --suggest --margin 1300 --keep uilib.getkey
+p8analyze overlays main.asm -v           # also the subroutines that run the most
 p8analyze overlays main.asm --json       # everything, for a script
 ```
 
-A call from one overlay into another copies the callee's overlay in and the
-caller's back, every time: two small routines that call each other are
-better in the same overlay.  `p8analyze` reports those calls, and the calls
-from main memory into an overlay inside a loop (each loop around a call
-weighs 8 times more).  It lists the subroutines in main memory that only one
-overlay calls: they can go into that overlay without any call crossing.
-With `--suggest` it makes up a layout that fits: what costs nothing first,
-then what is called least for its bytes, and writes its `%overlay` lines.
+The map is looked for beside the assembly (`--map` names another).
 
-The program as it is comes from the map, to the byte (also a program that
-does not fit, whose map p8c writes all the same); a layout that it makes up
-is an estimate from there.  What it does not see: how often a call really
-runs, calls through an address (a subroutine whose address the program
-takes stays in main memory), and memory that a routine uses beyond the
-program (a buffer from `sys.progend()` up, which `--margin` leaves room
-for; the default is 256 bytes).  `--keep` holds a block or a subroutine in
-main memory.  `p8analyze` is experimental: its reports and options may
-still change.
+**What it reports.**  How full main memory and each overlay are, to the
+byte as the map has them, with the ways into the overlays and the loader
+they share.  The calls from one overlay into another: each copies the
+callee's overlay in and the caller's back, every time, so two routines that
+call each other are better in the same overlay.  The calls from main memory
+into an overlay that run in a loop.  The subroutines in main memory that
+only one overlay calls: they can go into that overlay without any call
+crossing, and the report gives the sizes with them moved.
+
+**How often a call runs** is estimated, for one run of the program's
+start.  A loop (the branches back to one label in a subroutine) counts 8
+for each call inside it, and a subroutine runs as often as all the calls to
+it together: a call in a loop of a subroutine that is itself called in a
+loop counts 64.  So what runs for every key comes out far ahead of what
+runs once at the start or once for a command.  Subroutines that call each
+other in a circle count as one.
+
+**`--suggest`** makes up a layout that fits and writes its `%overlay`
+lines: first what costs nothing, then what runs least for its bytes.  Each
+move shows how many calls it makes cross (`calls across +3200`) and how
+often the subroutine runs: a large number there is code that the program
+runs all the time, and a sign that what is left to move costs speed.
+`--overlays N` lets it use more overlays than the program has, `--keep`
+holds a block or a subroutine in main memory, and `--margin` is the room it
+leaves free in main memory (256 bytes unless given).  The sizes of a
+layout that it makes up are an estimate from the map's; build it to see
+the real ones.
+
+**What it does not see.**  How often a call really runs.  Calls through an
+address (callbacks, vectors): a subroutine whose address the program takes
+stays in main memory.  Memory that a routine uses beyond the program, as an
+editor's text from `sys.progend()` up: give the room it needs with
+`--margin`.  A routine that works on data in the overlays' window: keep it
+in main memory with `--keep`.
 
 ## One layout for the source: `p8fmt`
 

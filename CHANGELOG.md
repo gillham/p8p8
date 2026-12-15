@@ -49,8 +49,10 @@
   of a 6502 program with overlays and reports the calls from one overlay
   into another and from main memory into an overlay in a loop, and the
   subroutines that only one overlay calls; with `--suggest`, `%overlay`
-  lines for a layout that fits.  README, "Which routine goes in which
-  overlay".
+  lines for a layout that fits, moving what runs least for its bytes first.
+  How often a call runs is estimated from the loops around it, in its own
+  subroutine and in its callers' back to the start.  README, "Which
+  routine goes in which overlay".
 
 - `-compat`: warnings for what upstream's compiler would not take, in the
   program's own modules: a `byte` together with an unsigned word (`sb >

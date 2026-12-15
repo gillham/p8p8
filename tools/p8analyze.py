@@ -3,9 +3,10 @@
 
 Experimental: the reports and their options may still change.
 
-    p8analyze overlays PROG.asm --map PROG.p8map            # the calls that cross overlays
-    p8analyze overlays PROG.asm --map PROG.p8map --suggest  # and a layout that fits
-    p8analyze overlays PROG.asm --map PROG.p8map --json     # everything, for a script
+    p8analyze overlays PROG.asm              # the calls that cross overlays (PROG.p8map beside it)
+    p8analyze overlays PROG.asm --suggest    # and a layout that fits
+    p8analyze overlays PROG.asm -v           # and the subroutines that run the most
+    p8analyze overlays PROG.asm --json       # everything, for a script
 
 overlays
     Reads the assembly that p8c wrote for a 6502 program with overlays for its
@@ -18,16 +19,21 @@ overlays
         for a layout that the tool makes up, an estimate from there
       * the calls from one overlay into another: each copies the callee's
         overlay in and the caller's back, every time
-      * the calls from main memory into an overlay inside a loop
+      * the calls from main memory into an overlay that run in a loop
       * the subroutines in main memory that only one overlay calls: they can
         go into that overlay and cost nothing in calls
       * with --suggest, %overlay lines for a layout that fits, moving first
-        what costs nothing and then what is called least for its bytes
+        what costs nothing and then what runs least for its bytes; each move
+        shows the calls it makes cross and how often the subroutine runs
 
-    How often a call runs is not known; a call inside a loop (a branch back
-    over it in the same subroutine) weighs 8 times more for each loop.  Calls
-    through an address (callbacks, vectors) are not seen: a subroutine whose
-    address the program takes stays in main memory.
+    How often a call runs is estimated, for one run of the program's start: a
+    loop (the branches back to one label in a subroutine) counts 8 times for
+    each call inside it, and a subroutine runs as often as all the calls to it
+    together, so a call inside a loop of a subroutine that a loop calls counts
+    64.  Subroutines that call each other in a circle count as one.  -v lists
+    the subroutines that run the most.  Calls through an address (callbacks,
+    vectors) are not seen: a subroutine whose address the program takes stays
+    in main memory, and counts as run once.
 
     What a subroutine does with memory is not seen either: one that works on
     data in the overlays' window, or memory that the program wants free below
@@ -66,6 +72,7 @@ RUNTIME_BLOCKS = {
     "f256",
 }
 WEIGHT_PER_LOOP = 8
+MAX_RUNS = WEIGHT_PER_LOOP**8  # how often a subroutine runs is counted up to this
 MAX_LOOPS = 3
 COST_INTO = 1  # main memory -> an overlay: a way in, a copy now and then
 COST_ACROSS = 50  # overlay -> another one: two copies of an overlay, every call
@@ -350,8 +357,16 @@ class Program:
                     calls.append((i, proc, unit, thunk_target(name)))
                 elif name in procs and not name.startswith(("p8ov", "prog8_interned")):
                     self.address_taken.add(unit_of(unprefix(name)))
+        # one loop for each label that branches go back to (a when's cases that each
+        # jump back to the top of a repeat are one loop): from it to the last of them
+        loops = defaultdict(dict)
+        for proc, ranges in backward.items():
+            for a, b in ranges:
+                loops[proc][a] = max(b, loops[proc].get(a, b))
         for line, proc, caller, callee in calls:
-            depth = min(MAX_LOOPS, sum(1 for a, b in backward[proc] if a <= line <= b))
+            depth = min(
+                MAX_LOOPS, sum(1 for a, b in loops[proc].items() if a <= line <= b)
+            )
             self.calls[caller][callee] += WEIGHT_PER_LOOP**depth
             self.sites[caller][callee] += 1
             self.loops[caller][callee] = max(self.loops[caller][callee], depth)
@@ -377,6 +392,68 @@ class Program:
 
 
 # ---- the analysis ----
+
+
+def frequencies(calls, roots):
+    """how often each subroutine runs, for one run of the program's start: the sum over
+    its callers of how often the caller runs times the weight of its calls (8 for each
+    loop around one).  A subroutine that nothing is seen to call (the start, a callback,
+    an interrupt) runs once.  Subroutines that call each other in a circle are taken
+    together: each runs as often as calls come in from outside the circle."""
+    nodes = set(calls) | {c for cs in calls.values() for c in cs} | set(roots)
+    # the circles, with Tarjan's algorithm (without recursion), callees first
+    index, low, on_stack, stack, order = {}, {}, set(), [], []
+    counter = 0
+    for start in sorted(nodes):
+        if start in index:
+            continue
+        work = [(start, iter(sorted(calls.get(start, ()))))]
+        index[start] = low[start] = counter
+        counter += 1
+        stack.append(start)
+        on_stack.add(start)
+        while work:
+            node, it = work[-1]
+            for nxt in it:
+                if nxt not in index:
+                    index[nxt] = low[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on_stack.add(nxt)
+                    work.append((nxt, iter(sorted(calls.get(nxt, ())))))
+                    break
+                if nxt in on_stack:
+                    low[node] = min(low[node], index[nxt])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
+                if low[node] == index[node]:
+                    group = []
+                    while True:
+                        n = stack.pop()
+                        on_stack.discard(n)
+                        group.append(n)
+                        if n == node:
+                            break
+                    order.append(group)
+    group_of = {n: i for i, g in enumerate(order) for n in g}
+    called = Counter()  # group -> how often calls come in from outside it
+    freq = {}
+    for i in reversed(range(len(order))):  # callers first
+        group = order[i]
+        runs = called[i]
+        if runs == 0 or any(n in roots for n in group):
+            runs += 1
+        runs = min(runs, MAX_RUNS)
+        for n in group:
+            freq[n] = runs
+        for n in group:
+            for callee, w in calls.get(n, {}).items():
+                j = group_of[callee]
+                if j != i:
+                    called[j] = min(called[j] + runs * w, MAX_RUNS)
+    return freq
 
 
 class Layout:
@@ -421,6 +498,8 @@ class Layout:
             if "." not in u:
                 self.pinned.setdefault(u, "code of the block itself")
         self.pinned.setdefault("main.start", "the program's start")
+        # (a subroutine whose address is taken is called in a way that is not seen)
+        self.freq = frequencies(prog.calls, {"main.start"} | prog.address_taken)
         self.waiting = {}
         for pattern in args.keep or []:
             for u in units:
@@ -520,6 +599,10 @@ class Layout:
     def room(self):
         return None if self.limit is None else self.limit - self.start
 
+    def runs(self, caller, callee):
+        """how often a call from caller to callee runs (relative: see frequencies())"""
+        return min(self.freq.get(caller, 1) * self.prog.calls[caller][callee], MAX_RUNS)
+
     def crossings(self):
         """calls that copy two overlays (across: also from main memory while another one
         waits, a is then the waiting one's number, negative), and calls from main memory
@@ -528,9 +611,10 @@ class Layout:
         across, into = [], []
         for caller, callees in self.prog.calls.items():
             a = self.where(caller)
-            for callee, w in callees.items():
+            for callee in callees:
                 if callee not in self.size:
                     continue
+                w = self.runs(caller, callee)
                 b = self.where(callee)
                 if b == MAIN or a == b:
                     continue
@@ -564,13 +648,15 @@ class Layout:
         )
 
     def cost_of_move(self, u, k):
-        """the weight of the calls that would cross an overlay's border, more (or less) with u in k"""
+        """how often calls would cross an overlay's border, more (or less) with u in k"""
         before = after = 0
-        for caller, w in self.callers[u].items():
+        for caller in self.callers[u]:
+            w = self.runs(caller, u)
             before += self.edge(caller, self.where(caller), self.where(u)) * w
             after += self.edge(caller, self.where(caller), k) * w
-        for callee, w in self.prog.calls.get(u, {}).items():
+        for callee in self.prog.calls.get(u, {}):
             if callee in self.size:
+                w = self.runs(u, callee)
                 b = self.where(callee)
                 before += self.edge(u, self.where(u), b) * w
                 after += self.edge(u, k, b) * w
@@ -667,6 +753,10 @@ def where_name(p):
     return "main" if p == MAIN else f"overlay {p}"
 
 
+def runs_text(n):
+    return f"{n}" if n < 100000 else f"{n // 1000}k" if n < MAX_RUNS else "max"
+
+
 def report(layout, args):
     prog, sizes = layout.prog, layout.sizes
     room = layout.room()
@@ -717,15 +807,18 @@ def report(layout, args):
             )
             here = where_name(a) if a >= 0 else f"main, overlay {-a} waits"
             print(
-                f"  {w:6d}  {caller} ({here}) -> {callee} ({where_name(b)})  {sites} call{'s' if sites > 1 else ''}{loop}"
+                f"  {runs_text(w):>6}  {caller} ({here}) -> {callee} ({where_name(b)})  {sites} call{'s' if sites > 1 else ''}{loop}"
             )
         if len(items) > top:
             print(f"          ({len(items) - top} more)")
 
+    print(
+        "(how often a call runs, for one run of the start; a loop around it counts 8, here or in a caller)"
+    )
     rows("calls from one overlay into another (two copies each):", across, args.top)
     rows(
-        "calls from main memory into an overlay, in a loop:",
-        [r for r in into if r[6]],
+        "calls from main memory into an overlay that run in a loop (here or in a caller):",
+        [r for r in into if r[0] >= WEIGHT_PER_LOOP],
         args.top,
     )
     if prog.indirect or prog.address_taken:
@@ -737,6 +830,16 @@ def report(layout, args):
         if args.verbose:
             for u in taken:
                 print(f"    {u}")
+    if args.verbose:
+        often = sorted(
+            (u for u in layout.size if u in prog.proc_units),
+            key=lambda u: (-layout.freq.get(u, 0), u),
+        )
+        print("how often these run, the most first:")
+        for u in often[: args.top]:
+            print(
+                f"  {runs_text(layout.freq.get(u, 0)):>6}  {u} ({where_name(layout.where(u))})"
+            )
     unseen = layout.unseen()
     if unseen:
         print(
@@ -758,7 +861,7 @@ def report(layout, args):
         print("then, the fewest calls for the bytes:")
         for u, k, cost in moves:
             print(
-                f"  {layout.size[u]:6d}  {u} -> overlay {k}  (weight of calls {cost:+d})"
+                f"  {layout.size[u]:6d}  {u} -> overlay {k}  (calls across {cost:+d}, runs {runs_text(layout.freq.get(u, 0))})"
             )
     memory(
         "suggested (an estimate):" if fits else "the best found, and it does not fit:"
@@ -782,7 +885,7 @@ def as_json(layout, before, extra):
     def row(r):
         w, caller, a, callee, b, sites, depth = r
         return {
-            "weight": w,
+            "runs": w,
             "caller": caller,
             "caller_in": a,
             "callee": callee,
@@ -802,7 +905,12 @@ def as_json(layout, before, extra):
         "ways_in": thunks,
         "way_in_bytes": layout.thunk,
         "units": {
-            u: {"bytes": n, "in": before.get(u, MAIN), "keep": layout.pinned.get(u)}
+            u: {
+                "bytes": n,
+                "in": before.get(u, MAIN),
+                "keep": layout.pinned.get(u),
+                "runs": layout.freq.get(u, 0),
+            }
             for u, n in sorted(layout.size.items())
         },
         "across": [row(r) for r in across],
@@ -814,7 +922,7 @@ def as_json(layout, before, extra):
             for u, k in extra.get("free", [])
         ],
         "moves": [
-            {"unit": u, "overlay": k, "bytes": layout.size[u], "weight": c}
+            {"unit": u, "overlay": k, "bytes": layout.size[u], "calls_across": c}
             for u, k, c in extra.get("moves", [])
         ],
         "suggested": (
@@ -912,7 +1020,7 @@ def main():
         "-v",
         "--verbose",
         action="store_true",
-        help="also the subroutines whose address is taken",
+        help="also the subroutines whose address is taken, and how often the most used run",
     )
     args = ap.parse_args()
     if args.analysis == "overlays":
