@@ -258,6 +258,47 @@ and must not go: it is the code that maps the banked text.
 An overlay that does not fit is an error from the assembler that names it:
 "overlay 2 is too large by 131 bytes".  Move a subroutine to another block.
 
+### Which subroutine in which overlay: `p8analyze`
+
+`p8analyze` (installed beside `p8c`; a Python script) reads the assembly and
+the map of a build and works on the question that `-overlayinfo` leaves
+open: of all that can go, what should, and where.
+
+```
+p8c -target c64 -map main.p8             # main.asm and main.p8map, also when it does not fit
+p8analyze overlays main.asm              # the calls that cross overlays, what could move for free
+p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
+p8analyze overlays main.asm --suggest --keep buffer --margin 2400
+p8analyze overlays main.asm --suggest --callbacks
+```
+
+It reports how full main memory and each overlay are, the calls from one
+overlay into another (each brings two overlays in: the ones to get rid of
+first), the calls from main memory into an overlay that run in a loop, and
+the subroutines in main memory that only one overlay calls, which can go
+there at no cost.  `--suggest` makes up a layout that fits: first what
+costs nothing, then what runs least for its bytes.  How often something
+runs is an estimate from the loops around its calls.
+
+What it takes from the compiler, through the map: the sizes to the byte,
+where everything is now, and the list above of what cannot go, with the
+reasons.  So it does not suggest moving an interrupt handler or a routine
+that assembly names.
+
+What it cannot know is what the paragraph above says the compiler cannot
+see either: code that works on memory in the overlays' window, or on memory
+that the program uses beyond its own end.  **Hold such code with `--keep`**
+(`--keep buffer` for p8vi's block that maps the banked text), and leave
+room with `--margin` for what the program needs free in main memory.  A
+layout that it suggests is one to build and run, not one to trust unseen.
+
+`--callbacks` lets subroutines whose address is taken move as well.  That
+is safe as far as the program's shape goes (see "The address of a
+subroutine in an overlay" below); how often they are called is not known,
+so each place that takes the address counts as one call.
+
+The README has the rest of its options, and `p8analyze overlays --help`.
+
 ## The machines
 
 | Machine | Where the overlays are | Where one runs | An overlay holds |
