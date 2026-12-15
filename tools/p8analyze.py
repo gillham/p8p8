@@ -35,7 +35,11 @@ overlays
     64.  Subroutines that call each other in a circle count as one.  -v lists
     the subroutines that run the most.  Calls through an address (callbacks,
     vectors) are not seen: a subroutine whose address the program takes stays
-    in main memory, and counts as run once.
+    in main memory, and counts as run once.  --callbacks lets those move too.
+    That is safe (the address of a subroutine in an overlay is its way in's,
+    and the map says which ones are interrupt handlers or named by assembly:
+    those stay); what is not known is how often they are called, so each
+    place that takes the address counts as one call from there.
 
     What cannot go into an overlay is the compiler's to say, and the map has
     it (p8c -map since 0.12.2: "stays" and "apart" lines, with the reason): the
@@ -259,8 +263,9 @@ def instruction_bytes(mnemonic, operand):
 
 
 class Program:
-    def __init__(self, path, known_units):
+    def __init__(self, path, known_units, callbacks=False):
         self.path = path
+        self.callbacks = callbacks  # a place that takes an address counts as a call
         self.known_units = (
             known_units  # the map's: for the routines of a block in assembly
         )
@@ -404,7 +409,10 @@ class Program:
                     # through it are seen as calls from here, once)
                     calls.append((i, proc, unit, self.thunk_target(name)))
                 elif name in procs and not name.startswith(("p8ov", "prog8_interned")):
-                    self.address_taken.add(unit_of(unprefix(name)))
+                    taken = unit_of(unprefix(name))
+                    self.address_taken.add(taken)
+                    if self.callbacks and taken != unit:
+                        calls.append((i, proc, unit, taken))
         # one loop for each label that branches go back to (a when's cases that each
         # jump back to the top of a repeat are one loop): from it to the last of them
         loops = defaultdict(dict)
@@ -557,16 +565,20 @@ class Layout:
         self.across_cost = (
             COST_ACROSS_BANKED if sizes.placing in ("banked", "rom") else COST_ACROSS
         )
-        for u in prog.address_taken & units:
-            self.pinned.setdefault(
-                u, "its address is taken (the calls through it are not seen)"
-            )
+        if not args.callbacks:
+            for u in prog.address_taken & units:
+                self.pinned.setdefault(
+                    u, "its address is taken (the calls through it are not seen)"
+                )
         for u in units:
             if "." not in u:
                 self.pinned.setdefault(u, "code of the block itself")
         self.pinned.setdefault("main.start", "the program's start")
         # (a subroutine whose address is taken is called in a way that is not seen)
-        self.freq = frequencies(prog.calls, {"main.start"} | prog.address_taken)
+        self.freq = frequencies(
+            prog.calls,
+            {"main.start"} | (set() if args.callbacks else prog.address_taken),
+        )
         self.waiting = {}
         for pattern in args.keep or []:
             for u in units:
@@ -923,7 +935,12 @@ def report(layout, args):
         taken = sorted(u for u in prog.address_taken if u in layout.size)
         print(
             f"not seen: {prog.indirect} calls through an address; "
-            f"{len(taken)} subroutines whose address is taken stay in main memory"
+            f"{len(taken)} subroutines whose address is taken "
+            + (
+                "can move (--callbacks: each place that takes the address counts as a call)"
+                if args.callbacks
+                else "stay in main memory (--callbacks lets them move)"
+            )
         )
         if args.verbose:
             for u in taken:
@@ -1056,7 +1073,12 @@ def overlays(args):
     if not os.path.exists(mapfile):
         sys.exit(f"{mapfile}: no map; build the program with -map (--map FILE)")
     sizes = Sizes(mapfile)
-    prog = Program(asm, set(sizes.units))
+    if args.callbacks and sizes.placing is None:
+        sys.exit(
+            f"{mapfile}: --callbacks needs the map of p8c 0.12.2 or later: it says which "
+            "subroutines are interrupt handlers or named by assembly, and those must stay"
+        )
+    prog = Program(asm, set(sizes.units), args.callbacks)
     layout = Layout(prog, sizes, args)
     before = dict(layout.place)
     if args.json:
@@ -1107,6 +1129,12 @@ def main():
         action="append",
         metavar="NAME",
         help="a block or block.sub that stays in main memory (can be repeated)",
+    )
+    ov.add_argument(
+        "--callbacks",
+        action="store_true",
+        help="subroutines whose address is taken may move too (interrupt handlers and "
+        "what assembly names stay: the map says which)",
     )
     ov.add_argument(
         "--limit",

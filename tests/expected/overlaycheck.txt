@@ -32,6 +32,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, 65c02
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, 65c02
 other.non
 other.prg
@@ -75,6 +79,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, 65816
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, 65816
 other.non
 other.prg
@@ -115,6 +123,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, c64 with an REU
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, c64 with an REU
 other.non
 other.prg
@@ -155,6 +167,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, c128 with an REU
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, c128 with an REU
 other.non
 other.prg
@@ -194,6 +210,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, mega65, 45gs02
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, mega65, 45gs02
 other.non
 other.prg
@@ -233,6 +253,10 @@ NAMED CONSTANTS 343 42 5
 libsub.non
 libsub.prg
 LIBSUB 12345 AB 42
+-- pointer, mega65, 6502
+pointer.non
+pointer.prg
+POINTER 107 208 309
 -- defers, mega65, 6502
 other.non
 other.prg

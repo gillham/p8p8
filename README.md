@@ -622,7 +622,11 @@ code names, and in which blocks the option would move them there.
 
 **What it does not see.**  How often a call really runs.  Calls through an
 address (callbacks, vectors): a subroutine whose address the program takes
-stays in main memory.  Memory that a routine uses beyond the program, as an
+stays in main memory, unless `--callbacks` is given.  Moving one is safe
+(its address is then that of its way in, and the ones that are interrupt
+handlers or that assembly names stay, by the map); what the tool cannot
+know is how often it is called, so it counts one call from each place that
+takes the address.  Memory that a routine uses beyond the program, as an
 editor's text from `sys.progend()` up: give the room it needs with
 `--margin`.  A routine that works on data in the overlays' window: keep it
 in main memory with `--keep`.

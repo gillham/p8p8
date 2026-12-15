@@ -60,6 +60,7 @@ one() {
         analyze="python3 $here/../tools/p8analyze.py"
         if ! $analyze overlays "${map%.p8map}.asm" --suggest > "$work/$name/analysis" 2>&1 ||
            ! $analyze overlays "${map%.p8map}.asm" --suggest --json > "$work/$name/analysis.json" 2>&1 ||
+           ! $analyze overlays "${map%.p8map}.asm" --suggest --callbacks > "$work/$name/analysis.callbacks" 2>&1 ||
            ! grep -q '^as it is (from the map):' "$work/$name/analysis" || ! grep -q '^the overlay lines:' "$work/$name/analysis"; then
             echo "$name: p8analyze: $(head -2 "$work/$name/analysis")"
             bad=$((bad + 1)); return

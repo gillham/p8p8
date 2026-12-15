@@ -54,6 +54,8 @@
   across overlays by whether the machine copies or changes a bank, names a
   whole block in its `%overlay` lines only where the block is there
   already, and reports the strings that `%option overlay_data` would move.
+  `--callbacks` lets subroutines whose address is taken move too (interrupt
+  handlers and what assembly names stay, by the map).
 - `p8analyze` (`tools/p8analyze.py`; `make install` puts it beside `p8c`),
   experimental: `p8analyze overlays name.asm` reads the assembly and the map
   of a 6502 program with overlays and reports the calls from one overlay
@@ -75,6 +77,12 @@
   should build with `prog8c` too".
 
 ### Fixed
+
+- X16: a call through a pointer (`call(routine)`) from code in an overlay
+  jumped to a wrong address.  The pointer is handed to the way out of the
+  overlay in the scratch pointer, and the peephole pass dropped the two
+  stores to it as unused.  Found by building a layout that `p8analyze`
+  suggested, which had moved such a subroutine into an overlay.
 
 - `%overlay` lists: a subroutine of a block that stays in main memory,
   when it is assembly that names the block's other routines or variables

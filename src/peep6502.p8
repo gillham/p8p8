@@ -3125,7 +3125,9 @@ peep6502 {
                 bool takes = true
                 if ok == O_OTHER {
                     ^^strtab.Sym js2 = lsym[i]
-                    takes = has_prefix(js2.text, "prog8_") or has_prefix(js2.text, "floats.") or js2.mark & K_INDIRECT != 0
+                    ; (and of the way out of an overlay for a call through a pointer, p8ovr_N_pointer)
+                    takes = has_prefix(js2.text, "prog8_") or has_prefix(js2.text, "floats.") or has_prefix(js2.text, "p8ov")
+                            or js2.mark & K_INDIRECT != 0
                 }
                 w1lo_live = takes
                 w1hi_live = takes
