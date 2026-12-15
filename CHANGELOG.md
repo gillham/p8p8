@@ -44,6 +44,13 @@
 - `-map` for a 6502 program that does not fit, in main memory or in an
   overlay: the build fails as before, and the map of the program as it
   would be is written, with how much it is too large.
+- `p8analyze` (`tools/p8analyze.py`; `make install` puts it beside `p8c`),
+  experimental: `p8analyze overlays name.asm` reads the assembly and the map
+  of a 6502 program with overlays and reports the calls from one overlay
+  into another and from main memory into an overlay in a loop, and the
+  subroutines that only one overlay calls; with `--suggest`, `%overlay`
+  lines for a layout that fits.  README, "Which routine goes in which
+  overlay".
 
 - `-compat`: warnings for what upstream's compiler would not take, in the
   program's own modules: a `byte` together with an unsigned word (`sb >

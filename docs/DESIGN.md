@@ -2311,8 +2311,7 @@ in high memory, a program in two parts on `coco3ram`, one linked with
 z88dk) and has `p8size --check` say of each map that its entries fill each
 region to the byte with nothing of the wrong kind in it.
 
-Not there: a program with overlays (its parts are assembled apart, at the
-same addresses), and the targets that `prog8c-llvm` or clang build.
+Not there: the targets that `prog8c-llvm` or clang build.
 
 ## The files a build read
 

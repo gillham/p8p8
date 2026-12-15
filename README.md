@@ -123,9 +123,10 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size`, `p8fmt` and `p8m65assets` are in `bin` too; they are
-Python scripts and need a Python 3 (on Windows `p8size.cmd`, `p8fmt.cmd` and
-`p8m65assets.cmd` run them with the `python` of the `PATH`).
+The tools `p8size`, `p8fmt`, `p8m65assets` and `p8analyze` are in `bin` too;
+they are Python scripts and need a Python 3 (on Windows `p8size.cmd`,
+`p8fmt.cmd`, `p8m65assets.cmd` and `p8analyze.cmd` run them with the `python`
+of the `PATH`).
 What else you need depends on what you build:
 
 | To build | You need |
@@ -553,6 +554,40 @@ from there.
 
 The map is a text file with a line for each thing; its format is in
 [docs/DESIGN.md](https://github.com/gillham/p8p8/blob/main/docs/DESIGN.md), "The program's map".
+
+## Which routine goes in which overlay: `p8analyze`
+
+`p8analyze` (`tools/p8analyze.py`, a Python script; `make install` puts it
+beside `p8c` when there is a `python3`) reads what a build leaves beside a
+6502 program with overlays, its assembly (`name.asm`) and its map (`p8c
+-map`, `name.p8map`), to see where the overlays cost time or memory.  It is
+meant to grow other analyses; `overlays` is the first.
+
+```
+p8analyze overlays main.asm              # the calls that cross overlays, and what could move for free
+p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
+p8analyze overlays main.asm --suggest --keep uilib.getkey --margin 1024
+p8analyze overlays main.asm --json       # everything, for a script
+```
+
+A call from one overlay into another copies the callee's overlay in and the
+caller's back, every time: two small routines that call each other are
+better in the same overlay.  `p8analyze` reports those calls, and the calls
+from main memory into an overlay inside a loop (each loop around a call
+weighs 8 times more).  It lists the subroutines in main memory that only one
+overlay calls: they can go into that overlay without any call crossing.
+With `--suggest` it makes up a layout that fits: what costs nothing first,
+then what is called least for its bytes, and writes its `%overlay` lines.
+
+The program as it is comes from the map, to the byte (also a program that
+does not fit, whose map p8c writes all the same); a layout that it makes up
+is an estimate from there.  What it does not see: how often a call really
+runs, calls through an address (a subroutine whose address the program
+takes stays in main memory), and memory that a routine uses beyond the
+program (a buffer from `sys.progend()` up, which `--margin` leaves room
+for; the default is 256 bytes).  `--keep` holds a block or a subroutine in
+main memory.  `p8analyze` is experimental: its reports and options may
+still change.
 
 ## One layout for the source: `p8fmt`
 

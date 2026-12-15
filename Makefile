@@ -215,6 +215,10 @@ install: $(P8P8)
 	@if command -v python3 > /dev/null 2>&1; then \
 		cp tools/p8m65assets.py $(PREFIX)/bin/p8m65assets && chmod +x $(PREFIX)/bin/p8m65assets && echo "installed $(PREFIX)/bin/p8m65assets"; \
 	else echo "p8m65assets not installed: no python3"; fi
+	@# p8analyze (tools/p8analyze.py, analyses of a built program: the overlays): the same
+	@if command -v python3 > /dev/null 2>&1; then \
+		cp tools/p8analyze.py $(PREFIX)/bin/p8analyze && chmod +x $(PREFIX)/bin/p8analyze && echo "installed $(PREFIX)/bin/p8analyze"; \
+	else echo "p8analyze not installed: no python3"; fi
 
 # make dist: an archive of the compiler for this machine, to unpack anywhere and use:
 # dist/p8p8-<version>-<system>-<cpu>.tar.gz, with bin/p8c and lib/p8p8 in it as make
