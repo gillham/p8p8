@@ -49,6 +49,28 @@ one() {
             bad=$((bad + 1)); return
         fi ;;
     esac
+    case $source in
+    overlay/*)
+        # what cannot go into an overlay, and p8analyze on the build: it must run, find
+        # every way in (the map's ways_in is not 0), and write its lines
+        if ! grep -q '^placing [a-z]*$' "$map" || ! grep -q '^stays main start ' "$map"; then
+            echo "$name: how overlays are placed, or what stays, is not in the map"
+            bad=$((bad + 1)); return
+        fi
+        analyze="python3 $here/../tools/p8analyze.py"
+        if ! $analyze overlays "${map%.p8map}.asm" --suggest > "$work/$name/analysis" 2>&1 ||
+           ! $analyze overlays "${map%.p8map}.asm" --suggest --json > "$work/$name/analysis.json" 2>&1 ||
+           ! grep -q '^as it is (from the map):' "$work/$name/analysis" || ! grep -q '^the overlay lines:' "$work/$name/analysis"; then
+            echo "$name: p8analyze: $(head -2 "$work/$name/analysis")"
+            bad=$((bad + 1)); return
+        fi
+        # (the ways into routines of the library, whose names do not say where the block's ends)
+        case $source in */libsub.p8)
+            if ! grep -q '(3 ways into overlays' "$work/$name/analysis"; then
+                echo "$name: p8analyze does not find the three ways into overlays"; bad=$((bad + 1)); return
+            fi ;;
+        esac ;;
+    esac
     good=$((good + 1))
 }
 

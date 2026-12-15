@@ -577,9 +577,12 @@ The map is looked for beside the assembly (`--map` names another).
 
 **What it reports.**  How full main memory and each overlay are, to the
 byte as the map has them, with the ways into the overlays and the loader
-they share.  The calls from one overlay into another: each copies the
+they share.  The calls from one overlay into another: each brings the
 callee's overlay in and the caller's back, every time, so two routines that
-call each other are better in the same overlay.  The calls from main memory
+call each other are better in the same overlay.  (That is a copy of the
+whole overlay where the machine copies them, the C64 with its REU and the
+MEGA65; on the X16 and in a cartridge it is a change of bank, which is
+quick, and the tool weighs it so.)  The calls from main memory
 into an overlay that run in a loop.  The subroutines in main memory that
 only one overlay calls: they can go into that overlay without any call
 crossing, and the report gives the sizes with them moved.
@@ -602,6 +605,20 @@ holds a block or a subroutine in main memory, and `--margin` is the room it
 leaves free in main memory (256 bytes unless given).  The sizes of a
 layout that it makes up are an estimate from the map's; build it to see
 the real ones.
+
+**What cannot go into an overlay** is the compiler's to say, and the map
+has it: the blocks that its own code calls, a subroutine that assembly
+somewhere else names (only calls in Prog8 code are led into an overlay), an
+interrupt handler, assembly that keeps variables in its own code on a
+machine where an overlay is copied in afresh, a subroutine that chooses a
+bank itself on the X16.  The tool never moves those, and `-v` and `--json`
+show the reason of each.  (With the map of an older p8c it has to guess
+from the blocks' names, and says so.)
+
+**Strings.**  A string stays in main memory unless the block that uses it
+has `%option overlay_data` (see `docs/OVERLAYS.md` for what that asks of
+the block).  The report says how many bytes of strings only one overlay's
+code names, and in which blocks the option would move them there.
 
 **What it does not see.**  How often a call really runs.  Calls through an
 address (callbacks, vectors): a subroutine whose address the program takes

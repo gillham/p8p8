@@ -403,6 +403,7 @@ main {
             else if strings.compare(arg, "-map") == 0 {
                 opt_map = true
                 gen6502.map_labels = true
+                gen6502.want_verdicts = true        ; (what cannot go into an overlay: the map says)
                 gen8086.map_symbols = true
             }
             else if strings.compare(arg, "-varsgolden") == 0
@@ -4598,6 +4599,7 @@ main {
             sizemap.number("free", gen6502.memtop - last)
         }
         map_overlays()
+        map_verdicts()
         ^^ir.Var v = gen6502.prog.vars
         while v != 0 {
             if v.zpaddr != 0
@@ -4696,6 +4698,79 @@ main {
             sizemap.number("shared", support)
         if not map_unfit and target.text("overlay_loader") != 0 and ov_loader_size > 0
             sizemap.number("loader", ov_loader_size)
+    }
+
+    ; What -overlayinfo finds, for a tool that makes up a layout: the blocks and the
+    ; subroutines that cannot go into an overlay, each with the reason.
+    ;   placing copied|banked|rom    how an overlay comes into the window on this machine
+    ;   stays <block> - <reason>     nothing of the block can go
+    ;   stays <block> <sub> <reason> this subroutine cannot
+    ;   apart <block> <reason>       the block cannot go as a whole; its subroutines can,
+    ;                                each by itself, unless a line says they stay
+    ; Only for a machine that has overlays (its target file says where they run).
+    sub map_name_part(^^ubyte name) {
+        if name[0] == 'p' and name[1] == '8' and (name[2] == 'b' or name[2] == 's') and name[3] == '_'
+            name += 4
+        sizemap.put(name)
+    }
+
+    sub map_verdict(str kind, ^^ir.Block bl, ^^ir.Sub s, ^^ubyte why) {
+        sizemap.put(kind)
+        sizemap.put(" ")
+        map_name_part(bl.name)
+        sizemap.put(" ")
+        if s != 0 {
+            map_name_part(gen6502.unscoped(s.name))
+            sizemap.put(" ")
+        }
+        else if kind[0] == 's'
+            sizemap.put("- ")
+        sizemap.put(why)
+        sizemap.put("\n")
+    }
+
+    sub map_verdicts() {
+        if target.number("overlay_window_start", -1) < 0
+            return
+        bool afresh = target.image_size() != 0 or target.text("overlay_return") == 0
+        if target.image_size() != 0
+            sizemap.put("placing rom\n")
+        else if target.text("overlay_return") != 0
+            sizemap.put("placing banked\n")
+        else
+            sizemap.put("placing copied\n")
+        str keeps = "its assembly keeps variables in its own code"
+        ^^ir.Block bl = gen6502.prog.blocks
+        while bl != 0 {
+            bool all = false
+            if strings.compare(bl.name, "p8b_main") == 0
+                map_verdict("apart", bl, 0, "main stays; its subroutines can go one by one")
+            else if bl.why_not != 0 {
+                ; (the two reasons that are about the block and everything in it)
+                all = bl.why_not[0] == 't' or (bl.why_not[0] == 'i' and bl.why_not[1] == 't' and bl.why_not[3] == 'h')
+                if all
+                    map_verdict("stays", bl, 0, bl.why_not)
+                else
+                    map_verdict("apart", bl, 0, bl.why_not)
+            }
+            else if bl.keeps_data and afresh
+                map_verdict("apart", bl, 0, keeps)
+            if not all {
+                ^^ir.Sub s = bl.subs
+                while s != 0 {
+                    if gen6502.parent_of(bl, s) == 0 {
+                        if strings.compare(s.name, "p8b_main.p8s_start") == 0
+                            map_verdict("stays", bl, s, "the program begins here")
+                        else if s.why_not != 0
+                            map_verdict("stays", bl, s, s.why_not)
+                        else if s.keeps_data and afresh
+                            map_verdict("stays", bl, s, keeps)
+                    }
+                    s = s.next
+                }
+            }
+            bl = bl.next
+        }
     }
 
     ; The assembler has refused the program: when -map was given, once more without the

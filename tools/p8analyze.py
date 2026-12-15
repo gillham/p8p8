@@ -17,8 +17,10 @@ overlays
 
       * how full main memory and each overlay are: as the map has them, and
         for a layout that the tool makes up, an estimate from there
-      * the calls from one overlay into another: each copies the callee's
-        overlay in and the caller's back, every time
+      * the calls from one overlay into another: each brings the callee's
+        overlay in and the caller's back, every time (a copy of the whole
+        overlay where the machine copies them: the C64's REU, the MEGA65;
+        a change of bank on the X16 and in a cartridge, which is quick)
       * the calls from main memory into an overlay that run in a loop
       * the subroutines in main memory that only one overlay calls: they can
         go into that overlay and cost nothing in calls
@@ -34,6 +36,17 @@ overlays
     the subroutines that run the most.  Calls through an address (callbacks,
     vectors) are not seen: a subroutine whose address the program takes stays
     in main memory, and counts as run once.
+
+    What cannot go into an overlay is the compiler's to say, and the map has
+    it (p8c -map since 0.12.2: "stays" and "apart" lines, with the reason): the
+    blocks its own code calls, a subroutine that assembly elsewhere names, an
+    interrupt handler, assembly that keeps variables in its own code where an
+    overlay is copied in afresh.  With an older map the tool guesses, and what
+    it suggests has to be tried.
+
+    Strings: p8c keeps a string in main memory unless the block that uses it
+    has %option overlay_data.  The report says how many bytes of strings only
+    one overlay's code names, and in which blocks the option would move them.
 
     What a subroutine does with memory is not seen either: one that works on
     data in the overlays' window, or memory that the program wants free below
@@ -76,6 +89,7 @@ MAX_RUNS = WEIGHT_PER_LOOP**8  # how often a subroutine runs is counted up to th
 MAX_LOOPS = 3
 COST_INTO = 1  # main memory -> an overlay: a way in, a copy now and then
 COST_ACROSS = 50  # overlay -> another one: two copies of an overlay, every call
+COST_ACROSS_BANKED = 3  # ... where an overlay is a bank: two changes of bank
 DEFAULT_THUNK = 47  # bytes of a way in, when the assembly has none to count
 
 
@@ -121,6 +135,10 @@ class Sizes:
         self.costs = {}  # ways_in, ways_out, shared, loader
         self.target = self.cpu = None
         self.modules = {}  # block -> its source file
+        self.placing = None  # copied, banked or rom: how an overlay comes into the window
+        self.stays = {}  # unit, or block for all of it -> the compiler's reason
+        self.apart = {}  # block that cannot go as a whole -> the reason
+        self.block_data = Counter()  # block -> bytes of its own tables in main memory
         with open(path, encoding="utf-8", errors="replace") as f:
             if not f.readline().startswith("p8map"):
                 sys.exit(f"{path}: not a p8map file")
@@ -153,6 +171,13 @@ class Sizes:
                     self.costs[key] = int(fields[1])
                 elif key == "module":
                     self.modules[fields[1]] = " ".join(fields[2:])
+                elif key == "placing":
+                    self.placing = fields[1]
+                elif key == "stays":
+                    unit = fields[1] if fields[2] == "-" else f"{fields[1]}.{fields[2]}"
+                    self.stays[unit] = " ".join(fields[3:])
+                elif key == "apart":
+                    self.apart[fields[1]] = " ".join(fields[2:])
                 elif key in ("code", "data", "var"):
                     size, block = int(fields[2]), fields[3]
                     name = " ".join(fields[4:])
@@ -178,6 +203,7 @@ class Sizes:
                     elif key == "data" and "." not in name:
                         # (a block's own tables and strings stay in main memory)
                         self.other += size
+                        self.block_data[block] += size
                     elif block == "prog8_interned_strings":
                         self.strings[name] = size
                     else:
@@ -215,6 +241,7 @@ BRANCHES = {
 ADDRESS_OF = re.compile(
     r"#\s*[<>]\s*\(?\s*([A-Za-z_][\w.]*)|\.(?:word|addr)\s+([A-Za-z_][\w.]*)"
 )
+STRING = re.compile(r"prog8_interned_strings\.(string_\d+)")
 LIMIT = re.compile(r"\.cerror\s+prog8_program_end\s*>=\s*\$([0-9a-fA-F]+)")
 WINDOW = re.compile(r'\.cerror\s+\*\s*>\s*\$([0-9a-fA-F]+),\s*"overlay')
 ORIGIN = re.compile(r"^\*\s*=\s*\$([0-9a-fA-F]+)")
@@ -247,12 +274,31 @@ class Program:
         self.overlays = 0
         self.thunk_bytes = None
         self.proc_units = set()  # what is a subroutine (the rest of the map is data)
+        self.thunks = {}  # the name of a way in -> the unit it leads to
+        self.string_users = defaultdict(set)  # string_12 -> the units whose code names it
         self.read()
 
     def read(self):
         with open(self.path, encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
         procs = {m.group(1) for m in map(PROC.match, lines) if m}
+        # A way in names what it leads to in its own lines (".word conv.str_uw", "jsr
+        # p8b_main.p8s_execute"): its own name does not say where a block's name ends
+        # when the block has no prefix (p8ovt_conv_str_uw).
+        current = None
+        for raw in lines:
+            m = PROC.match(raw)
+            if m:
+                current = m.group(1) if m.group(1).startswith("p8ovt_") else None
+                continue
+            if current is None:
+                continue
+            if PEND.match(raw):
+                current = None
+                continue
+            m = re.match(r"\s+(?:\.word|jsr|jmp)\s+([A-Za-z_][\w.]*)", raw)
+            if m and m.group(1) in procs and not m.group(1).startswith(("p8_overlay", "p8ov")):
+                self.thunks.setdefault(current, unit_of(unprefix(m.group(1))))
         place = MAIN
         stack = []  # (proc name, unit)
         labels = {}  # (proc, label) -> line
@@ -349,12 +395,14 @@ class Program:
                     backward[proc].append((minus[proc], i))
                 elif (proc, target) in labels:
                     backward[proc].append((labels[(proc, target)], i))
+            for m in STRING.finditer(operand):
+                self.string_users[m.group(1)].add(unit)
             for a, b in ADDRESS_OF.findall(operand):
                 name = a or b
-                if thunk_target(name):
+                if self.thunk_target(name):
                     # (the address of a subroutine in an overlay is its way in's: calls
                     # through it are seen as calls from here, once)
-                    calls.append((i, proc, unit, thunk_target(name)))
+                    calls.append((i, proc, unit, self.thunk_target(name)))
                 elif name in procs and not name.startswith(("p8ov", "prog8_interned")):
                     self.address_taken.add(unit_of(unprefix(name)))
         # one loop for each label that branches go back to (a when's cases that each
@@ -373,9 +421,14 @@ class Program:
         if thunk_sizes:
             self.thunk_bytes = max(thunk_sizes)
 
+    def thunk_target(self, name):
+        if not name.startswith("p8ovt_"):
+            return None
+        return self.thunks.get(name) or thunk_target(name)
+
     def resolve(self, target, proc, procs):
         """the unit that a jsr or a branch in proc goes to, None for a label of its own"""
-        t = thunk_target(target)
+        t = self.thunk_target(target)
         if t:
             return t
         if target in procs or target.startswith("p8b_"):
@@ -484,16 +537,30 @@ class Layout:
         self.overlays = max(prog.overlays, len(sizes.overlay_bytes), args.overlays or 0)
         self.correction = (0, {})
         self.pinned = {}
-        for u in units:
-            block = u.split(".")[0]
-            if block in RUNTIME_BLOCKS or block.startswith(("prog8_", "p8_")):
-                self.pinned[u] = "runtime"
-        for u in list(self.pinned):
-            for callee in prog.calls.get(u, {}):
-                if callee in units and callee not in self.pinned:
-                    self.pinned[callee] = f"called by the runtime ({u})"
+        # what the compiler says cannot go (the map's "stays" lines); a map without them
+        # is an older p8c's, and then this is a guess from the names of the blocks
+        self.verdicts = sizes.placing is not None
+        if self.verdicts:
+            for u in units:
+                why = sizes.stays.get(u) or sizes.stays.get(u.split(".")[0])
+                if why:
+                    self.pinned[u] = why
+        else:
+            for u in units:
+                block = u.split(".")[0]
+                if block in RUNTIME_BLOCKS or block.startswith(("prog8_", "p8_")):
+                    self.pinned[u] = "runtime"
+            for u in list(self.pinned):
+                for callee in prog.calls.get(u, {}):
+                    if callee in units and callee not in self.pinned:
+                        self.pinned[callee] = f"called by the runtime ({u})"
+        self.across_cost = (
+            COST_ACROSS_BANKED if sizes.placing in ("banked", "rom") else COST_ACROSS
+        )
         for u in prog.address_taken & units:
-            self.pinned.setdefault(u, "its address is taken")
+            self.pinned.setdefault(
+                u, "its address is taken (the calls through it are not seen)"
+            )
         for u in units:
             if "." not in u:
                 self.pinned.setdefault(u, "code of the block itself")
@@ -668,9 +735,9 @@ class Layout:
         if a == MAIN:
             # (another overlay may be waiting for the caller: then it comes back after)
             if self.waiting.get(caller, set()) - {b}:
-                return COST_ACROSS
+                return self.across_cost
             return COST_INTO
-        return COST_ACROSS
+        return self.across_cost
 
     def overlay_bytes(self, k):
         return self.usage()[1].get(k, 0)
@@ -729,6 +796,24 @@ class Layout:
             moves.append((u, k, cost))
 
 
+def strings_hint(layout):
+    """the strings in main memory that only one overlay's code names: overlay -> (bytes,
+    how many, the blocks of that code).  They go with the code when those blocks have
+    %option overlay_data."""
+    found = {}
+    for name, size in layout.sizes.strings.items():
+        users = layout.prog.string_users.get(name)
+        if not users:
+            continue
+        places = {layout.where(u) for u in users}
+        if len(places) != 1 or MAIN in places:
+            continue
+        k = places.pop()
+        n, count, blocks = found.get(k, (0, 0, set()))
+        found[k] = (n + size, count + 1, blocks | {u.split(".")[0] for u in users})
+    return found
+
+
 def overlay_lines(layout):
     """%overlay lines: whole blocks where every subroutine of one is in the overlay"""
     out = []
@@ -739,8 +824,10 @@ def overlay_lines(layout):
             blocks[u.split(".")[0]].append(u)
         items = []
         for block, members in sorted(blocks.items()):
+            # (a block's name moves its own code and, with %option overlay_data, its tables
+            # too, which the estimate did not move: only where the block is there already)
             whole = [u for u in layout.size if u.split(".")[0] == block]
-            if len(members) == len(whole) and len(whole) > 1:
+            if len(members) == len(whole) and layout.prog.place.get(block) == k:
                 items.append(block)
             else:
                 items.extend(members)
@@ -815,7 +902,18 @@ def report(layout, args):
     print(
         "(how often a call runs, for one run of the start; a loop around it counts 8, here or in a caller)"
     )
-    rows("calls from one overlay into another (two copies each):", across, args.top)
+    banked = sizes.placing in ("banked", "rom")
+    rows(
+        "calls from one overlay into another "
+        + ("(two changes of bank each):" if banked else "(two copies each):"),
+        across,
+        args.top,
+    )
+    if not layout.verdicts:
+        print(
+            "the map does not say what cannot go into an overlay (an older p8c): "
+            "what is suggested here is a guess from the blocks' names, try it"
+        )
     rows(
         "calls from main memory into an overlay that run in a loop (here or in a caller):",
         [r for r in into if r[0] >= WEIGHT_PER_LOOP],
@@ -852,10 +950,23 @@ def report(layout, args):
         print("only one overlay calls these (no calls cross for them in that overlay):")
         for u, k in free:
             print(f"  {layout.size[u]:6d}  {u} -> overlay {k}")
+    def strings():
+        hint = strings_hint(layout)
+        if hint:
+            print(
+                "strings in main memory that only one overlay's code names "
+                "(%option overlay_data in the blocks puts them there):"
+            )
+            for k, (n, count, blocks) in sorted(hint.items()):
+                print(
+                    f"  {n:6d}  overlay {k}: {count} strings, named in {', '.join(sorted(blocks))}"
+                )
+        return {str(k): {"bytes": n, "strings": c, "blocks": sorted(b)} for k, (n, c, b) in hint.items()}
+
     if not args.suggest:
         if free:
             memory("with those moved:")
-        return {"free": free}
+        return {"free": free, "strings": strings()}
     moves, fits = layout.greedy(None if room is None else room - args.margin)
     if moves:
         print("then, the fewest calls for the bytes:")
@@ -871,7 +982,7 @@ def report(layout, args):
     print("the overlay lines:")
     for line in overlay_lines(layout):
         print("  " + line)
-    return {"free": free, "moves": moves, "fits": fits}
+    return {"free": free, "moves": moves, "fits": fits, "strings": strings()}
 
 
 def as_json(layout, before, extra):
@@ -915,6 +1026,8 @@ def as_json(layout, before, extra):
         },
         "across": [row(r) for r in across],
         "into": [row(r) for r in into],
+        "placing": layout.sizes.placing,
+        "strings_for_overlay_data": extra.get("strings", {}),
         "calls_through_address": layout.prog.indirect,
         "address_taken": sorted(layout.prog.address_taken),
         "free_moves": [

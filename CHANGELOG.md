@@ -44,6 +44,16 @@
 - `-map` for a 6502 program that does not fit, in main memory or in an
   overlay: the build fails as before, and the map of the program as it
   would be is written, with how much it is too large.
+- `-map` for a machine with overlays says what cannot go into one, with the
+  reason (what `-overlayinfo` prints): `stays` and `apart` lines, and
+  `placing` for how an overlay comes into the window.  `p8analyze` takes
+  what stays from there and no longer guesses it: it had suggested moving
+  assembly that keeps its variables in its own code, which does not work
+  in an overlay that is copied in afresh.  It also finds the ways into
+  routines of the library (it counted 1 of 3 in a test), weighs a call
+  across overlays by whether the machine copies or changes a bank, names a
+  whole block in its `%overlay` lines only where the block is there
+  already, and reports the strings that `%option overlay_data` would move.
 - `p8analyze` (`tools/p8analyze.py`; `make install` puts it beside `p8c`),
   experimental: `p8analyze overlays name.asm` reads the assembly and the map
   of a 6502 program with overlays and reports the calls from one overlay

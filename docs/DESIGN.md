@@ -2263,6 +2263,30 @@ in 2 data a031 15 texts title
 without overlays, so a tool that knows nothing of overlays reads the main
 program's map and no more.
 
+For a machine that has overlays the map also says what cannot go into one,
+which is what `-overlayinfo` prints (`overlay_verdicts`), for a tool that
+makes up a layout (`tools/p8analyze.py`): the program need not have
+overlays yet.
+
+```
+placing copied
+apart main main stays; its subroutines can go one by one
+stays main start the program begins here
+stays sys - the compiler's own code calls it
+stays conv internal_uword2decimal assembly in conv.str_uw names it
+apart cbmscreen its assembly keeps variables in its own code
+stays cbmscreen put_row its assembly keeps variables in its own code
+```
+
+`placing` is how an overlay comes into the window: `copied` (the C64's
+REU, the MEGA65's memory beyond 64 KB), `banked` (the X16) or `rom` (a
+cartridge).  `stays block -` is a block of which nothing can go, `stays
+block sub` one subroutine, and `apart block` a block that cannot go as a
+whole while its subroutines can, each by itself, unless a line says they
+stay.  The rest of the line is the reason.  Assembly that keeps variables
+in its own code is a reason only where an overlay is copied in afresh or is
+ROM.
+
 **A program that does not fit.**  The assembler refuses it (`.cerror`: the
 program too long, an overlay too large) and writes nothing, its labels
 neither.  With `-map` the generator puts those checks under a switch
