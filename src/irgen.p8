@@ -148,11 +148,18 @@ irgen {
                     ubyte number = overlay_number(d)
                     ir.overlay_wanted[number] = true
                     ^^ast.Node name = d.a.next
+                    ; (the name is looked up from the module the list is in, outside of
+                    ; every block; a private subroutine can be named: the list places
+                    ; it, and calls nothing)
+                    resolver.module = m
+                    resolver.scope = symtab.global
+                    resolver.placing = true
                     while name != 0 {
                         if name.kind == ast.N_IDENT and number != 0
                             overlay_listed(name, number)
                         name = name.next
                     }
+                    resolver.placing = false
                 }
                 d = d.next
             }

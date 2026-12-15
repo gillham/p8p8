@@ -28,6 +28,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, 65c02
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, 65c02
 other.non
 other.prg
@@ -67,6 +71,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, 65816
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, 65816
 other.non
 other.prg
@@ -103,6 +111,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 200
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, c64 with an REU
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, c64 with an REU
 other.non
 other.prg
@@ -139,6 +151,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 200
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, c128 with an REU
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, c128 with an REU
 other.non
 other.prg
@@ -174,6 +190,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, mega65, 45gs02
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, mega65, 45gs02
 other.non
 other.prg
@@ -209,6 +229,10 @@ DATA IN THE OVERLAY A LITERAL TOO 15 2000 14 IN MAIN MEMORY
 named.non
 named.prg
 NAMED CONSTANTS 343 42 5
+-- libsub, mega65, 6502
+libsub.non
+libsub.prg
+LIBSUB 12345 AB 42
 -- defers, mega65, 6502
 other.non
 other.prg

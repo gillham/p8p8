@@ -18,7 +18,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_overlay.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 for cpu in 65c02 65816; do
-    for program in overlays banks words subs listed data named defers waiting; do
+    for program in overlays banks words subs listed data named libsub defers waiting; do
         echo "-- $program, $cpu"
         out=$program
         [ $program = defers ] && out=other        # (-o: the files and what the program asks for)
@@ -42,7 +42,7 @@ done
 for machine in c64 c128; do
     emulator_name=x64sc
     [ $machine = c128 ] && emulator_name=x128
-    for program in overlays words subs listed data named defers waiting; do
+    for program in overlays words subs listed data named libsub defers waiting; do
         echo "-- $program, $machine with an REU"
         out=$program
         [ $program = defers ] && out=other        # (-o: the files and what the program asks for)
@@ -69,14 +69,14 @@ if not os.path.exists(sys.argv[1]):
 data = open(sys.argv[1], 'rb').read()
 for row in range(0, len(data), 40):
     line = ''.join(chr((c & 0x7f) + 0x40) if (c & 0x7f) < 0x20 else chr(c & 0x7f) for c in data[row:row + 40]).rstrip()
-    if line and (line[0].isdigit() or line.startswith(('MAIN', 'HELLO', 'LISTED', 'DATA', 'NAMED', 'DEFERRED', '?'))):
+    if line and (line[0].isdigit() or line.startswith(('MAIN', 'HELLO', 'LISTED', 'DATA', 'NAMED', 'LIBSUB', 'DEFERRED', '?'))):
         print(line)
 PY
     done
 done
 # the MEGA65: overlays in memory beyond 64 KB, brought in by DMA; the file on a disk image
 for cpu in 45gs02 6502; do
-    for program in overlays words subs listed data named defers waiting; do
+    for program in overlays words subs listed data named libsub defers waiting; do
         echo "-- $program, mega65, $cpu"
         out=$program
         [ $program = defers ] && out=other        # (-o: the files and what the program asks for)

@@ -370,7 +370,11 @@ resolver {
     }
 
     ; A symbol reached through another block must be public.
+    bool placing = false                ; a name in an %overlay list: it says where code goes and uses nothing
+
     sub check_visible(^^symtab.Sym s, ^^ast.Node node) {
+        if placing
+            return
         ^^symtab.Scope here = current_block()
         ^^symtab.Scope there = block_of(s.scope)
         if there == 0 or there == here

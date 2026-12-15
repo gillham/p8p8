@@ -3106,12 +3106,24 @@ gen6502 {
     sub block_code(^^ir.Block bl) {
         cur_block = bl
         if bl.overlay != cur_overlay {
+            ; (inside the block's names, as where the block itself is written: assembly
+            ; in it names the block's other routines and its variables without the block)
             ^^ir.Sub lone = bl.subs
+            bool inside = false
             while lone != 0 {
-                if lone.overlay == cur_overlay and parent_of(bl, lone) == 0
+                if lone.overlay == cur_overlay and parent_of(bl, lone) == 0 {
+                    if not inside {
+                        put("    .namespace ")
+                        put(bl.name)
+                        nl()
+                        inside = true
+                    }
                     subroutine(bl, lone, false)
+                }
                 lone = lone.next
             }
+            if inside
+                raw("    .endnamespace")
             ; a block whose overlay has nothing in it is written nowhere: its name must
             ; still be there for its constants, which are defined inside it
             if cur_overlay == 0 and bl.overlay != 0 and not overlay_used(bl.overlay) {

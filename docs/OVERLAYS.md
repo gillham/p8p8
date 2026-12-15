@@ -113,6 +113,13 @@ overlays, and it shows at a glance what is where.  A program that uses the
 list and also has `%overlay` inside a block or a subroutine gets a warning;
 where both name the same thing, the list counts.
 
+A list can name any subroutine, also one that the program's own code could
+not: a `private` one of another block, and a routine of the library
+(`%overlay 1, conv.str_uw`).  The list says where the code goes; it calls
+nothing.  A routine in assembly keeps the names of its block: what it
+writes without the block's name (`string_out` in `conv`) is found as
+before.
+
 ## Building and running
 
 ```

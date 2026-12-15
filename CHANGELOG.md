@@ -50,6 +50,17 @@
 
 ### Fixed
 
+- `%overlay` lists: a subroutine of a block that stays in main memory,
+  when it is assembly that names the block's other routines or variables
+  without the block's name (`conv.str_uw`, `conv.str_ubhex`), did not
+  assemble: "not defined symbol".  It is written inside the block's names
+  now, as where the block itself is.
+- `%overlay` lists: a name was looked up from wherever the compiler had
+  last been, so a private subroutine was refused or not depending on the
+  order of the modules, and the error named another file than the list's.
+  A list can name a private subroutine: it says where the code goes and
+  calls nothing.
+
 - Building a very large program for the host (the LLVM targets) never
   ended once the program had more than 16,384 variables: the size of a
   table in the LLVM back end was a 16-bit number, and doubling it past
