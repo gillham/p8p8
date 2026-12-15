@@ -1678,6 +1678,10 @@ gen6502 {
         put("p8_zp_kept = ")
         putn(zp_kept_count)
         nl()
+        ; (-map: a program that does not fit is assembled once more without its limits,
+        ; for the map of it as it would be)
+        if map_labels
+            raw("p8map_nolimit :?= 0")
         ^^ubyte custom = target.text("custom_launcher_code")
         if custom != 0 {
             ; the machine brings its whole launcher and startup code
@@ -3065,6 +3069,8 @@ gen6502 {
                 put("    #p8ov_part_")
                 putn(n)
                 nl()
+                if map_labels
+                    raw("    .if p8map_nolimit == 0")
                 put("    .cerror * > ")
                 puthex(overlay_end)
                 put(", \"overlay ")
@@ -3072,6 +3078,8 @@ gen6502 {
                 put(" is too large by \", * - ")
                 puthex(overlay_end)
                 raw(", \" bytes\"")
+                if map_labels
+                    raw("    .endif")
                 put("p8ov_size_")
                 putn(n)
                 put(" = * - ")
@@ -9827,6 +9835,8 @@ gen6502 {
         raw("")
         if memtop > 0 {
             ; (the end of the program itself, wherever the variables are)
+            if map_labels
+                raw("    .if p8map_nolimit == 0")
             put("    .cerror prog8_program_end >= ")
             puthex(memtop)
             put(", \"Program too long by \", prog8_program_end - ")
@@ -9834,6 +9844,8 @@ gen6502 {
             put(", \" bytes, memtop=")
             puthex(memtop)
             raw("\"")
+            if map_labels
+                raw("    .endif")
         }
         long ak = 1
         while ak <= apart_count {

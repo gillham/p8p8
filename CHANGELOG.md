@@ -38,6 +38,13 @@
 
 ### Added
 
+- `-map` for a program with overlays (it wrote none): every overlay with
+  what is in it, the window, and what the overlays take of main memory;
+  `p8size` reports and checks them.
+- `-map` for a 6502 program that does not fit, in main memory or in an
+  overlay: the build fails as before, and the map of the program as it
+  would be is written, with how much it is too large.
+
 - `-compat`: warnings for what upstream's compiler would not take, in the
   program's own modules: a `byte` together with an unsigned word (`sb >
   300`, `sb > uw`, which p8p8 computes and upstream refuses), the remainder

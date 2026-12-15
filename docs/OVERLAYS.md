@@ -185,6 +185,11 @@ tries the root nor asks (518 bytes for 702), and a C64 or C128 program is
 20 bytes shorter.  It is meant for builds whose place is known, such as
 the ones of an automated test, and it is an error together with `-ovpath`.
 
+`-map` writes all of this for tools, down to every subroutine and string of
+each overlay (`name.p8map`, which `p8size` reads; see the README), and also
+for a program that does not fit: the build fails, and the map says what is
+where and how large, which is what is needed to make it fit.
+
 `-meminfo` prints what the main program and each overlay take and what is
 left, what is in an overlay that has more than one thing in it, and what
 the overlays cost in main memory:

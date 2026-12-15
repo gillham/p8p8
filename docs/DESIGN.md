@@ -2239,6 +2239,38 @@ What only the compiler knows is added: the target, the source file of each
 block, where the program must end and how much is left, and the 6502's
 variables in the zero page, which have no label of their own.
 
+**Overlays** (the 6502 family).  All overlays are at the window's addresses,
+so an address does not say which one a name is in.  The generator does: the
+overlay of each block, of each subroutine that is elsewhere than its block,
+and the home of each string and array (`map_overlays` in `main.p8`,
+`sizemap.place`, which takes a name with all that is inside it and only what
+lies in the part of the window that the overlay fills).  An overlay is a
+section of the table, as the sections of vasm and nasm are, and its end is a
+mark at the size the assembler gives (`p8ov_size_N`).  The lines:
+
+```
+window a000 c000
+overlay 2 a000 a058
+ways_in 235
+ways_out 0
+shared 605
+loader 696
+in 2 code a000 20 texts show
+in 2 data a031 15 texts title
+```
+
+`code`, `data` and `var` lines without `in` are main memory, as in a program
+without overlays, so a tool that knows nothing of overlays reads the main
+program's map and no more.
+
+**A program that does not fit.**  The assembler refuses it (`.cerror`: the
+program too long, an overlay too large) and writes nothing, its labels
+neither.  With `-map` the generator puts those checks under a switch
+(`p8map_nolimit`), and when the assembler fails `map_of_unfit` runs it once
+more with the switch set: the labels are written, the map is made from them
+(`free` is negative, an overlay is larger than the window), the file that
+the run wrote as the program is removed, and the build fails as it did.
+
 Lines of the map of `tests/mapcheck/sizes.p8`, built for the X16:
 
 ```

@@ -10,6 +10,8 @@ and reports:
   * the bytes of code and data per block and per subroutine
   * the bytes of the variables
   * the same per source file (--modules)
+  * for a program with overlays: each overlay, what is in it and how much of
+    the window it leaves, and what the overlays take of main memory
 
     p8size build/main.p8map                 # map, blocks, top 25 subroutines
     p8size MAP --top 60                     # more rows
@@ -49,7 +51,11 @@ class Program:
         self.limit = None
         self.free = None
         self.modules = {}                # block -> source file
-        self.entries = []                # (kind, address, bytes, block, name)
+        self.entries = []                # (kind, address, bytes, block, name): what is in main memory
+        self.window = None               # a program with overlays: (start, end) of where they run
+        self.overlays = {}               # number -> (start, end)
+        self.overlay_entries = []        # (overlay, kind, address, bytes, block, name)
+        self.costs = {}                  # ways_in, ways_out, shared, loader: bytes
 
     def total(self, kinds):
         out = defaultdict(int)
@@ -117,6 +123,16 @@ def read_map(path):
                 name = " ".join(fields[4:])
                 prog.entries.append((key, int(fields[1], 16), int(fields[2]), fields[3],
                                      "(block)" if name == "-" else name))
+            elif key == "window":
+                prog.window = (int(fields[1], 16), int(fields[2], 16))
+            elif key == "overlay":
+                prog.overlays[int(fields[1])] = (int(fields[2], 16), int(fields[3], 16))
+            elif key == "in":
+                name = " ".join(fields[6:])
+                prog.overlay_entries.append((int(fields[1]), fields[2], int(fields[3], 16), int(fields[4]),
+                                             fields[5], "(block)" if name == "-" else name))
+            elif key in ("ways_in", "ways_out", "shared", "loader"):
+                prog.costs[key] = int(fields[1])
     return prog
 
 
@@ -329,6 +345,23 @@ def show_map(prog):
             if prog.free < 0:
                 line += "   (TOO BIG)"
         print(line)
+    if prog.overlays:
+        room = prog.window[1] - prog.window[0] if prog.window else None
+        for n, (start, end) in sorted(prog.overlays.items()):
+            line = f"  overlay {n:<3d}      {hexa(start)}-{hexa(end)}  {end - start:6d} bytes"
+            if room is not None:
+                line += f"   free {room - (end - start)} of {room}"
+                if end - start > room:
+                    line += "   (TOO BIG)"
+            print(line)
+        if prog.costs:
+            parts = [f"{label} {prog.costs[key]}" for key, label in
+                     (("ways_in", "the ways in"), ("ways_out", "the ways out and back"),
+                      ("shared", "the code they share")) if key in prog.costs]
+            total = sum(prog.costs.get(k, 0) for k in ("ways_in", "ways_out", "shared"))
+            print(f"  for them in main memory {total} bytes: " + ", ".join(parts))
+            if "loader" in prog.costs:
+                print(f"  the loader       {prog.costs['loader']:6d} bytes (a file of its own)")
 
 
 def table(rows, total, top):
@@ -376,6 +409,15 @@ def show(prog, args):
             print("zeropage variables:")
             table(by_size(prog.zp), prog.zp_bytes, args.top)
         return
+    if prog.overlays and not args.block:
+        for n in sorted(prog.overlays):
+            inside = defaultdict(int)
+            for o, kind, _, size, block, name in prog.overlay_entries:
+                if o == n:
+                    inside[(block, name)] += size
+            print(f"overlay {n}:")
+            table(by_size(inside), sum(inside.values()) or 1, args.top)
+        print("main memory:")
     total = prog.code_bytes or 1
     blocks = defaultdict(int)
     for (b, _), n in prog.subs.items():
@@ -433,6 +475,14 @@ def as_json(prog):
         "modules": {k: {"code_and_data": v[0], "variables": v[1]} for k, v in module_totals(prog).items()},
         "entries": [{"kind": k, "address": a, "bytes": n, "block": b, "name": name,
                      "module": prog.module_of(b)} for k, a, n, b, name in prog.entries],
+        "window": None if prog.window is None else {"start": prog.window[0], "end": prog.window[1],
+                                                    "bytes": prog.window[1] - prog.window[0]},
+        "overlays": {str(n): {"start": s, "end": e, "bytes": e - s,
+                              "entries": [{"kind": k, "address": a, "bytes": size, "block": b, "name": name,
+                                           "module": prog.module_of(b)}
+                                          for o, k, a, size, b, name in prog.overlay_entries if o == n]}
+                     for n, (s, e) in sorted(prog.overlays.items())},
+        "overlay_costs": prog.costs,
     }
 
 
@@ -450,6 +500,10 @@ def check(prog):
                 if end - start != sums[kind]:
                     wrong.append(f"{prog.path}: region {name} has {end - start} bytes, its entries {sums[kind]}")
         return wrong
+    for n, (start, end) in sorted(prog.overlays.items()):
+        got = sum(size for o, _, _, size, _, _ in prog.overlay_entries if o == n)
+        if got != end - start:
+            wrong.append(f"{prog.path}: overlay {n} has {end - start} bytes, its entries {got}")
     for name, (start, end) in prog.regions.items():
         got = sum(size for kind, addr, size, _, _ in prog.entries
                   if kind != "zp" and start <= addr < end)

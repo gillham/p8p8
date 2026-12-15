@@ -3810,6 +3810,8 @@ main {
         if listed != 0 and status == 0
             dep_assembler(listed.data)
         if status != 0 {
+            if buf.bytes_equal(cmd.data, "64tass ", 7)
+                map_of_unfit()
             out.err()
             out.puts(what)
             out.puts(" failed: ")
@@ -3859,6 +3861,8 @@ main {
         if cmd == 0
             cmd = buf.new(512)
         buf.clear(cmd)
+        if opt_own and not is_llvm
+            map_name = name
         bool llvm32 = strings.compare(importer.target, "llvm32") == 0
         bool mos = strings.compare(importer.target, "llvm16") == 0
         bool mos_c64 = mos and importer.triple_library != 0
@@ -4296,10 +4300,8 @@ main {
                 if gen6502.breakpoints != 0
                     breakpoint_list(name)
                 banked_calls_file(name)
-                if opt_map {
-                    out.puts("note: -map: no map is written for a program with overlays")
-                    out.nl()
-                }
+                if opt_map
+                    map_6502(name)
                 return
             }
             buf.add_str(cmd, " --output ")
@@ -4595,6 +4597,7 @@ main {
             sizemap.limit(gen6502.memtop)
             sizemap.number("free", gen6502.memtop - last)
         }
+        map_overlays()
         ^^ir.Var v = gen6502.prog.vars
         while v != 0 {
             if v.zpaddr != 0
@@ -4602,6 +4605,148 @@ main {
             v = v.next
         }
         map_end(name)
+    }
+
+    ; A program with overlays: which overlay every name is in (they are all at the
+    ; window's addresses, so the addresses do not tell), where each overlay ends, and
+    ; what the overlays take of main memory.  The sizes are the assembler's
+    ; (p8ov_size_N), which are there for a program that does not fit as well.
+    ^^long map_ov_sizes = 0
+
+    sub map_ov_name(str text, ubyte n) -> ^^ubyte {
+        if ov_ext == 0
+            ov_ext = buf.new(64)
+        buf.clear(ov_ext)
+        buf.add_str(ov_ext, text)
+        buf.add_long(ov_ext, n)
+        buf.add_byte(ov_ext, 0)
+        return ov_ext.data
+    }
+
+    sub map_overlays() {
+        if gen6502.overlay_max == 0
+            return
+        if map_ov_sizes == 0
+            map_ov_sizes = mem.alloc(256 * sizeof(long))
+        long start = gen6502.overlay_start
+        ubyte n
+        for n in 1 to gen6502.overlay_max {
+            map_ov_sizes[n] = 0
+            if gen6502.overlay_used(n) {
+                ^^ubyte size_name = map_ov_name("p8ov_size_", n)
+                map_ov_sizes[n] = sizemap.value(size_name)
+                if map_ov_sizes[n] < 0
+                    map_ov_sizes[n] = 0
+                sizemap.drop(size_name)
+            }
+        }
+        ; a block first, then the subroutines that are elsewhere than their block,
+        ; then the strings and arrays: each by where the generator put it
+        ^^ir.Block bl = gen6502.prog.blocks
+        while bl != 0 {
+            if bl.overlay != 0
+                sizemap.place(bl.name, bl.overlay, start, start + map_ov_sizes[bl.overlay])
+            bl = bl.next
+        }
+        bl = gen6502.prog.blocks
+        while bl != 0 {
+            ^^ir.Sub s = bl.subs
+            while s != 0 {
+                if s.overlay != 0 and gen6502.parent_of(bl, s) == 0
+                    sizemap.place(s.name, s.overlay, start, start + map_ov_sizes[s.overlay])
+                s = s.next
+            }
+            bl = bl.next
+        }
+        ^^ir.Var v = gen6502.prog.vars
+        while v != 0 {
+            if v.home != 0
+                sizemap.place(v.name, v.home, start, start + map_ov_sizes[v.home])
+            v = v.next
+        }
+        sizemap.put("window ")
+        sizemap.put_hex(start)
+        sizemap.put(" ")
+        sizemap.put_hex(gen6502.overlay_end)
+        sizemap.put("\n")
+        for n in 1 to gen6502.overlay_max {
+            if gen6502.overlay_used(n) {
+                sizemap.place(map_ov_name("p8ov_strings_and_arrays_", n), n, start, start + map_ov_sizes[n] + 1)
+                sizemap.add("p8map_overlay_end", 17, n, start + map_ov_sizes[n])
+                sizemap.overlay_region(n, start, start + map_ov_sizes[n])
+            }
+        }
+        ; what they take of main memory: the ways in, the ways out and back, the code
+        ; they share; and the loader, where the program is started by one
+        long thunks = sizemap.value("p8ov_thunks_end") - sizemap.value("p8ov_thunks_start")
+        long stubs = sizemap.value("p8ov_stubs_end") - sizemap.value("p8ov_stubs_start")
+        long support = sizemap.value("p8ov_support_end") - sizemap.value("p8ov_support_start")
+        ; (names of where those begin and end: no entries of their own)
+        sizemap.drop("p8ov_thunks_start")
+        sizemap.drop("p8ov_thunks_end")
+        sizemap.drop("p8ov_stubs_start")
+        sizemap.drop("p8ov_stubs_end")
+        sizemap.drop("p8ov_support_start")
+        sizemap.drop("p8ov_support_end")
+        if thunks >= 0
+            sizemap.number("ways_in", thunks)
+        if stubs >= 0
+            sizemap.number("ways_out", stubs)
+        if support >= 0
+            sizemap.number("shared", support)
+        if not map_unfit and target.text("overlay_loader") != 0 and ov_loader_size > 0
+            sizemap.number("loader", ov_loader_size)
+    }
+
+    ; The assembler has refused the program: when -map was given, once more without the
+    ; limits (the program too long, an overlay too large), for the map of the program
+    ; as it would be.  What that run writes as the program is not one, and is removed.
+    ^^ubyte map_name = 0            ; the program that is being built
+    bool map_unfit = false
+
+    sub map_of_unfit() {
+        if not opt_map or map_name == 0 or map_unfit or not gen6502.map_labels
+            return
+        map_unfit = true
+        ^^buf.Buf again = buf.new(cmd.len + 64)
+        buf.add_str(again, "64tass -D p8map_nolimit:=1")
+        buf.add_bytes(again, cmd.data + 6, cmd.len - 7)
+        buf.add_str(again, " 2> \"")
+        buf.add_str(again, ov_output(map_name, ".p8map.err"))
+        buf.add_str(again, "\"")
+        buf.add_byte(again, 0)
+        ubyte status = io_platform.run_command(again.data)
+        io_platform.delete_file(ov_output(map_name, ".p8map.err"))
+        ; the file that the run wrote: what follows " --output "
+        str option = " --output "
+        long ol = buf.cstr_len(option)
+        long at = 0
+        while at + ol < cmd.len and not buf.bytes_equal(cmd.data + at, option, ol)
+            at++
+        if at + ol < cmd.len {
+            at += ol
+            ubyte stop = ' '
+            if cmd.data[at] == '"' {
+                stop = '"'
+                at++
+            }
+            ^^buf.Buf written = buf.new(1024)
+            while at < cmd.len and cmd.data[at] != stop and cmd.data[at] != 0 {
+                buf.add_byte(written, cmd.data[at])
+                at++
+            }
+            buf.add_byte(written, 0)
+            io_platform.delete_file(written.data)
+        }
+        if status != 0
+            return
+        map_6502(map_name)
+        out.err()
+        out.puts("note: -map: ")
+        out.puts(map_name)
+        out.puts(".p8map is the map of the program as it would be (it does not fit)")
+        out.nl()
+        out.std()
     }
 
     sub map_6809(^^ubyte name) {

@@ -455,7 +455,7 @@ Options p8p8 has that the reference compiler does not:
 | `-overlayinfo` | after a 6502 program is built: every block (and the larger subroutines of the ones that stay) with its bytes and whether it could go into an overlay, or why not |
 | `-meminfo` | after a 6502 or Z80 program is built: what it takes of main memory and of each overlay, and what is left (`-verbose` prints this too) |
 | `-floats auto\|hard\|soft` | on an 8086 machine (`dos`, `dosexe`): the float arithmetic with the 8087's instructions alone (`hard`), without them (`soft`), or both, with the program looking for an 8087 when it starts (`auto`, which the targets have without the option).  On a 68000 machine: `soft` is p8p8's float routines, which need no FPU (what `amiga500` and `atarist` have without the option), `hard` the FPU's instructions (what `amiga1200` and `qemu68k` have; on `amiga500` a program for a 68020 with an FPU, as upstream builds it; an error on `atarist`); no `auto` there yet.  An error on another target.  p8p8's own |
-| `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable.  `p8size` reads it (see below) |
+| `-map` | after a program is built by one of p8p8's code generators (6502 family, Z80, 6809, 68000, 8086): its map, `name.p8map`, with the address and the bytes of every block, subroutine and variable, also of what is in each overlay.  A 6502 program that does not fit gets its map too.  `p8size` reads it (see below) |
 | `-libpath` | print the library directory that is used |
 | `-target list` | print the targets that the library has, each with its processor, and stop.  p8p8's own |
 | `-report <dir>` | write a report of this run into the new directory `<dir>` (see below); `-reportnosource` leaves the program's sources out of it |
@@ -529,8 +529,21 @@ A subroutine's bytes are its code and what follows it up to the next one
 block: the startup code, the code generator's own routines and, for a Z80
 program that is linked with z88dk, that library's.  `p8size` also reads a
 64tass listing (`-asmlist`, `name.list`), which the reference compiler
-writes too; the names in it are less exact.  No map is written for a
-program with overlays.
+writes too; the names in it are less exact.
+
+A program with overlays has them in its map: each overlay with what is in it
+and how much of the window it leaves, and what the overlays take of main
+memory (the ways in, the ways out and back, the code they share, and the
+loader's file where there is one).  `p8size` reports the overlays first and
+then main memory; `--check` wants every overlay's entries to fill it.
+
+A 6502 program that does not fit, in main memory or in an overlay, gets its
+map all the same: the build fails as before, and `name.p8map` is the map of
+the program as it would be, so that what is too large can be found
+(`free -3616 bytes (TOO BIG)`).  The assembler is run a second time for it,
+without the limits, and what that run writes as the program is removed.  A
+program that goes beyond 64 KB, or an overlay beyond the end of memory, has
+no map: there the assembler has no addresses to give.
 
 "free" is the room up to where the target says the program must end
 (`memory_end` in its file).  A program that uses memory beyond that by

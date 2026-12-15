@@ -68,7 +68,7 @@ sizemap {
     ^^buf.Buf owner = 0             ; entries: the block of the routine before
 
     sub begin(long lines) {
-        cap = lines + 16
+        cap = lines + 300
         count = 0
         names = mem.alloc(cap * sizeof(pointer))
         lens = mem.alloc(cap * sizeof(long))
@@ -84,6 +84,12 @@ sizemap {
         data_from = -1
         data_to = -1
         sectioned = false
+        overlays = false
+        long clear
+        for clear in 0 to cap - 1 {
+            sects[clear] = 0
+            kinds[clear] = 0
+        }
         if o == 0 {
             o = buf.new(65536)
             blk = buf.new(256)
@@ -492,6 +498,8 @@ sizemap {
     }
 
     sub is_mark(^^ubyte name, long length) -> bool {
+        if is_name(name, length, "p8map_overlay_end") or starts(name, length, "p8ov_strings_and_arrays_")
+            return true
         return is_name(name, length, "prog8_program_end") or is_name(name, length, "p8map_vars_end")
             or is_name(name, length, "p8_bss_end") or is_name(name, length, "p8_stack_top")
             or is_name(name, length, "p8_upper_end") or is_name(name, length, "p8_upper_vars_end")
@@ -739,6 +747,56 @@ sizemap {
         buf.add_byte(o, '\n')
     }
 
+    ; ---- a program with overlays (the 6502 family) ----
+    ; The overlays are all at the same addresses, the window's: an overlay is a section
+    ; here, and the compiler says of each name which one it is in.
+    bool overlays = false
+
+    ; The symbols of this name and of what is inside it (the name with dots, the
+    ; symbols with the assembler's separator) are in overlay n, when they are in the
+    ; part of the window that this overlay fills.
+    sub place(^^ubyte name, ubyte n, long from, long upto) {
+        overlays = true
+        long length = buf.cstr_len(name)
+        long k
+        for k in 0 to count - 1 {
+            if lens[k] >= length and addrs[k] >= from and addrs[k] < upto {
+                ^^ubyte other = names[k] as ^^ubyte
+                if lens[k] == length or other[length] == separator or other[length] == '.' {
+                    bool same = true
+                    long j = 0
+                    while j < length {
+                        if other[j] != name[j] and not (other[j] == separator and name[j] == '.') {
+                            same = false
+                            break
+                        }
+                        j++
+                    }
+                    if same
+                        sects[k] = n
+                }
+            }
+        }
+    }
+
+    ; a name that is a number and no place (the size of an overlay)
+    sub drop(^^ubyte name) {
+        long at = find_bytes(name, buf.cstr_len(name))
+        if at >= 0
+            kinds[at] = 100
+    }
+
+    ; "overlay 2 a000 a058": where overlay n is and ends
+    sub overlay_region(ubyte n, long from, long upto) {
+        put("overlay ")
+        buf.add_long(o, n)
+        buf.add_byte(o, ' ')
+        put_hex(from)
+        buf.add_byte(o, ' ')
+        put_hex(upto)
+        buf.add_byte(o, '\n')
+    }
+
     sub before(long a, long b) -> bool {
         if sects[a] != sects[b]
             return sects[a] < sects[b]
@@ -813,6 +871,12 @@ sizemap {
                     bytes = sect_end[sects[at] & 15] - addrs[at]
                 if bytes > 0 {
                     void classify(at)
+                    if overlays and sects[at] != 0 {
+                        ; "in 2 code a000 21 texts show"
+                        put("in ")
+                        buf.add_long(o, sects[at])
+                        buf.add_byte(o, ' ')
+                    }
                     when kinds[at] {
                         K_VAR -> line("var", addrs[at], bytes)
                         K_DATA -> line("data", addrs[at], bytes)

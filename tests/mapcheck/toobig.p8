@@ -1,0 +1,290 @@
+; An overlay that is too large for the C64's window, and a program that is too long for
+; an unexpanded VIC-20 (with -nooverlays): make mapcheck wants the map of each as it
+; would be, which -map writes although the build fails.
+
+%import textio
+%zeropage basicsafe
+
+main {
+    sub start() {
+        txt.print_uw(big.sum())
+        txt.print_uw(more.sum())
+    }
+}
+
+big {
+    %overlay 1
+    sub sum() -> uword {
+        uword r = cx16.r0
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        r = r * 9 + cx16.r6
+        r = r * 3 + cx16.r7
+        r = r * 4 + cx16.r0
+        r = r * 5 + cx16.r1
+        r = r * 6 + cx16.r2
+        r = r * 7 + cx16.r3
+        r = r * 8 + cx16.r4
+        r = r * 9 + cx16.r5
+        r = r * 3 + cx16.r6
+        r = r * 4 + cx16.r7
+        r = r * 5 + cx16.r0
+        r = r * 6 + cx16.r1
+        r = r * 7 + cx16.r2
+        r = r * 8 + cx16.r3
+        r = r * 9 + cx16.r4
+        r = r * 3 + cx16.r5
+        r = r * 4 + cx16.r6
+        r = r * 5 + cx16.r7
+        r = r * 6 + cx16.r0
+        r = r * 7 + cx16.r1
+        r = r * 8 + cx16.r2
+        r = r * 9 + cx16.r3
+        r = r * 3 + cx16.r4
+        r = r * 4 + cx16.r5
+        r = r * 5 + cx16.r6
+        r = r * 6 + cx16.r7
+        r = r * 7 + cx16.r0
+        r = r * 8 + cx16.r1
+        r = r * 9 + cx16.r2
+        r = r * 3 + cx16.r3
+        r = r * 4 + cx16.r4
+        r = r * 5 + cx16.r5
+        r = r * 6 + cx16.r6
+        r = r * 7 + cx16.r7
+        r = r * 8 + cx16.r0
+        r = r * 9 + cx16.r1
+        r = r * 3 + cx16.r2
+        r = r * 4 + cx16.r3
+        r = r * 5 + cx16.r4
+        r = r * 6 + cx16.r5
+        r = r * 7 + cx16.r6
+        r = r * 8 + cx16.r7
+        r = r * 9 + cx16.r0
+        r = r * 3 + cx16.r1
+        r = r * 4 + cx16.r2
+        r = r * 5 + cx16.r3
+        r = r * 6 + cx16.r4
+        r = r * 7 + cx16.r5
+        r = r * 8 + cx16.r6
+        r = r * 9 + cx16.r7
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        r = r * 9 + cx16.r6
+        r = r * 3 + cx16.r7
+        r = r * 4 + cx16.r0
+        r = r * 5 + cx16.r1
+        r = r * 6 + cx16.r2
+        r = r * 7 + cx16.r3
+        r = r * 8 + cx16.r4
+        r = r * 9 + cx16.r5
+        r = r * 3 + cx16.r6
+        r = r * 4 + cx16.r7
+        r = r * 5 + cx16.r0
+        r = r * 6 + cx16.r1
+        r = r * 7 + cx16.r2
+        r = r * 8 + cx16.r3
+        r = r * 9 + cx16.r4
+        r = r * 3 + cx16.r5
+        r = r * 4 + cx16.r6
+        r = r * 5 + cx16.r7
+        r = r * 6 + cx16.r0
+        r = r * 7 + cx16.r1
+        r = r * 8 + cx16.r2
+        r = r * 9 + cx16.r3
+        r = r * 3 + cx16.r4
+        r = r * 4 + cx16.r5
+        r = r * 5 + cx16.r6
+        r = r * 6 + cx16.r7
+        r = r * 7 + cx16.r0
+        r = r * 8 + cx16.r1
+        r = r * 9 + cx16.r2
+        r = r * 3 + cx16.r3
+        r = r * 4 + cx16.r4
+        r = r * 5 + cx16.r5
+        r = r * 6 + cx16.r6
+        r = r * 7 + cx16.r7
+        r = r * 8 + cx16.r0
+        r = r * 9 + cx16.r1
+        r = r * 3 + cx16.r2
+        r = r * 4 + cx16.r3
+        r = r * 5 + cx16.r4
+        r = r * 6 + cx16.r5
+        r = r * 7 + cx16.r6
+        r = r * 8 + cx16.r7
+        r = r * 9 + cx16.r0
+        r = r * 3 + cx16.r1
+        r = r * 4 + cx16.r2
+        r = r * 5 + cx16.r3
+        r = r * 6 + cx16.r4
+        r = r * 7 + cx16.r5
+        r = r * 8 + cx16.r6
+        r = r * 9 + cx16.r7
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        r = r * 9 + cx16.r6
+        r = r * 3 + cx16.r7
+        r = r * 4 + cx16.r0
+        r = r * 5 + cx16.r1
+        r = r * 6 + cx16.r2
+        r = r * 7 + cx16.r3
+        r = r * 8 + cx16.r4
+        r = r * 9 + cx16.r5
+        r = r * 3 + cx16.r6
+        r = r * 4 + cx16.r7
+        r = r * 5 + cx16.r0
+        r = r * 6 + cx16.r1
+        r = r * 7 + cx16.r2
+        r = r * 8 + cx16.r3
+        r = r * 9 + cx16.r4
+        r = r * 3 + cx16.r5
+        r = r * 4 + cx16.r6
+        r = r * 5 + cx16.r7
+        r = r * 6 + cx16.r0
+        r = r * 7 + cx16.r1
+        r = r * 8 + cx16.r2
+        r = r * 9 + cx16.r3
+        r = r * 3 + cx16.r4
+        r = r * 4 + cx16.r5
+        r = r * 5 + cx16.r6
+        r = r * 6 + cx16.r7
+        r = r * 7 + cx16.r0
+        r = r * 8 + cx16.r1
+        r = r * 9 + cx16.r2
+        r = r * 3 + cx16.r3
+        r = r * 4 + cx16.r4
+        r = r * 5 + cx16.r5
+        r = r * 6 + cx16.r6
+        r = r * 7 + cx16.r7
+        r = r * 8 + cx16.r0
+        r = r * 9 + cx16.r1
+        r = r * 3 + cx16.r2
+        r = r * 4 + cx16.r3
+        r = r * 5 + cx16.r4
+        r = r * 6 + cx16.r5
+        r = r * 7 + cx16.r6
+        r = r * 8 + cx16.r7
+        r = r * 9 + cx16.r0
+        r = r * 3 + cx16.r1
+        r = r * 4 + cx16.r2
+        r = r * 5 + cx16.r3
+        r = r * 6 + cx16.r4
+        r = r * 7 + cx16.r5
+        r = r * 8 + cx16.r6
+        r = r * 9 + cx16.r7
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        r = r * 9 + cx16.r6
+        r = r * 3 + cx16.r7
+        r = r * 4 + cx16.r0
+        r = r * 5 + cx16.r1
+        r = r * 6 + cx16.r2
+        r = r * 7 + cx16.r3
+        r = r * 8 + cx16.r4
+        r = r * 9 + cx16.r5
+        r = r * 3 + cx16.r6
+        r = r * 4 + cx16.r7
+        r = r * 5 + cx16.r0
+        r = r * 6 + cx16.r1
+        r = r * 7 + cx16.r2
+        r = r * 8 + cx16.r3
+        r = r * 9 + cx16.r4
+        r = r * 3 + cx16.r5
+        r = r * 4 + cx16.r6
+        r = r * 5 + cx16.r7
+        r = r * 6 + cx16.r0
+        r = r * 7 + cx16.r1
+        r = r * 8 + cx16.r2
+        r = r * 9 + cx16.r3
+        r = r * 3 + cx16.r4
+        r = r * 4 + cx16.r5
+        r = r * 5 + cx16.r6
+        r = r * 6 + cx16.r7
+        r = r * 7 + cx16.r0
+        r = r * 8 + cx16.r1
+        r = r * 9 + cx16.r2
+        r = r * 3 + cx16.r3
+        r = r * 4 + cx16.r4
+        r = r * 5 + cx16.r5
+        r = r * 6 + cx16.r6
+        r = r * 7 + cx16.r7
+        r = r * 8 + cx16.r0
+        r = r * 9 + cx16.r1
+        r = r * 3 + cx16.r2
+        r = r * 4 + cx16.r3
+        r = r * 5 + cx16.r4
+        r = r * 6 + cx16.r5
+        r = r * 7 + cx16.r6
+        r = r * 8 + cx16.r7
+        r = r * 9 + cx16.r0
+        r = r * 3 + cx16.r1
+        r = r * 4 + cx16.r2
+        r = r * 5 + cx16.r3
+        r = r * 6 + cx16.r4
+        r = r * 7 + cx16.r5
+        r = r * 8 + cx16.r6
+        r = r * 9 + cx16.r7
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        return r
+    }
+}
+
+more {
+    %overlay 2
+    sub sum() -> uword {
+        uword r = cx16.r0
+        r = r * 3 + cx16.r0
+        r = r * 4 + cx16.r1
+        r = r * 5 + cx16.r2
+        r = r * 6 + cx16.r3
+        r = r * 7 + cx16.r4
+        r = r * 8 + cx16.r5
+        r = r * 9 + cx16.r6
+        r = r * 3 + cx16.r7
+        r = r * 4 + cx16.r0
+        r = r * 5 + cx16.r1
+        r = r * 6 + cx16.r2
+        r = r * 7 + cx16.r3
+        r = r * 8 + cx16.r4
+        r = r * 9 + cx16.r5
+        r = r * 3 + cx16.r6
+        r = r * 4 + cx16.r7
+        r = r * 5 + cx16.r0
+        r = r * 6 + cx16.r1
+        r = r * 7 + cx16.r2
+        r = r * 8 + cx16.r3
+        r = r * 9 + cx16.r4
+        r = r * 3 + cx16.r5
+        r = r * 4 + cx16.r6
+        r = r * 5 + cx16.r7
+        r = r * 6 + cx16.r0
+        r = r * 7 + cx16.r1
+        r = r * 8 + cx16.r2
+        r = r * 9 + cx16.r3
+        r = r * 3 + cx16.r4
+        r = r * 4 + cx16.r5
+        return r
+    }
+}
+

@@ -57,7 +57,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make unstable` | 64tass's "can't calculate stable value": with a stand-in assembler that says it once for a branch, p8c must write that branch out long and build the program |
 | `make fmtcheck` | `p8fmt` against its samples (`tests/p8fmt`) and on every Prog8 source here: `p8c` must parse what it writes to the same tree as the original |
 | `make depcheck` | `-depfile`: a program built by a Makefile that includes the rule, and what make does after each kind of file was touched |
-| `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte |
+| `make mapcheck` | the maps of `-map` for every CPU: `p8size --check` says of each whether its entries fill the program to the byte.  Programs with overlays (C64, X16, MEGA65, GameTank): every overlay's entries fill it.  Programs that do not fit (too long for a VIC-20, an overlay too large for the C64's window): the build fails and the map is there |
 | `make z80bench` | the time and size of a benchmark for CP/M, against `prog8c-llvm`'s build |
 | `make irroundtrip` | a program built from the IR file that `p8c -ir` wrote is the same bytes as from its source |
 | `tools/benchmega65.sh` | loops of long, word and byte arithmetic on the MEGA65 as 6502 code and as 45GS02 code |

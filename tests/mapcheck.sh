@@ -4,6 +4,8 @@
 # each map whether its entries fill the program's regions to the byte (the code and
 # data, the variables) with nothing of the wrong kind in them.  Then what must be in
 # a map is looked for: the main block's subroutine, and its array with its 100 bytes.
+# Programs with overlays: each overlay's entries must fill it.  Programs that do not
+# fit: the build fails and the map is written all the same.
 # A target whose assembler is not installed is left out.
 #
 # Usage: tests/mapcheck.sh <p8c>      (needs python3; 64tass, lwasm, z88dk, vasm, nasm)
@@ -39,7 +41,41 @@ one() {
             echo "$name: main.start, main.start.inner, main.table (100 bytes) or the module of main is not in the map"
             bad=$((bad + 1)); return
         fi ;;
+    overlay/*)
+        # a program with overlays: every overlay's place, and what is in it
+        if ! grep -q '^window [0-9a-f]* [0-9a-f]*$' "$map" || ! grep -q '^overlay [0-9]* [0-9a-f]* [0-9a-f]*$' "$map" ||
+           ! grep -q '^in [0-9]* code [0-9a-f]* [0-9]* ' "$map" || ! grep -q '^ways_in [0-9]*$' "$map"; then
+            echo "$name: the window, an overlay, what is in it or the ways in are not in the map"
+            bad=$((bad + 1)); return
+        fi ;;
     esac
+    good=$((good + 1))
+}
+
+# unfit <name> <what the report must say> <program> <p8c options...>: a program that
+# does not fit.  The build fails, and the map of the program as it would be is there.
+unfit() {
+    name=$1; wanted=$2; source=$3; shift 3
+    if ! command -v 64tass > /dev/null 2>&1; then
+        skipped=$((skipped + 1)); return
+    fi
+    mkdir "$work/$name"
+    base=$work/$name/$(basename "$source" .p8)
+    if "$p8c" -lib "$lib" "$@" -map -out "$work/$name" "$here/$source" > "$work/$name/log" 2>&1; then
+        echo "$name: built, and it was not to fit"; bad=$((bad + 1)); return
+    fi
+    if [ ! -f "$base.p8map" ]; then
+        echo "$name: no map of the program that does not fit"; bad=$((bad + 1)); return
+    fi
+    if [ -f "$base.prg" ]; then
+        echo "$name: a program file is left of the build that failed"; bad=$((bad + 1)); return
+    fi
+    if ! $size "$base.p8map" --check --map > "$work/$name/out" 2> "$work/$name/err"; then
+        echo "$name: $(sed "s|$work/||" "$work/$name/err" | head -3)"; bad=$((bad + 1)); return
+    fi
+    if ! grep -q "$wanted" "$work/$name/out"; then
+        echo "$name: the report does not say: $wanted"; bad=$((bad + 1)); return
+    fi
     good=$((good + 1))
 }
 
@@ -64,6 +100,13 @@ one dos nasm mapcheck/sizes.p8 -target dos
 one dosexe nasm mapcheck/sizes.p8 -target dosexe
 one dos-floats nasm mapcheck/withfloats.p8 -target dos
 one dosexe-floats nasm mapcheck/withfloats.p8 -target dosexe -floats soft
+one c64-overlays 64tass overlay/data.p8 -target c64
+one cx16-overlays 64tass overlay/data.p8 -target cx16
+one mega65-overlays 64tass overlay/data.p8 -target mega65
+one mega65-overlays-listed 64tass overlay/libsub.p8 -target mega65
+one gametank-overlays 64tass overlay/cartridge.p8 -target gametank
+unfit vic20-too-long 'free -[0-9]* bytes   (TOO BIG)' mapcheck/toobig.p8 -target vic20 -nooverlays
+unfit c64-overlay-too-large 'overlay 1 .*(TOO BIG)' mapcheck/toobig.p8 -target c64
 
 # the tool's other reports must at least run, and a comparison of a map with itself
 # has nothing to say
