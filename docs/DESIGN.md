@@ -694,7 +694,11 @@ a variable *is* that variable until something stores there (`qacc`, the
 `qalias` tables; the tables of where a register is named are the 65816
 runs'), so that `c = a + b` is `ldq a / clc / adq b / stq c`.  Before any
 other instruction `q_flush` puts every value where the 6502's code looks for
-it.  There is no immediate form: a constant operand is four
+it, which for a long that is a variable means a copy of all of it (`ldq` /
+`stq`) to its cell.  A byte or a word out of such a long (`msw`, `lsw`,
+`msb`, `lsb`) is not worth that copy: `quad_instruction` reads those bytes
+from the variable where it is, as the 6502's code does (a routine of the
+library that takes a size apart went from 131 bytes to 55).  There is no immediate form: a constant operand is four
 bytes of data (`p8_qconst_N`).  A signed comparison is a subtraction whose
 sign the overflow flag turns round; the top byte is in Z, so `tza` first.
 

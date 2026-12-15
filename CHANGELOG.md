@@ -11,6 +11,17 @@
   longer copies it to the scratch pointer first: 8 bytes less.  A game for
   the X16 that parses text with such calls is 27,401 bytes for 27,719.
 
+- MEGA65: `xmem` takes less of main memory.  Its copying to and from the
+  attic RAM is one routine in assembly that gives the DMA controller its
+  orders (it was Prog8 on top of `farmem`, with long arithmetic for every
+  piece): 587 bytes where it was 2,286.  A program that reserves a region
+  and copies to and from it is 2,862 bytes for 4,651; the same program for
+  the C64 with an REU is 2,884.  `xdev.bytes` (a long) is `xdev.banks` (the
+  size in 64 KB).
+- 45GS02: a byte or a word out of a long variable (`msw(size)`,
+  `lsb(lsw(size))`) is read where the variable is; the whole long was
+  copied to a temporary first.
+
 - MEGA65: `mega65_fb` keeps its cells at `$1a000` and `$1a800` in bank 1
   (they were at `$12000` and `$12800`), which leaves `$12000-$19fff` in one
   piece: room for a network stack mapped in at `$12000`.  A program that

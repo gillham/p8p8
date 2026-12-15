@@ -169,14 +169,14 @@ x16 containers
 x16 pages
 x16 withoverlays
 # the MEGA65: the same on its attic RAM, in xmega65
-for program in xregions containers pages; do
+for program in xregions containers pages cross; do
     mkdir -p "$work/m65"
     "$p8c" -lib "$lib" -target mega65 -out "$work/m65" tests/reu/$program.p8 || exit 1
     echo "-- $program, mega65"
     (cd "$work/m65" && rm -f screen.txt && timeout 90 xmega65 -headless -sleepless -besure -prg $program.prg -prgexit \
         -dumpscreen screen.txt > run.log 2>&1 < /dev/null)
     sed -n '/ RUN:/,$p' "$work/m65/screen.txt" | sed 's/{\$A0}//g' | sed 's/ *$//' \
-        | grep -E '^(XMEM|SCRATCH|KEPT|NEXT|TOO MUCH|THE ATTIC|RELEASED|STREAM|RECTS|PAGES|DONE)'
+        | grep -E '^(XMEM|SCRATCH|KEPT|NEXT|TOO MUCH|THE ATTIC|RELEASED|STREAM|RECTS|PAGES|CROSS|DONE)'
 done
 # the C128 without an REU: its second 64 KB, RAM bank 1
 mkdir -p "$work/bank1"

@@ -7452,6 +7452,34 @@ gen6502 {
                 q_result(i.r1)
                 return true
             }
+            ir.OP_LSIGB, ir.OP_LSIGW, ir.OP_MSIGB, ir.OP_MSIGW -> {
+                ; a byte or a word out of a long that is a variable for now: read where
+                ; it is (and not from a cell that the whole long is first copied to)
+                if q_alias(i.r2) == 0 or i.r1 == i.r2
+                    return false
+                q_spill(0)
+                qacc = 0
+                qacc_stored = true
+                qmirror = 0
+                qflags = false
+                ubyte part_at = 0
+                ubyte part_size = 1
+                when i.op {
+                    ir.OP_LSIGW -> part_size = 2
+                    ir.OP_MSIGB -> part_at = 3
+                    ir.OP_MSIGW -> {
+                        part_at = 2
+                        part_size = 2
+                    }
+                    else -> { }
+                }
+                ubyte pk
+                for pk in 0 to part_size - 1 {
+                    q_byte("lda", i.r2, part_at + pk)
+                    sta_reg(i.r1, pk)
+                }
+                return true
+            }
             ir.OP_CMP, ir.OP_CMPI -> {
                 ; the flags for the branch that follows: all of them are those of the
                 ; whole 32 bits
