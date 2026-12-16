@@ -138,6 +138,13 @@
 
 ### Fixed
 
+- Picocomputer 6502, `rp6502_net`: `listen()` failed on the machine (the
+  firmware takes the port as `AT\L6502`, not the manual's `AT\L=6502`);
+  a caller that sent at once could lose its first bytes, so a listening
+  connection now has the modem answer by itself; and the other side's
+  closing is a read of exactly the modem's 14 bytes, no longer any data
+  that ends with them.
+
 - The compiler crashed ("while generating the IR") on a block variable
   whose first value needs a decision when the program starts: an `if`
   expression that is not a constant as a whole (`if SWITCH memory(...)
