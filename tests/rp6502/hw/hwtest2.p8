@@ -286,7 +286,7 @@ main {
         say(" kind and pad $")
         say(conv.str_ubhex(rp6502_input.pad_dpad))
         say("\n")
-        txt.print("press its A button (or the one in that place)\n")
+        txt.print("press the lower one of its four buttons (A on an Xbox pad, B on a SNES one)\n")
         frames = 0
         ubyte b0 = 0
         ubyte b1 = 0
@@ -303,7 +303,7 @@ main {
         say(conv.str_ubhex(b1))
         say("\n")
         check("a button was seen", b0 != 0 or b1 != 0)
-        check("and it was A", b0 == rp6502_input.BTN0_A)
+        check("and it was the lower one (BTN0_A)", b0 == rp6502_input.BTN0_A)
         txt.print("let go, then push the direction pad or the left stick to the left\n")
         frames = 0
         bool left = false
