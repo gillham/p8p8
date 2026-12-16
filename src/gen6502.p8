@@ -6353,8 +6353,18 @@ gen6502 {
     long[FAR_NAMES] far_addresses
     ubyte far_count = 0
 
+    ; A machine whose far memory is behind a portal (the Picocomputer 6502's XRAM): a
+    ; register that reads and writes the byte at the address in the two registers two
+    ; bytes above it, with a step in the one between that is added to the address
+    ; after each access.  The target file's far_portal is that register.  Only the low
+    ; 16 bits of a far address count there: the memory is 64 KB of its own.
+    long far_portal = -1
+
     sub far_prepare() {
         far_count = 0
+        far_portal = -1
+        if target.loaded
+            far_portal = target.number("far_portal", -1)
         if types.far_bits == 0
             return
         if far_names == 0
@@ -6444,6 +6454,8 @@ gen6502 {
         ubyte bytes = 3
         if c45
             bytes = 4
+        if far_portal >= 0
+            bytes = 2
         ubyte k
         if indexed
             index_to_y(i)           ; (the index times the element size, as for an array nearby)
@@ -6478,6 +6490,36 @@ gen6502 {
             ins(mnemonic, strtab.intern_cstr(nb.data))
             return
         }
+        if far_portal >= 0 {
+            ; The portal's address from the pointer, by way of Y (A may hold what is
+            ; stored, and the carry what an addition goes on with).  For a byte further
+            ; on, the portal's own step: a read at the first byte moves it there.
+            far_line("ldy  P8ZP_SCRATCH_W1")
+            put("    sty  ")
+            puthex(far_portal + 2)
+            nl()
+            far_line("ldy  P8ZP_SCRATCH_W1+1")
+            put("    sty  ")
+            puthex(far_portal + 3)
+            nl()
+            if k != 0 {
+                put("    ldy  #")
+                putn(k)
+                nl()
+                put("    sty  ")
+                puthex(far_portal + 1)
+                nl()
+                put("    ldy  ")
+                puthex(far_portal)
+                nl()
+            }
+            put("    ")
+            put(mnemonic)
+            put("  ")
+            puthex(far_portal)
+            nl()
+            return
+        }
         if c45 {
             put("    ldz  #")
             putn(k)
@@ -6505,6 +6547,8 @@ gen6502 {
             bytes = 4
             q_flush()
         }
+        if far_portal >= 0
+            bytes = 2
         ubyte k
         for k in 0 to bytes - 1 {
             lda_reg(i.r2, k)
@@ -6563,7 +6607,7 @@ gen6502 {
         ^^ubyte saved_sym = i.sym
         if c45
             q_flush()               ; (nothing in the 32-bit register across this)
-        far_long = not c45
+        far_long = not c45 and far_portal < 0
         if far_long and (i.op == ir.OP_LOADM or i.op == ir.OP_LOADX) and i.type != ir.T_FLOAT {
             ; a plain load: from far memory into the register
             far_pointer(address, i, indexed)

@@ -2287,6 +2287,18 @@ stay.  The rest of the line is the reason.  Assembly that keeps variables
 in its own code is a reason only where an overlay is copied in afresh or is
 ROM.
 
+**Far memory behind a portal** (the Picocomputer 6502).  The 65816 names a
+far address in the instruction and the 45GS02 has pointers of 32 bits;
+this machine's 65C02 has neither, and its far memory (XRAM) is behind a
+register of the RIA.  `far_pointer` leaves the address's low 16 bits in the
+scratch pointer as for the others, and `far_byte` writes, for byte k, the
+portal's address from there by way of Y (A may hold what is stored, the
+carry what an addition goes on with), for k above 0 the portal's step and
+one read that moves it there, and the instruction on the portal's register
+(`far_portal` in the target file).  Thirteen bytes for a byte, more for the
+later bytes of a word: correct wherever a far operand is, and meant for
+variables and registers of devices, not for blocks.
+
 **A program that does not fit.**  The assembler refuses it (`.cerror`: the
 program too long, an overlay too large) and writes nothing, its labels
 neither.  With `-map` the generator puts those checks under a switch

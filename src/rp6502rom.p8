@@ -58,7 +58,10 @@ rp6502rom {
             long piece = count - done
             if piece > CHUNK
                 piece = CHUNK
-            hex(b, address + done, 4)
+            if address + done > $ffff
+                hex(b, address + done, 5)       ; (XRAM)
+            else
+                hex(b, address + done, 4)
             buf.add_byte(b, ' ')
             hex(b, piece, 3)
             buf.add_byte(b, ' ')
@@ -69,10 +72,44 @@ rp6502rom {
         }
     }
 
+    ; What goes into the ROM beside the program (-asset): a file at an address, which
+    ; the machine loads before the program starts (into XRAM from $10000, or into the
+    ; program's own memory), or a file under a name, which the program opens as
+    ; "ROM:name".
+    const ubyte EXTRAS = 64
+    pointer[EXTRAS] extra_name          ; 0: it has an address
+    long[EXTRAS] extra_address
+    pointer[EXTRAS] extra_data
+    long[EXTRAS] extra_size
+    ubyte extras = 0
+
+    sub add(^^ubyte name, long address, ^^ubyte data, long size) -> bool {
+        if extras == EXTRAS
+            return false
+        extra_name[extras] = name
+        extra_address[extras] = address
+        extra_data[extras] = data
+        extra_size[extras] = size
+        extras++
+        return true
+    }
+
     ; The whole file: the program's bytes at load, started at start.
     sub make(^^ubyte program, long size, long load, long start) -> ^^buf.Buf {
-        ^^buf.Buf group = buf.new(size + size / 32 + 256)
+        long room = size + size / 32 + 256
+        ubyte k
+        if extras != 0 {
+            for k in 0 to extras - 1
+                room += extra_size[k] + extra_size[k] / 32 + 300
+        }
+        ^^buf.Buf group = buf.new(room)
         chunks(group, load, program, size)
+        if extras != 0 {
+            for k in 0 to extras - 1 {
+                if extra_name[k] == 0
+                    chunks(group, extra_address[k], extra_data[k], extra_size[k])
+            }
+        }
         ubyte[2] vector
         vector[0] = (start & 255) as ubyte
         vector[1] = ((start >> 8) & 255) as ubyte
@@ -86,6 +123,21 @@ rp6502rom {
         hex(file, crc32(group.data, group.len), 8)
         line_end(file)
         buf.add_bytes(file, group.data, group.len)
+        if extras != 0 {
+            for k in 0 to extras - 1 {
+                if extra_name[k] != 0 {
+                    buf.reserve(file, extra_size[k] + 300)
+                    buf.add_str(file, "#>")
+                    hex(file, extra_size[k], 8)
+                    buf.add_byte(file, ' ')
+                    hex(file, crc32(extra_data[k], extra_size[k]), 8)
+                    buf.add_byte(file, ' ')
+                    buf.add_str(file, extra_name[k])
+                    line_end(file)
+                    buf.add_bytes(file, extra_data[k], extra_size[k])
+                }
+            }
+        }
         return file
     }
 }

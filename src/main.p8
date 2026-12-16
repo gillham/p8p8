@@ -197,6 +197,7 @@ main {
             or strings.compare(arg, "-varshigh") == 0 or strings.compare(arg, "-varsaddress") == 0
             or strings.compare(arg, "-floats") == 0
             or strings.compare(arg, "-ovname") == 0 or strings.compare(arg, "-ovpath") == 0
+            or strings.compare(arg, "-asset") == 0
             or strings.compare(arg, "-depfile") == 0
             or strings.compare(arg, "-out") == 0 or strings.compare(arg, "-o") == 0
             or strings.compare(arg, "-output") == 0 or strings.compare(arg, "-report") == 0
@@ -504,6 +505,17 @@ main {
                 gen6502.overlays_off = true
             else if strings.compare(arg, "-ovnofallback") == 0
                 gen6502.ov_root = false
+            else if strings.compare(arg, "-asset") == 0 and value != 0 {
+                if asset_count == len(asset_specs) {
+                    out.err()
+                    out.puts("-asset: no more than 64 of them")
+                    out.nl()
+                    out.exit(1)
+                }
+                asset_specs[asset_count] = value
+                asset_count++
+                i++
+            }
             else if strings.compare(arg, "-ovname") == 0 and value != 0 {
                 if value[0] == 0 or strings.contains(value, '/') or strings.contains(value, ':') {
                     out.err()
@@ -1001,6 +1013,8 @@ main {
         out.nl()
         out.puts("  -ovnofallback  the file with a program's overlays is looked for in the current directory only: not in the root, and the Commander X16's loader does not ask")
         out.nl()
+        out.puts("  -asset X=FILE  (p8p8; a Picocomputer 6502 ROM) a file in the ROM: X a name, which the program opens as ROM:X, or an address, where the machine loads it ($10000 on: XRAM)")
+        out.nl()
         out.puts("  -ovname FILE   the name of the file with a program's overlays, in place of name.non (written beside the program, and asked for by it)")
         out.nl()
         out.puts("  -ovpath DIR    Commander X16: a directory on the machine where the program's file is looked for when it is not in the current one; then the root, then the user is asked (may be given more than once)")
@@ -1477,6 +1491,9 @@ main {
                 cpuname = target.text("cpu")
             if cpuname != 0 and (strings.compare(cpuname, "65816") == 0 or strings.compare(cpuname, "45gs02") == 0
                     or strings.compare(cpuname, "65c816") == 0 or strings.compare(cpuname, "w65c816") == 0)
+                types.far_bits = target.number("far_address_bits", 0) as ubyte
+            ; (or for any CPU, where the memory is behind a portal of the machine's)
+            if target.text("far_portal") != 0
                 types.far_bits = target.number("far_address_bits", 0) as ubyte
         }
         encoding.set_target(importer.family)
@@ -3516,10 +3533,62 @@ main {
     ; (the same for the file of a program without overlays, which the assembler wrote)
     ; The Picocomputer 6502: the ROM file that the machine loads, made of the program as
     ; the assembler wrote it (rp6502rom.p8).  The program starts where it is loaded.
+    pointer[64] asset_specs             ; -asset: "name=file" or "address=file"
+    ubyte asset_count = 0
+
+    sub asset_error(^^ubyte spec, str what) {
+        out.err()
+        out.puts("-asset ")
+        out.puts(spec)
+        out.puts(": ")
+        out.puts(what)
+        out.nl()
+        out.exit(1)
+    }
+
+    sub rp6502_assets() {
+        ubyte k = 0
+        while k < asset_count {
+            ^^ubyte spec = asset_specs[k]
+            long eq = 0
+            while spec[eq] != 0 and spec[eq] != '='
+                eq++
+            if spec[eq] == 0 or eq == 0 or spec[eq + 1] == 0
+                asset_error(spec, "a name or an address, =, and a file")
+            ^^ubyte file = spec + eq + 1
+            long size = io_platform.file_size(file)
+            if size < 0
+                asset_error(spec, "cannot read the file")
+            if size == 0
+                asset_error(spec, "the file is empty")
+            ^^ubyte data = mem.alloc(size + 1)
+            void io_platform.read_file(file, data, size)
+            ^^ubyte key = mem.alloc(eq + 1)
+            mem.copy(spec, key, eq)
+            key[eq] = 0
+            ^^ubyte named = key
+            long address = 0
+            if (key[0] >= '0' and key[0] <= '9') or key[0] == '$' {
+                bool ok
+                ok, address = target.parse_number(key)
+                if not ok
+                    asset_error(spec, "the address is not a number")
+                ; the program's memory, or XRAM: a piece stays inside its 64 KB
+                if address < 0 or address + size > $20000 or (address < $10000 and address + size > $ff00)
+                    asset_error(spec, "it does not fit there: $0000-$FEFF is the program's memory, $10000-$1FFFF XRAM")
+                named = 0
+            }
+            if not rp6502rom.add(named, address, data, size)
+                asset_error(spec, "too many")
+            k++
+        }
+    }
+
     sub rp6502_rom(^^ubyte name, ^^ubyte built) -> ^^ubyte {
         ^^ubyte data
         long size
         data, size = ov_read(ov_output(name, built))
+        rp6502_assets()
         long skip = 2
         if strings.compare(gen6502.output_type, "RAW") == 0
             skip = 0
@@ -4447,6 +4516,12 @@ main {
                 buf.add_byte(cmd, ' ')
                 buf.add_str(cmd, host_link)
             }
+        }
+        if asset_count != 0 and not target.format("rp6502") {
+            out.err()
+            out.puts("-asset: only a Picocomputer 6502's ROM file has files in it (-target rp6502)")
+            out.nl()
+            out.exit(1)
         }
         run_cmd("building the program")
         built_ext = extension

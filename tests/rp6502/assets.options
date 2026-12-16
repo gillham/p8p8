@@ -1,0 +1,1 @@
+-asset greeting=tests/rp6502/assets/greeting.txt -asset $10100=tests/rp6502/assets/xram.bin -asset $e000=tests/rp6502/assets/main.bin

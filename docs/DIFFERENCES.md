@@ -304,7 +304,9 @@ same (the tests read the screen afterwards).
 ## Far memory
 
 On a machine with memory beyond 64 KB and a CPU that reaches it (the MEGA65;
-the C64 with a SuperCPU and `-cpu 65816`; the SNES), a long constant is an address:
+the C64 with a SuperCPU and `-cpu 65816`; the SNES), or a machine that has
+such memory behind a register of its own (the Picocomputer 6502's XRAM, at
+`$10000-$1FFFF`), a long constant is an address:
 `&ubyte ATTIC = $8000000`, `ATTIC[i]`, `@($40000)`, `peek($40000)`,
 `pokew($40000, w)`.  Upstream has no such targets and refuses an address of
 more than 16 bits; so does p8p8 everywhere else.  A long variable or
@@ -314,7 +316,12 @@ everywhere: there is no typed pointer to far memory, a far address does not
 go into a word, and a far array cannot be passed to a subroutine or
 searched with `in`.
 
-The library module `farmem` (for those two machines) copies and fills
+On the Picocomputer the generated code sets the RIA's portal 0 for every
+byte, which is correct anywhere but not fast: for blocks there is
+`rp6502_xram` (read, write, fill), and an interrupt routine that uses
+portal 0 has to put it back.
+
+The library module `farmem` (for the MEGA65 and the 65816) copies and fills
 there: `farmem.copy(source, target, count)` and
 `farmem.fill(target, count, value)`, the addresses longs, with the
 MEGA65's DMA controller and the 65816's block moves.  The blocks may

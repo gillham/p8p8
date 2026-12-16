@@ -191,6 +191,7 @@ serves both.
 | `exit_code` | lines after the startup code: routines the library jumps to at the end |
 | `reset_address` | what is pushed as the return address of the program when the zero page is not kept (default `sys.reset_system`) |
 | `jsrfar_routine` | the routine for a call into another bank (default `<name>.x16jsrfar`) |
+| `far_portal` | far memory behind a register of the machine: its address (`rp6502`: `$ffe4`, the RIA's RW0).  A load or a store at that register is the byte at the address held in the two registers two bytes above it; the register between is a step that is added to the address after each access.  With `far_address_bits` it gives the program far memory on any CPU (`&ubyte X = $10200`, `@($10200)`): only the low 16 bits of a far address count |
 | `newline` | `lf`: `"\n"` in a string is a line feed (10); without the key it is a carriage return (13), as the Commodores have it.  (`rp6502`, whose console and files end a line with a line feed) |
 | `output_format` (a 6502 machine) | `rp6502`: the ROM file of a Picocomputer 6502, `name.rp6502`, which p8c makes of the assembler's plain image: the program's bytes in chunks of up to 1 KB, each with its CRC-32, and the reset vector, which is the load address.  The machine and its emulator load that file; no tool of the machine's SDK is needed |
 | `asm_end` | lines for the assembler after the whole program (`atari`: one more part of the `.xex`, which puts the program's start in `RUNAD`, where DOS starts what it has loaded) |

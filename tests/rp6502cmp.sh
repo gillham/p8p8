@@ -50,7 +50,10 @@ for f in "$@"; do
         onhost=no
     fi
     rm -f "$work/rp/$name.rp6502"
-    if ! "$p8c" -lib "$lib" -target rp6502 -out "$work/rp" "$f" > "$work/rp.err" 2>&1 || [ ! -f "$work/rp/$name.rp6502" ]; then
+    # (more options for p8c, for this program: tests/rp6502/<name>.options)
+    options=
+    [ -f "${f%.p8}.options" ] && options=$(cat "${f%.p8}.options")
+    if ! "$p8c" -lib "$lib" -target rp6502 $options -out "$work/rp" "$f" > "$work/rp.err" 2>&1 || [ ! -f "$work/rp/$name.rp6502" ]; then
         unbuilt=$((unbuilt + 1))
         [ -n "$RP6502CMP_VERBOSE" ] && echo "not built: $f: $(grep -v warning "$work/rp.err" | head -1 | cut -c1-110)"
         continue

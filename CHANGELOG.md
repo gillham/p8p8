@@ -57,6 +57,13 @@
   RIA's stack for any call, the machine's attributes, and `sys.entropy()`
   from its true random numbers.  A target file can say `newline = lf`:
   `"\n"` is then a line feed, as this machine's console and files have it.
+- Picocomputer 6502: its extended memory is far memory.  `&ubyte X =
+  $10200`, `@($10200) = 5`, `peekw`, arrays and longs there: the generated
+  code goes through the RIA's portal (`far_portal` in the target file, far
+  memory for a CPU that has no instructions for it).
+- `-asset X=FILE` (Picocomputer 6502): a file inside the ROM file, under a
+  name (the program opens it as `ROM:X`) or at an address (the machine
+  loads it there, also into its extended memory).
   Video, input and sound are to come (`lib/docs/rp6502_sdk.md`).
 
 - `-map` for a program with overlays (it wrote none): every overlay with
