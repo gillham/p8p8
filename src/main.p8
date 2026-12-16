@@ -1,6 +1,7 @@
 ; p8p8: a Prog8 compiler written in Prog8.
 ; Driver: command line, then the stages that exist so far.
 
+%import rp6502rom
 %import out
 %import mem
 %import strtab
@@ -3513,6 +3514,27 @@ main {
     }
 
     ; (the same for the file of a program without overlays, which the assembler wrote)
+    ; The Picocomputer 6502: the ROM file that the machine loads, made of the program as
+    ; the assembler wrote it (rp6502rom.p8).  The program starts where it is loaded.
+    sub rp6502_rom(^^ubyte name, ^^ubyte built) -> ^^ubyte {
+        ^^ubyte data
+        long size
+        data, size = ov_read(ov_output(name, built))
+        long skip = 2
+        if strings.compare(gen6502.output_type, "RAW") == 0
+            skip = 0
+        ^^buf.Buf rom = rp6502rom.make(data + skip, size - skip, gen6502.load_address, gen6502.load_address)
+        if not io_platform.write_file(ov_output(name, ".rp6502"), rom.data, rom.len) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(ov_path.data)
+            out.nl()
+            out.exit(1)
+        }
+        io_platform.delete_file(ov_output(name, built))
+        return ".rp6502"
+    }
+
     sub snes_checksum_file(^^ubyte name, ^^ubyte extension) {
         if target.number("snes_checksum_at", 0) == 0
             return
@@ -4432,6 +4454,8 @@ main {
                 and strings.compare(gen6502.output_type, "LIBRARY") != 0
                 and not target.is("image_plain", "false")
             built_ext = plain_image(name, extension)
+        else if opt_own and not is_llvm and target.format("rp6502")
+            built_ext = rp6502_rom(name, extension)
         else if opt_own and not is_llvm
             snes_checksum_file(name, extension)
         if opt_own and not is_llvm and (opt_meminfo or opt_verbose)

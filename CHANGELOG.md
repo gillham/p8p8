@@ -38,6 +38,19 @@
 
 ### Added
 
+- Picocomputer 6502 (`-target rp6502`): a plain program builds and runs.
+  p8c writes the machine's ROM file itself (`name.rp6502`: the program in
+  chunks with their CRC-32, and the reset vector), where a raw image had
+  to be packed with the SDK's Python tool; the program starts without
+  `%launcher none`; it ends through the system's EXIT call, with what
+  `sys.exit()` was given as its exit code (it ran on into nothing); a
+  newline is the console's; `sys.wait()` and `sys.waitvsync()` count the
+  RIA's frames (they did nothing); `-run` starts `rp6502-emu`.
+  `make rp6502cmp` runs the test programs in the emulator without a window
+  and compares what they print and how they end with the host's: 71 the
+  same.  The start of more: the system's calls, video, input and sound are
+  to come (`lib/docs/rp6502_sdk.md`).
+
 - `-map` for a program with overlays (it wrote none): every overlay with
   what is in it, the window, and what the overlays take of main memory;
   `p8size` reports and checks them.

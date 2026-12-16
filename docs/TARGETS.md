@@ -191,6 +191,7 @@ serves both.
 | `exit_code` | lines after the startup code: routines the library jumps to at the end |
 | `reset_address` | what is pushed as the return address of the program when the zero page is not kept (default `sys.reset_system`) |
 | `jsrfar_routine` | the routine for a call into another bank (default `<name>.x16jsrfar`) |
+| `output_format` (a 6502 machine) | `rp6502`: the ROM file of a Picocomputer 6502, `name.rp6502`, which p8c makes of the assembler's plain image: the program's bytes in chunks of up to 1 KB, each with its CRC-32, and the reset vector, which is the load address.  The machine and its emulator load that file; no tool of the machine's SDK is needed |
 | `asm_end` | lines for the assembler after the whole program (`atari`: one more part of the `.xex`, which puts the program's start in `RUNAD`, where DOS starts what it has loaded) |
 | `run_command` | what `-run` runs, with `{file}` for the program (`appleii`: bobbin; `atari`: atari800).  Without it `-run` knows the C64 (`x64sc`) and the Commander X16 (`x16emu`) |
 
