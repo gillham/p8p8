@@ -85,6 +85,17 @@ note where it is made, a row in the README's table and a line in
 `tests/compat/`.  Where p8p8's answer would be wrong, it is an error and
 not a note (`checker.signed_with_number`).
 
+**A block variable's first value that is worked out.**  One that is not
+a constant is code in the program's global initialization chunk
+(`irgen.global_init`), which is one piece without labels in the IR.  A
+value that needs labels (an `if` expression, `or` that stops early) is
+not known before it is written, so the code is first written to a chunk
+of its own.  When it stayed one piece, its instructions go to the end of
+the global chunk; otherwise the pieces become a subroutine of the
+variable's block, `p8p8_init_<variable>`, which the global chunk calls
+(the block is not generated yet at that point: `gen_block` takes the
+subroutine in).  No code generator had to change for it.
+
 **What is never run is not written.**  An `if` whose condition is a
 constant (a feature switch) is only the part that runs (`irgen.ifstmt`).
 And what follows a statement that always leaves, in the same list of

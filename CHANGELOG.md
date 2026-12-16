@@ -138,6 +138,11 @@
 
 ### Fixed
 
+- The compiler crashed ("while generating the IR") on a block variable
+  whose first value needs a decision when the program starts: an `if`
+  expression that is not a constant as a whole (`if SWITCH memory(...)
+  else $0400` among them), `or` and `and` that stop early.
+
 - X16: a call through a pointer (`call(routine)`) from code in an overlay
   jumped to a wrong address.  The pointer is handed to the way out of the
   overlay in the scratch pointer, and the peephole pass dropped the two

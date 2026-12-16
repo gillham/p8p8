@@ -904,10 +904,20 @@ irgen {
 
     ; a block variable initialized with a run time value: code in the program's
     ; global initialization chunk
+    ;
+    ; That chunk is one piece without labels.  A value that needs some (an if
+    ; expression, "or" that stops early, a comparison of longs ...) is not known before
+    ; it is written, so the code is written to a chunk of its own first: when it stayed
+    ; one piece its instructions go to the end of the global chunk, and otherwise the
+    ; pieces become a subroutine of the variable's block that the global chunk calls.
     sub global_init(^^symtab.Sym s, ^^ast.Node init) {
         ^^ir.Chunk saved = chunk
         ^^symtab.Scope saved_scope = scope
-        chunk = prog.initglobals
+        ^^ir.Sub saved_sub = cursub
+        ^^ir.Sub scratch = mem.alloc(sizeof(ir.Sub))
+        scratch.returns = ""
+        cursub = scratch
+        chunk = ir.add_chunk(scratch, 0)
         scope = s.scope
         uword r
         ubyte vt
@@ -916,8 +926,49 @@ irgen {
         r, vt = expression(init)
         r = convert(r, vt, tt, types.is_signed(init.type))
         void ir.emit_rm(chunk, ir.OP_STOREM, tt, r, sym_name(s), 0)
+        ^^ir.Chunk globals = prog.initglobals
+        if scratch.chunks == scratch.lastchunk {
+            ^^ir.Chunk only = scratch.chunks
+            if only.first != 0 {
+                if globals.first == 0
+                    globals.first = only.first
+                else
+                    globals.last.next = only.first
+                globals.last = only.last
+            }
+        }
+        else {
+            void ir.emit(chunk, ir.OP_RETURN, ir.T_NONE, ir.M_NONE)
+            ; "main.buffer" -> "main.p8p8_init_buffer"
+            ^^ubyte full = sym_name(s)
+            long dot = buf.cstr_len(full)
+            while dot > 0 and full[dot - 1] != '.'
+                dot--
+            ^^buf.Buf ib = buf.new(64)
+            long k = 0
+            while k < dot {
+                buf.add_byte(ib, full[k])
+                k++
+            }
+            buf.add_str(ib, "p8p8_init_")
+            buf.add_str(ib, full + dot)
+            ^^ubyte initname = strtab.intern(ib.data, ib.len as uword)
+            ; (the variable's block is not there yet: gen_block takes it in)
+            scratch.name = initname
+            scratch.pos = pos_text(init)
+            scratch.chunks.label = initname
+            if init_count == len(init_subs)
+                error(init, "too many block variables whose first value needs a decision (64)")
+            else {
+                init_subs[init_count] = scratch
+                init_blocks[init_count] = strtab.intern(full, (dot - 1) as uword)
+                init_count++
+            }
+            void ir.emit_call(globals, initname)
+        }
         chunk = saved
         scope = saved_scope
+        cursub = saved_sub
     }
 
     sub float_text(^^ast.Node e) -> ^^ubyte {
@@ -1833,14 +1884,41 @@ irgen {
         return strtab.intern(ub.data, ub.len as uword)
     }
 
+    ; the subroutines that global_init made, for blocks that are not generated yet
+    ^^ir.Sub[64] init_subs
+    ^^ubyte[64] init_blocks
+    ubyte init_count = 0
+
+    sub take_init_subs(^^ubyte bname) {
+        ubyte k
+        if init_count == 0
+            return
+        for k in 0 to init_count - 1 {
+            if init_blocks[k] == bname and init_subs[k] != 0 {
+                ^^ir.Sub made = init_subs[k]
+                init_subs[k] = 0
+                made.order = block.members
+                block.members++
+                if block.lastsub == 0
+                    block.subs = made
+                else
+                    block.lastsub.next = made
+                block.lastsub = made
+            }
+        }
+    }
+
     sub gen_block(^^ast.Node b) {
         ^^symtab.Sym bs = b.extra
         if bs == 0
             return
         ^^ubyte bname = sym_name(bs)
         block = find_block(bname)
+        if block != 0
+            take_init_subs(bname)
         if block == 0 {
             block = ir.add_block(prog, bname, pos_text(b), module.is_library)
+            take_init_subs(bname)
             ; (these two options may also be given for the whole module)
             block.ignore_unused = symtab.has_option(b.a, strtab.intern_cstr("ignore_unused")) or symtab.has_option(module.tree.a, strtab.intern_cstr("ignore_unused"))
             block.force_output = symtab.has_option(b.a, strtab.intern_cstr("force_output"))
