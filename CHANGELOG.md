@@ -64,7 +64,12 @@
 - `-asset X=FILE` (Picocomputer 6502): a file inside the ROM file, under a
   name (the program opens it as `ROM:X`) or at an address (the machine
   loads it there, also into its extended memory).
-  Video, input and sound are to come (`lib/docs/rp6502_sdk.md`).
+- Picocomputer 6502: video.  `rp6502_vga`: the canvas, the terminal on a
+  range of scanlines, characters, tiles, bitmaps, sprites of 1 to 8 bits
+  and of 16 bits a pixel, custom sprites, the pointer, palettes: what the
+  machine's manual has as macros and structures.  A line that is printed
+  ends with a carriage return and a line feed, as the terminal needs it.
+  Input and sound are to come (`lib/docs/rp6502_sdk.md`).
 
 - `-map` for a program with overlays (it wrote none): every overlay with
   what is in it, the window, and what the overlays take of main memory;

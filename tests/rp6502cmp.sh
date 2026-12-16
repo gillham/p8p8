@@ -70,8 +70,10 @@ for f in "$@"; do
         continue
     fi
     # (the console puts no carriage returns into what the program wrote)
-    (cd "$work/rp" && timeout 60 "$emu" --headless --phi2 0 --memfill 0 --mute "$name.rp6502" < /dev/null > "$name.out" 2> "$name.err")
+    # (a line ends with a carriage return and a line feed on the machine's console)
+    (cd "$work/rp" && timeout 60 "$emu" --headless --phi2 0 --memfill 0 --mute "$name.rp6502" < /dev/null > "$name.raw" 2> "$name.err")
     code=$?
+    tr -d '\r' < "$work/rp/$name.raw" > "$work/rp/$name.out"
     if [ $code -ne $hostcode ]; then
         differ=$((differ + 1))
         echo "DIFFERENT: $f: it ends with $code, on the host with $hostcode"
@@ -85,5 +87,27 @@ for f in "$@"; do
         diff "$work/host/$name.out" "$work/rp/$name.out" | head -4
     fi
 done
-echo "rp6502 comparison (rp6502-emu, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host"
+# The video: each program of tests/rp6502/gfx draws and then waits; the emulator
+# renders 60 frames and prints the canvas's CRC-32, which must be the one beside the
+# program (<name>.crc: written when the picture was looked at and found right).
+pictures=0
+for f in "$here"/rp6502/gfx/*.p8; do
+    [ -f "$f" ] || continue
+    name=$(basename "$f" .p8)
+    rm -f "$work/rp/$name.rp6502"
+    if ! "$p8c" -lib "$lib" -target rp6502 -out "$work/rp" "$f" > "$work/rp.err" 2>&1 || [ ! -f "$work/rp/$name.rp6502" ]; then
+        differ=$((differ + 1))
+        echo "DIFFERENT: $f: not built: $(grep -v warning "$work/rp.err" | head -1 | cut -c1-110)"
+        continue
+    fi
+    crc=$(cd "$work/rp" && timeout 60 "$emu" --crc --frames 60 --memfill 0 --mute "$name.rp6502" < /dev/null 2> /dev/null | tr -d '\r' | tail -1)
+    if [ "$crc" = "$(cat "${f%.p8}.crc" 2> /dev/null)" ]; then
+        pictures=$((pictures + 1))
+        echo "ok: $f"
+    else
+        differ=$((differ + 1))
+        echo "DIFFERENT: $f: the picture's check sum is $crc"
+    fi
+done
+echo "rp6502 comparison (rp6502-emu, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host; $pictures pictures as expected"
 [ "$differ" -eq 0 ]
