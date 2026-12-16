@@ -85,6 +85,19 @@ note where it is made, a row in the README's table and a line in
 `tests/compat/`.  Where p8p8's answer would be wrong, it is an error and
 not a note (`checker.signed_with_number`).
 
+**What is never run is not written.**  An `if` whose condition is a
+constant (a feature switch) is only the part that runs (`irgen.ifstmt`).
+And what follows a statement that always leaves, in the same list of
+statements, is left out (`irgen.statements`): a `return`, a `break`, a
+`continue`, or such an `if` whose running part has one.  So `if SWITCH
+return other(...)` at the top of a subroutine is all of that subroutine in
+the builds where the switch is true.  The rest stays when something in it
+can be reached another way: a label, assembly (it may hold one), a
+directive that includes a file.  A subroutine or a variable that is
+declared there is declared all the same (declarations are not statements
+here).  The peephole pass cannot do this afterwards: a loop in the dead
+part jumps back to its own label, which keeps the code "reachable" to it.
+
 ### Why the IR is the reference compiler's
 
 Every back end takes the same intermediate representation, and it is the
@@ -317,6 +330,17 @@ needs nothing from the library, but a program can see the stack pointer
 (upstream's `minus.p8` prints it).  Leaving the locations out of the list: on the
 C64 that left one pair of neighbours for words and pointers where there were
 three.
+
+**Tried and not better (2026-12-16).**  A library's demo for the C64 was
+1,250 bytes smaller with `%zeropage full` than with the default's 89
+bytes, and the question was whether a better choice of who gets the 89
+would give some of that.  It does not: a higher weight for a pointer that
+is followed (`P8P8_ZP_FOLLOW` 6 or 10 for 3) gave 5 bytes of 25,569, and
+ranking by gain for each byte of zero page (a word costs two) gave
+nothing, or lost 109.  The copies to the scratch pointer that are left
+are of many variables two or three times each.  What would help is more
+zero page for the same bytes: variables of subroutines that are never
+active together sharing a location, as the temporaries already do.
 
 ### A walking pointer for `p[i]`
 

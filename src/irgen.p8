@@ -2708,8 +2708,55 @@ irgen {
     sub statements(^^ast.Node s) {
         while s != 0 {
             statement(s)
+            ; What follows a statement that always leaves is never run, and is not
+            ; written: the rest of a subroutine behind "if SWITCH return other()" with a
+            ; constant that is true (a feature switch).  Unless something in it can be
+            ; reached another way.
+            if always_leaves(s) and not reachable_otherwise(s.next)
+                return
             s = s.next
         }
+    }
+
+    ; does this statement never go on to the next one?  (A return, a break, a continue;
+    ; an if whose condition is a constant and whose part that runs has one of those.)
+    sub always_leaves(^^ast.Node n) -> bool {
+        when n.kind {
+            ast.N_RETURN, ast.N_BREAK, ast.N_CONTINUE -> return true
+            ast.N_IF -> {
+                bool known
+                quad truth
+                known, truth = typer.const_eval(n.a)
+                if not known
+                    return false
+                ^^ast.Node part = n.b
+                if truth == 0
+                    part = n.c
+                while part != 0 {
+                    if always_leaves(part)
+                        return true
+                    part = part.next
+                }
+                return false
+            }
+            else -> return false
+        }
+    }
+
+    ; is there, in these statements or inside them, something that code elsewhere can
+    ; get to or count on: a label, assembly (it may hold one), a directive (a file that
+    ; is included)?
+    sub reachable_otherwise(^^ast.Node n) -> bool {
+        while n != 0 {
+            if n.kind == ast.N_LABEL or n.kind == ast.N_ASM or n.kind == ast.N_DIRECTIVE
+                return true
+            if n.kind != ast.N_SUB and n.kind != ast.N_ASMSUB {
+                if reachable_otherwise(n.a) or reachable_otherwise(n.b) or reachable_otherwise(n.c) or reachable_otherwise(n.d)
+                    return true
+            }
+            n = n.next
+        }
+        return false
     }
 
     sub statement(^^ast.Node n) {

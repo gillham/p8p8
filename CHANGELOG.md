@@ -4,6 +4,12 @@
 
 ### Changed
 
+- What follows a statement that always leaves is not written: the rest of
+  a subroutine behind `if SWITCH return other(...)` with a constant that
+  is true, what is behind a `break` or a `continue`.  A subroutine of 64
+  bytes that is only such a switch in a build is 6.  What a label, assembly
+  or an included file in that rest makes reachable stays.
+
 - Smaller 6502 code in two places.  An element of a split word array as an
   argument (`conv.str2ubyte(words[1])`) loads its two halves straight into
   A and Y: 6 bytes for 14.  A call through a pointer variable
