@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	rp6502cmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	rpassets rp6502cmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -215,6 +215,10 @@ install: $(P8P8)
 	@if command -v python3 > /dev/null 2>&1; then \
 		cp tools/p8m65assets.py $(PREFIX)/bin/p8m65assets && chmod +x $(PREFIX)/bin/p8m65assets && echo "installed $(PREFIX)/bin/p8m65assets"; \
 	else echo "p8m65assets not installed: no python3"; fi
+	@# p8rpassets (tools/p8rpassets.py, pictures and sounds for the Picocomputer 6502): the same
+	@if command -v python3 > /dev/null 2>&1; then \
+		cp tools/p8rpassets.py $(PREFIX)/bin/p8rpassets && chmod +x $(PREFIX)/bin/p8rpassets && echo "installed $(PREFIX)/bin/p8rpassets"; \
+	else echo "p8rpassets not installed: no python3"; fi
 	@# p8analyze (tools/p8analyze.py, analyses of a built program: the overlays): the same
 	@if command -v python3 > /dev/null 2>&1; then \
 		cp tools/p8analyze.py $(PREFIX)/bin/p8analyze && chmod +x $(PREFIX)/bin/p8analyze && echo "installed $(PREFIX)/bin/p8analyze"; \
@@ -818,6 +822,11 @@ dosexecmp:	$(P8P8)
 # sim6809 target and run in usim09batch (needs lwasm of lwtools, and usim09batch).
 m6809cmp:	$(P8P8)
 	@tests/m6809cmp.sh $(P8P8) $(wildcard tests/programs/*.p8 tests/conformance/*.p8 tests/z80/*.p8 tests/m6809/*.p8)
+
+# tools/p8rpassets.py (python3): pictures and a sound converted for the Picocomputer
+# 6502, and what it refuses
+rpassets:
+	@tests/rpassets.sh | diff -u tests/expected/rpassets.txt - && echo "p8rpassets: as expected"
 
 # make rp6502cmp: the Picocomputer 6502 target against the host: the programs built for
 # it and run in rp6502-emu without a window (needs clang, 64tass and rp6502-emu).  Not

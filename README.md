@@ -123,7 +123,7 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size`, `p8fmt`, `p8m65assets` and `p8analyze` are in `bin` too;
+The tools `p8size`, `p8fmt`, `p8m65assets`, `p8rpassets` and `p8analyze` are in `bin` too;
 they are Python scripts and need a Python 3 (on Windows `p8size.cmd`,
 `p8fmt.cmd`, `p8m65assets.cmd` and `p8analyze.cmd` run them with the `python`
 of the `PATH`).
@@ -692,6 +692,27 @@ same tokens and comments in the same order as the original, and formatting
 it again must change nothing.  If either fails the file is left as it was
 and the exit code is 123.  A file that it cannot read as Prog8 is left
 alone too (exit code 2).
+
+## Pictures and sounds for the Picocomputer 6502: `p8rpassets`
+
+`p8rpassets` (`tools/p8rpassets.py`, a Python script; `make install` puts
+it beside `p8c` when there is a `python3`) makes the data that the
+`rp6502_vga` and `rp6502_sound` modules take, from PNG and WAV files:
+
+```
+p8rpassets bitmap title.png  -o title --bpp 4     # title.bin, title.pal
+p8rpassets tiles  arena.png  -o arena --bpp 4     # arena.tiles, arena.map, arena.pal
+p8rpassets sprite ship.png   -o ship  --size 16   # ship.spr, ship.pal
+p8rpassets sample shot.wav   -o shot.raw          # 8 bits, one channel
+
+p8c -target rp6502 -asset '$10000=arena.map' -asset '$10100=arena.tiles' \
+    -asset '$10400=arena.pal' game.p8
+```
+
+With `-asset` at an address the machine puts the data into its extended
+memory before the program starts; under a name the program loads it
+(`rp6502_xram.load("ROM:title", $0000)`).  `p8rpassets --help` has the
+formats and the options; `lib/docs/rp6502_sdk.md` the modules.
 
 ## Pictures and sounds for the MEGA65: `p8m65assets`
 

@@ -73,6 +73,11 @@
   program's ROM file, read into a window of 8 KB at the top of memory by
   the system's calls: the program stays one file, and nothing of the
   extended memory is used.  About 5 ms for an overlay of 2.8 KB at 8 MHz.
+- Picocomputer 6502: `rp6502_music`, a song of up to six tracks and
+  effects from tables, on the sound generator; and `p8rpassets`
+  (`tools/p8rpassets.py`, installed beside `p8c`), which makes bitmaps,
+  tiles with their map, sprite frames and palettes from PNG files and
+  8-bit samples from WAV files, to go into the ROM with `-asset`.
 - Picocomputer 6502: input and sound.  `rp6502_input`: the keyboard by
   key, four gamepads, the mouse, the tablet's pointer.  `rp6502_sound`:
   the eight channels of the sound generator, the OPL2, sampled sound.
