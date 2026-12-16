@@ -3069,6 +3069,15 @@ main {
             out.nl()
             return
         }
+        if target.format("rp6502") {
+            out.puts("  file: ")
+            out.puts(name)
+            out.puts(".rp6502 ")
+            report_number(ov_file_size, 1)
+            out.puts(" bytes, the overlays in it as files of their own (ROM:p8ov01 ...)")
+            out.nl()
+            return
+        }
         out.puts("  files: ")
         out.puts(name)
         if target.text("overlay_loader") != 0
@@ -3193,6 +3202,10 @@ main {
             if n == 0
                 break
             n--
+        }
+        if target.format("rp6502") {
+            rp6502_overlays(name)
+            return
         }
         if target.image_size() != 0 {
             if gen6502.ov_name != 0 or ov_dirs_count != 0 {
@@ -3581,6 +3594,53 @@ main {
             if not rp6502rom.add(named, address, data, size)
                 asset_error(spec, "too many")
             k++
+        }
+    }
+
+    ; A Picocomputer 6502 program with overlays: each overlay is a file inside the ROM
+    ; file (ROM:p8ov01 ...: the number in two hex digits, as the target's overlay_rom.asm
+    ; asks for it), made of what the assembler wrote for that part from the window on.
+    sub rp6502_overlays(^^ubyte name) {
+        rp6502_assets()
+        ^^ubyte data
+        long size
+        long skip = gen6502.overlay_start - gen6502.load_address
+        ubyte n
+        for n in 1 to gen6502.overlay_max {
+            ov_sizes[n] = 0
+            if not gen6502.overlay_used(n)
+                continue
+            data, size = ov_read(ov_output(name, ov_extension(".ov", n)))
+            io_platform.delete_file(ov_path.data)
+            if size > skip {
+                ov_sizes[n] = size - skip
+                ^^ubyte asset = mem.alloc(8)
+                asset[0] = 'p'
+                asset[1] = '8'
+                asset[2] = 'o'
+                asset[3] = 'v'
+                asset[4] = buf.hex_digit(n >> 4)        ; (the machine takes a name in either case)
+                asset[5] = buf.hex_digit(n & 15)
+                asset[6] = 0
+                if not rp6502rom.add(asset, 0, data + skip, size - skip) {
+                    out.err()
+                    out.puts("too many files in the ROM (the overlays and -asset together: 64)")
+                    out.nl()
+                    out.exit(1)
+                }
+            }
+        }
+        data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
+        io_platform.delete_file(ov_path.data)
+        ^^buf.Buf rom = rp6502rom.make(data, size, gen6502.load_address, gen6502.load_address)
+        ov_file_size = rom.len
+        ov_loader_size = size
+        if not io_platform.write_file(ov_output(name, ".rp6502"), rom.data, rom.len) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(ov_path.data)
+            out.nl()
+            out.exit(1)
         }
     }
 
@@ -4385,6 +4445,8 @@ main {
                 ; file that holds them all and the loader that reads it
                 overlay_build(name)
                 built_ext = ".prg"
+                if target.format("rp6502")
+                    built_ext = ".rp6502"
                 if opt_meminfo or opt_verbose
                     memory_report(name)
                 if opt_overlayinfo

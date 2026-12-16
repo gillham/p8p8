@@ -823,7 +823,9 @@ m6809cmp:	$(P8P8)
 # it and run in rp6502-emu without a window (needs clang, 64tass and rp6502-emu).  Not
 # convedge and strlib: upstream's conv and strings for the 6502 read hex digits as
 # PETSCII has them and hash another way than the host's, on every 6502 machine.
-RP6502TESTS = $(filter-out %/convedge.p8 %/strlib.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/rp6502/*.p8)
+# The overlay suite's programs are run here too: this machine's overlays are files in
+# its ROM file.
+RP6502TESTS = $(filter-out %/convedge.p8 %/strlib.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/rp6502/*.p8) $(wildcard tests/overlay/*.p8)
 rp6502cmp:	$(P8P8)
 	@tests/rp6502cmp.sh $(P8P8) tests/hello.p8 $(RP6502TESTS)
 

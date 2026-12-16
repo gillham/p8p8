@@ -307,6 +307,7 @@ The README has the rest of its options, and `p8analyze overlays --help`.
 | C64 (`-target c64`) | a RAM Expansion Unit | $c000-$cfdf, copied in | 4 KB |
 | C128 (`-target c128`) | a RAM Expansion Unit | $b000-$bfff, copied in | 4 KB |
 | MEGA65 (`-target mega65`) | the attic RAM, from $8000000 on | $a000-$bfff, copied in by DMA | 8 KB |
+| Picocomputer 6502 (`-target rp6502`) | files inside the program's ROM file | $df00-$feff, read in by the system's calls | 8 KB |
 | GameTank (`-target gametank`) | bank n of the cartridge, 128 to 254 | $8000-$bfff, by choosing the bank | 16 KB |
 | NES with the MMC1 (`-target nesmmc1`) | bank n-1 of the cartridge, n from 1 to 15 | $8000-$bfff, by choosing the bank | 16 KB less 16 bytes |
 | SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
@@ -492,6 +493,23 @@ did not before; `lib/docs/xmem.md` shows how.
 When data that some program asked to be kept reach down to where the
 overlays would go, the program stops at its first call into an overlay
 and says so; nothing is overwritten.
+
+**Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
+overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them
+there, the number in two hex digits), so there is nothing beside the
+program to copy or to lose, and up to 255 overlays.  A call into an overlay
+that is not in the window opens its file and reads it into the window
+through the RIA's stack: about 5 ms for an overlay of 2.8 KB at 8 MHz
+(measured in the emulator: 100 changes between two such overlays in 31
+frames).  The window is the top 8 KB of memory, $df00 to $feff, and the
+main program has up to $df00; a program without overlays has all of it.
+Nothing of XRAM is used.  The machine's own code for overlays is 524
+bytes in main memory.  One rule that the other machines do not have: the
+read uses the RIA's stack and its registers for a call, so a call into
+another overlay must not come between the arguments of a system call and
+the call itself (the library's own modules do not do that).  A file that is
+missing from the ROM (it cannot be, in a ROM that p8c wrote) ends the
+program with "?cannot load the program's overlays".
 
 **MEGA65.**  As on the C64, with the machine's own memory in place of an
 REU: `game.prg` is the program, and the first call into an overlay reads

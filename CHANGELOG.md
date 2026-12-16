@@ -69,6 +69,10 @@
   and of 16 bits a pixel, custom sprites, the pointer, palettes: what the
   machine's manual has as macros and structures.  A line that is printed
   ends with a carriage return and a line feed, as the terminal needs it.
+- Picocomputer 6502: overlays.  Each overlay is a file inside the
+  program's ROM file, read into a window of 8 KB at the top of memory by
+  the system's calls: the program stays one file, and nothing of the
+  extended memory is used.  About 5 ms for an overlay of 2.8 KB at 8 MHz.
 - Picocomputer 6502: input and sound.  `rp6502_input`: the keyboard by
   key, four gamepads, the mouse, the tablet's pointer.  `rp6502_sound`:
   the eight channels of the sound generator, the OPL2, sampled sound.
