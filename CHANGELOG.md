@@ -73,6 +73,12 @@
   program's ROM file, read into a window of 8 KB at the top of memory by
   the system's calls: the program stays one file, and nothing of the
   extended memory is used.  About 5 ms for an overlay of 2.8 KB at 8 MHz.
+- Picocomputer 6502: `rp6502_net`, TCP connections on a machine with
+  Wi-Fi (the RIA W): `connect(host, port)`, `send`, `recv`, `connected`,
+  `listen` and `accept`, `close`, up to four at a time.  It works the
+  machine's modem emulation, set to plain TCP.  Written from the
+  firmware's sources and not yet tried on a machine: the emulator has no
+  network.
 - Picocomputer 6502: the library's `graphics` module (points, lines,
   rectangles, circles and discs in a bitmap of 320 by 240 in 16 colours),
   and sprites that turn and change size (`rp6502_vga.asprite`,
