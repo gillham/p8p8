@@ -48,8 +48,16 @@
   RIA's frames (they did nothing); `-run` starts `rp6502-emu`.
   `make rp6502cmp` runs the test programs in the emulator without a window
   and compares what they print and how they end with the host's: 71 the
-  same.  The start of more: the system's calls, video, input and sound are
-  to come (`lib/docs/rp6502_sdk.md`).
+  same.
+- Picocomputer 6502: the system's calls.  `diskio` (files and directories
+  under the names it has on other machines, and by descriptor),
+  `rp6502_xram` (the extended memory through its portal, files straight
+  into it, the devices' extended registers), `rp6502_process` (arguments,
+  starting another ROM), `rp6502_time` (the clock); `rp6502.api()` with the
+  RIA's stack for any call, the machine's attributes, and `sys.entropy()`
+  from its true random numbers.  A target file can say `newline = lf`:
+  `"\n"` is then a line feed, as this machine's console and files have it.
+  Video, input and sound are to come (`lib/docs/rp6502_sdk.md`).
 
 - `-map` for a program with overlays (it wrote none): every overlay with
   what is in it, the window, and what the overlays take of main memory;

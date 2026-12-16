@@ -93,6 +93,9 @@ encoding {
                 if found != E_INVALID and found != E_DEFAULT
                     target_default = found
             }
+            ; (p8p8) a machine whose console and files end a line with a line feed
+            if target.is("newline", "lf")
+                newline_to_cr = false
             return
         }
         if strings.compare(name, "c64") == 0 or strings.compare(name, "c128") == 0

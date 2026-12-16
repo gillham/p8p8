@@ -40,9 +40,14 @@ unbuilt=0
 skipped=0
 for f in "$@"; do
     name=$(basename "$f" .p8)
+    onhost=yes
     if ! "$p8c" -lib "$lib" -target llvm64 -o "$work/host/$name" "$f" > "$work/host.err" 2>&1; then
-        skipped=$((skipped + 1))
-        continue
+        # (a program for this machine alone: what it must print is beside it)
+        if [ ! -f "${f%.p8}.out" ]; then
+            skipped=$((skipped + 1))
+            continue
+        fi
+        onhost=no
     fi
     rm -f "$work/rp/$name.rp6502"
     if ! "$p8c" -lib "$lib" -target rp6502 -out "$work/rp" "$f" > "$work/rp.err" 2>&1 || [ ! -f "$work/rp/$name.rp6502" ]; then
@@ -50,8 +55,13 @@ for f in "$@"; do
         [ -n "$RP6502CMP_VERBOSE" ] && echo "not built: $f: $(grep -v warning "$work/rp.err" | head -1 | cut -c1-110)"
         continue
     fi
-    (cd "$work/host" && timeout 10 "./$name" < /dev/null > "$name.out" 2>&1) 2> /dev/null
-    hostcode=$?
+    hostcode=0
+    if [ $onhost = yes ]; then
+        (cd "$work/host" && timeout 10 "./$name" < /dev/null > "$name.out" 2>&1) 2> /dev/null
+        hostcode=$?
+    else
+        cp "${f%.p8}.out" "$work/host/$name.out"
+    fi
     if [ $hostcode -ge 124 ]; then
         skipped=$((skipped + 1))    # (it does not end on the host)
         continue
