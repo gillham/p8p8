@@ -1,0 +1,17 @@
+# the registers that voices.p8 leaves in XRAM, and what it prints
+wait "true psg on"
+# channel 1 at $fe08: 1320 thirds of a hertz, duty 128, attack 0/2, decay 4/8, square with release 6, pan -20 with the gate
+peek xram:$fe08 $28 $05 $80 $02 $48 $16 $d9
+wait "psg released"
+peek xram:$fe0e $d8
+wait "true opl on"
+peek xram:$fd20 $01
+peek xram:$fd43 $00
+peek xram:$fda0 $44
+peek xram:$fdb0 $32
+wait "opl released"
+peek xram:$fdb0 $12
+wait "true 2000 true 0 pcm done"
+wait "false"
+wait exit
+expect exit 0

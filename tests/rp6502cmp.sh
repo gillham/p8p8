@@ -109,5 +109,26 @@ for f in "$here"/rp6502/gfx/*.p8; do
         echo "DIFFERENT: $f: the picture's check sum is $crc"
     fi
 done
-echo "rp6502 comparison (rp6502-emu, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host; $pictures pictures as expected"
+# Programs that are worked by a script of the emulator (tests/rp6502/input: keys,
+# gamepads, a mouse, a tablet; tests/rp6502/sound): the script presses and waits for
+# what the program prints, and the emulator ends with 0 when every line of it held.
+scripted=0
+for f in "$here"/rp6502/input/*.p8 "$here"/rp6502/sound/*.p8; do
+    [ -f "$f" ] || continue
+    name=$(basename "$f" .p8)
+    rm -f "$work/rp/$name.rp6502"
+    if ! "$p8c" -lib "$lib" -target rp6502 -out "$work/rp" "$f" > "$work/rp.err" 2>&1 || [ ! -f "$work/rp/$name.rp6502" ]; then
+        differ=$((differ + 1))
+        echo "DIFFERENT: $f: not built: $(grep -v warning "$work/rp.err" | head -1 | cut -c1-110)"
+        continue
+    fi
+    if (cd "$work/rp" && timeout 120 "$emu" --script "${f%.p8}.script" --memfill 0 --mute "$name.rp6502" > "$name.log" 2>&1 < /dev/null); then
+        scripted=$((scripted + 1))
+        echo "ok: $f"
+    else
+        differ=$((differ + 1))
+        echo "DIFFERENT: $f: $(grep 'rp6502-emu: ' "$work/rp/$name.log" | head -1 | sed "s|$here/||" | cut -c1-150)"
+    fi
+done
+echo "rp6502 comparison (rp6502-emu, against the host): $same the same, $differ different, $unbuilt not built, $skipped not for the host; $pictures pictures and $scripted scripted programs as expected"
 [ "$differ" -eq 0 ]

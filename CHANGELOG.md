@@ -69,7 +69,10 @@
   and of 16 bits a pixel, custom sprites, the pointer, palettes: what the
   machine's manual has as macros and structures.  A line that is printed
   ends with a carriage return and a line feed, as the terminal needs it.
-  Input and sound are to come (`lib/docs/rp6502_sdk.md`).
+- Picocomputer 6502: input and sound.  `rp6502_input`: the keyboard by
+  key, four gamepads, the mouse, the tablet's pointer.  `rp6502_sound`:
+  the eight channels of the sound generator, the OPL2, sampled sound.
+  `lib/docs/rp6502_sdk.md` has every module.
 
 - `-map` for a program with overlays (it wrote none): every overlay with
   what is in it, the window, and what the overlays take of main memory;

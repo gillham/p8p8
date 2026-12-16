@@ -1,0 +1,46 @@
+# what devices.p8 prints as its devices are worked
+wait "ready"
+wait "keys 0"
+press space
+wait "keys 9"
+press left
+wait "keys 11"
+release space left
+wait "keys 0"
+press $E1
+wait "keys 12"
+release $E1
+lock caps on
+wait "keys 16"
+lock caps off
+wait "keys 0"
+pad 1 connect western sticks
+wait "pad true d0 00 00 0 0 0"
+pad 1 press left a
+wait "pad true d4 01 00 0 0 0"
+pad 1 release left a
+pad 1 press start
+wait "pad true d0 00 08 0 0 0"
+pad 1 release start
+pad 1 stick -100 0 0 90
+wait " -100 90 0"
+pad 1 stick 0 0 0 0
+pad 1 trigger 200 0
+wait " 0 0 200"
+pad 1 trigger 0 0
+pad 1 disconnect
+wait "pad false"
+mouse move 5 -3
+wait "mouse 5 -3 0 0"
+mouse buttons 1
+mouse move 1 1
+wait "mouse 1 1 0 1"
+mouse buttons 0
+tablet at 100 50 1
+wait "tablet 100 50 81"
+tablet at 300 200
+wait "tablet 300 200 80"
+press escape
+wait "done"
+wait exit
+expect exit 0
