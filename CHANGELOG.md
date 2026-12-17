@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.13.1
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
 
@@ -12,6 +12,9 @@ Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
   `izx` module, and on the 68000 machines `strings.find`,
   `strings.startswith`, `strings.endswith` and `math.atan2`, which 0.13.0
   did not have.
+- `xmem`: a device file of a program's own (`xmem_device.p8`) needs two
+  more lines, `const bool OVERLAYS` and `const ubyte SLOTS` (true and 126
+  as the library's devices for the Commodore machines have them).
 
 ### Added
 
@@ -38,6 +41,9 @@ Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
 - Picocomputer 6502: how a font is laid out in XRAM (by rows, not by
   glyphs), which half of a cell's colour byte is the foreground, and which
   black covers the plane below.
+- `xmem`: the layout of its catalog (`lib/docs/xmem.md`), for a tool that
+  reads it from outside.  It is version 1 and stays; a name is kept to 12
+  characters.
 
 ### Fixed
 
