@@ -1,6 +1,14 @@
 # Changes
 
-## Unreleased
+## 0.13.0
+
+Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,
+as 0.12.0 was.  The Picocomputer 6502 is a whole target now, tried on the
+machine itself.
+
+Known: upstream's library for the 68000 machines has since gained
+`strings.find`, `strings.startswith`, `strings.endswith` and `math.atan2`;
+this release's copy does not have them yet.
 
 ### Changed
 
