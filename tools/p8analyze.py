@@ -5,6 +5,7 @@ Experimental: the reports and their options may still change.
 
     p8analyze overlays PROG.asm              # the calls that cross overlays (PROG.p8map beside it)
     p8analyze overlays PROG.asm --suggest    # and a layout that fits
+    p8analyze overlays PROG.asm --free 4000  # and one with 4000 bytes of main memory free
     p8analyze overlays PROG.asm -v           # and the subroutines that run the most
     p8analyze overlays PROG.asm --json       # everything, for a script
 
@@ -21,12 +22,21 @@ overlays
         overlay in and the caller's back, every time (a copy of the whole
         overlay where the machine copies them: the C64's REU, the MEGA65;
         a change of bank on the X16 and in a cartridge, which is quick)
+        A call from main memory is one of them when an overlay waits above it
+        ("main, overlay 4 waits"), through however many subroutines there.
       * the calls from main memory into an overlay that run in a loop
       * the subroutines in main memory that only one overlay calls: they can
         go into that overlay and cost nothing in calls
       * with --suggest, %overlay lines for a layout that fits, moving first
         what costs nothing and then what runs least for its bytes; each move
-        shows the calls it makes cross and how often the subroutine runs
+        shows the calls it makes cross and how often the subroutine runs.
+        For a program that fits: what could leave main memory next, with the
+        bytes each move frees; --free N writes the lines for N bytes free.
+        What a move frees is the subroutine's bytes and the difference in
+        the ways in and out around it (on a machine with banks: a way in
+        from main memory, one from another overlay, a way out for each
+        overlay that calls a routine of main memory)
+      * the largest subroutines that have to stay, with the reason
 
     How often a call runs is estimated, for one run of the program's start: a
     loop (the branches back to one label in a subroutine) counts 8 times for
@@ -39,7 +49,15 @@ overlays
     That is safe (the address of a subroutine in an overlay is its way in's,
     and the map says which ones are interrupt handlers or named by assembly:
     those stay); what is not known is how often they are called, so each
-    place that takes the address counts as one call from there.
+    place that takes the address counts as one call from there.  The report
+    names the subroutines with calls through an address, and each one whose
+    address is taken with where.
+
+    --cold NAME and --hot NAME say what the estimate cannot know: a cold one
+    (an error, a dialog that waits for a key) counts as never run, with what
+    only it calls; a hot one (the key loop, a redraw) as run 4096 times at
+    least.  NAME is a block, a block.sub or a pattern (uilib.ask_*).  Options
+    can be in a file, one to a line: @layout.opts.
 
     What cannot go into an overlay is the compiler's to say, and the map has
     it (p8c -map since 0.12.2: "stays" and "apart" lines, with the reason): the
@@ -50,7 +68,10 @@ overlays
 
     Strings: p8c keeps a string in main memory unless the block that uses it
     has %option overlay_data.  The report says how many bytes of strings only
-    one overlay's code names, and in which blocks the option would move them.
+    one overlay's code names, block by block, and how many of them the code
+    hands on to something that may not have the overlay in its window (they
+    need a copy in main memory first).  A string is followed into the call
+    that it is an argument of, no further.
 
     What a subroutine does with memory is not seen either: one that works on
     data in the overlays' window, or memory that the program wants free below
@@ -62,6 +83,7 @@ overlays
 """
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -69,6 +91,10 @@ import sys
 from collections import Counter, defaultdict
 
 MAIN = 0  # the place of what is not in an overlay
+# The ways in and out, in main memory: p8ovt_ into an overlay from main memory, p8ovx_
+# from another overlay (where that is a routine of its own: the X16, a cartridge), and
+# p8ovr_N_ out of overlay N into main memory and back (the same machines).
+STUBS = ("p8ovt_", "p8ovx_", "p8ovr_")
 
 # blocks that stay in main memory: the compiler's own code calls them by name
 RUNTIME_BLOCKS = {
@@ -94,6 +120,8 @@ MAX_LOOPS = 3
 COST_INTO = 1  # main memory -> an overlay: a way in, a copy now and then
 COST_ACROSS = 50  # overlay -> another one: two copies of an overlay, every call
 COST_ACROSS_BANKED = 3  # ... where an overlay is a bank: two changes of bank
+HOT_RUNS = WEIGHT_PER_LOOP**4  # how often a subroutine named with --hot runs at least
+STRING_REACH = 8  # instructions after a string is named in which its call is looked for
 DEFAULT_THUNK = 47  # bytes of a way in, when the assembly has none to count
 
 
@@ -143,6 +171,7 @@ class Sizes:
         self.stays = {}  # unit, or block for all of it -> the compiler's reason
         self.apart = {}  # block that cannot go as a whole -> the reason
         self.block_data = Counter()  # block -> bytes of its own tables in main memory
+        self.stubs = defaultdict(list)  # p8ovt, p8ovx, p8ovr -> the bytes of each one
         with open(path, encoding="utf-8", errors="replace") as f:
             if not f.readline().startswith("p8map"):
                 sys.exit(f"{path}: not a p8map file")
@@ -185,10 +214,12 @@ class Sizes:
                 elif key in ("code", "data", "var"):
                     size, block = int(fields[2]), fields[3]
                     name = " ".join(fields[4:])
-                    if block == "p8_overlay" or name.startswith(
-                        ("p8ovt_", "p8_overlay")
-                    ):
-                        # (the ways in and the loader: ways_in and shared count them)
+                    if name.startswith(STUBS):
+                        # (a way in or out: counted for the layout that is looked at)
+                        self.stubs[name[:5]].append(size)
+                        continue
+                    if block == "p8_overlay" or name.startswith(("p8_overlay", "p8ov_")):
+                        # (the loader and what the ways share: "shared" counts them)
                         continue
                     unit = (
                         block
@@ -281,6 +312,11 @@ class Program:
         self.proc_units = set()  # what is a subroutine (the rest of the map is data)
         self.thunks = {}  # the name of a way in -> the unit it leads to
         self.string_users = defaultdict(set)  # string_12 -> the units whose code names it
+        # string_12 -> what its address is given to: a unit, a name outside the program
+        # (a ROM's routine), or None where no call follows (kept in a variable, returned)
+        self.string_receivers = defaultdict(set)
+        self.address_sites = defaultdict(set)  # unit whose address is taken -> where
+        self.indirect_sites = Counter()  # unit -> calls through an address in it
         self.read()
 
     def read(self):
@@ -294,7 +330,7 @@ class Program:
         for raw in lines:
             m = PROC.match(raw)
             if m:
-                current = m.group(1) if m.group(1).startswith("p8ovt_") else None
+                current = m.group(1) if m.group(1).startswith(STUBS) else None
                 continue
             if current is None:
                 continue
@@ -302,8 +338,10 @@ class Program:
                 current = None
                 continue
             m = re.match(r"\s+(?:\.word|jsr|jmp)\s+([A-Za-z_][\w.]*)", raw)
-            if m and m.group(1) in procs and not m.group(1).startswith(("p8_overlay", "p8ov")):
-                self.thunks.setdefault(current, unit_of(unprefix(m.group(1))))
+            if m and not m.group(1).startswith(("p8_overlay", "p8ov")):
+                unit = unit_of(unprefix(m.group(1)))
+                if m.group(1) in procs or unit in self.known_units:
+                    self.thunks.setdefault(current, unit)
         place = MAIN
         stack = []  # (proc name, unit)
         labels = {}  # (proc, label) -> line
@@ -313,6 +351,7 @@ class Program:
         in_thunks = False
         thunk_sizes = []
         thunk = None
+        pending = []  # [string, instructions left] named and not yet given to a call
         for i, raw in enumerate(lines):
             line = raw.split(";", 1)[0].rstrip()
             if not line.strip():
@@ -351,6 +390,9 @@ class Program:
                 stack.append((name, unit))
                 continue
             if PEND.match(line):
+                for name, _ in pending:
+                    self.string_receivers[name].add(None)
+                pending = []
                 if stack:
                     name, _ = stack.pop()
                     if name.startswith("p8ovt_") and thunk is not None:
@@ -385,15 +427,41 @@ class Program:
             op, operand = m.group(1).lower(), (m.group(2) or "").strip()
             if thunk is not None:
                 thunk += instruction_bytes(op, operand)
-            if in_thunks or proc.startswith("p8ovt_"):
+            if in_thunks or proc.startswith("p8ov"):
                 continue
-            if op in ("jsr", "jmp") and operand.startswith("("):
+            if op in ("jsr", "jmp") and (
+                operand.startswith("(") or re.match(r"p8ovr_\d+_pointer\b", operand)
+            ):
                 self.indirect += 1
+                self.indirect_sites[unit] += 1
             elif (op == "jsr" or op in BRANCHES) and operand:
                 # (a jmp or a branch to another subroutine is a call too: a tail call)
                 callee = self.resolve(operand.split()[0], proc, procs)
                 if callee is not None and callee != unit:
                     calls.append((i, proc, unit, callee))
+                if op == "jsr" or callee is not None:
+                    # (what the strings named just before are given to)
+                    for name, _ in pending:
+                        self.string_receivers[name].add(
+                            callee if callee is not None else operand.split()[0]
+                        )
+                    pending = []
+            elif op in ("sta", "stx", "sty") and pending:
+                # (an argument: the string's address goes into a variable of the
+                # subroutine that is called with it)
+                owner = re.split(r"[+\s,]", operand)[0].rsplit(".", 1)[0]
+                if owner in procs and unit_of(unprefix(owner)) != unit:
+                    for entry in pending:
+                        if entry[1] >= STRING_REACH - 2:
+                            self.string_receivers[entry[0]].add(unit_of(unprefix(owner)))
+                            entry[1] = 0
+                    pending = [e for e in pending if e[1] > 0]
+            for entry in pending:
+                entry[1] -= 1
+            for name, left in pending:
+                if left <= 0:
+                    self.string_receivers[name].add(None)
+            pending = [e for e in pending if e[1] > 0]
             if op in BRANCHES and operand:
                 target = operand.split()[0]
                 if target == "-" and proc in minus:
@@ -402,15 +470,19 @@ class Program:
                     backward[proc].append((labels[(proc, target)], i))
             for m in STRING.finditer(operand):
                 self.string_users[m.group(1)].add(unit)
+                if all(e[0] != m.group(1) for e in pending):
+                    pending.append([m.group(1), STRING_REACH])
             for a, b in ADDRESS_OF.findall(operand):
                 name = a or b
                 if self.thunk_target(name):
                     # (the address of a subroutine in an overlay is its way in's: calls
                     # through it are seen as calls from here, once)
                     calls.append((i, proc, unit, self.thunk_target(name)))
+                    self.address_sites[self.thunk_target(name)].add(unit)
                 elif name in procs and not name.startswith(("p8ov", "prog8_interned")):
                     taken = unit_of(unprefix(name))
                     self.address_taken.add(taken)
+                    self.address_sites[taken].add(unit)
                     if self.callbacks and taken != unit:
                         calls.append((i, proc, unit, taken))
         # one loop for each label that branches go back to (a when's cases that each
@@ -430,9 +502,10 @@ class Program:
             self.thunk_bytes = max(thunk_sizes)
 
     def thunk_target(self, name):
-        if not name.startswith("p8ovt_"):
+        """what a way in or out leads to (None: the name is no such thing)"""
+        if not name.startswith(STUBS):
             return None
-        return self.thunks.get(name) or thunk_target(name)
+        return self.thunks.get(name) or thunk_target("p8ovt_" + name[6:])
 
     def resolve(self, target, proc, procs):
         """the unit that a jsr or a branch in proc goes to, None for a label of its own"""
@@ -455,12 +528,13 @@ class Program:
 # ---- the analysis ----
 
 
-def frequencies(calls, roots):
+def frequencies(calls, roots, cold=(), hot=()):
     """how often each subroutine runs, for one run of the program's start: the sum over
     its callers of how often the caller runs times the weight of its calls (8 for each
     loop around one).  A subroutine that nothing is seen to call (the start, a callback,
     an interrupt) runs once.  Subroutines that call each other in a circle are taken
-    together: each runs as often as calls come in from outside the circle."""
+    together: each runs as often as calls come in from outside the circle.  A cold one
+    never runs (and so nothing that only it calls); a hot one runs HOT_RUNS at least."""
     nodes = set(calls) | {c for cs in calls.values() for c in cs} | set(roots)
     # the circles, with Tarjan's algorithm (without recursion), callees first
     index, low, on_stack, stack, order = {}, {}, set(), [], []
@@ -506,6 +580,10 @@ def frequencies(calls, roots):
         runs = called[i]
         if runs == 0 or any(n in roots for n in group):
             runs += 1
+        if any(n in hot for n in group):
+            runs = max(runs, HOT_RUNS)
+        if any(n in cold for n in group):
+            runs = 0
         runs = min(runs, MAX_RUNS)
         for n in group:
             freq[n] = runs
@@ -539,6 +617,17 @@ class Layout:
         )
         self.start = sizes.start or 0
         self.thunk = prog.thunk_bytes or DEFAULT_THUNK
+
+        def each(kind):
+            sizes_of = sizes.stubs.get(kind)
+            return round(sum(sizes_of) / len(sizes_of)) if sizes_of else None
+
+        # the bytes of a way in from main memory, of one from another overlay where
+        # that is another routine, and of a way out (None: the machine has none)
+        self.thunk = each("p8ovt") or self.thunk
+        self.cross = each("p8ovx")
+        self.out = each("p8ovr")
+        self.measured = bool(sizes.stubs)
         self.loader = sizes.costs.get(
             "shared"
         )  # the code in main memory that loads them
@@ -575,9 +664,23 @@ class Layout:
                 self.pinned.setdefault(u, "code of the block itself")
         self.pinned.setdefault("main.start", "the program's start")
         # (a subroutine whose address is taken is called in a way that is not seen)
+        names = set(units) | set(prog.calls)
+
+        def named(patterns):
+            return {
+                u
+                for u in names
+                for pat in patterns or []
+                if fnmatch.fnmatchcase(u, pat) or u.startswith(pat + ".")
+            }
+
+        self.cold = named(args.cold)
+        self.hot = named(args.hot) - self.cold
         self.freq = frequencies(
             prog.calls,
             {"main.start"} | (set() if args.callbacks else prog.address_taken),
+            self.cold,
+            self.hot,
         )
         self.waiting = {}
         for pattern in args.keep or []:
@@ -594,7 +697,7 @@ class Layout:
             return
         main, used, thunks = self.usage()
         real_main = sizes.limit - self.start - sizes.free
-        if thunks and "ways_in" in sizes.costs:
+        if thunks and "ways_in" in sizes.costs and not self.measured:
             self.thunk = round(sizes.costs["ways_in"] / thunks)
             main, used, thunks = self.usage()
         self.correction = (
@@ -651,6 +754,33 @@ class Layout:
         p = self.where(u)
         return p != MAIN and any(self.where(c) != p for c in self.callers[u])
 
+    def ways(self, u):
+        """the bytes in main memory of the ways into u, and of the ways out to it"""
+        p = self.where(u)
+        places = {self.where(c) for c in self.callers[u] if c != u}
+        if p == MAIN:
+            return 0 if self.out is None else self.out * len(places - {MAIN})
+        places.discard(p)
+        if self.cross is None:
+            return self.thunk if places else 0
+        return (self.thunk if MAIN in places else 0) + (
+            self.cross if places - {MAIN} else 0
+        )
+
+    def ways_bytes(self):
+        return sum(self.ways(u) for u in self.size)
+
+    def gain(self, u, k):
+        """the bytes that main memory has more with u in overlay k: its own, less what
+        the ways in and out around it take more"""
+        around = [u] + [c for c in self.prog.calls.get(u, {}) if c in self.size]
+        before = sum(self.ways(c) for c in around)
+        was = self.place[u]
+        self.place[u] = k
+        after = sum(self.ways(c) for c in around)
+        self.place[u] = was
+        return self.size[u] - (after - before)
+
     def usage(self):
         """bytes in main memory and in each overlay"""
         used = Counter()
@@ -664,7 +794,7 @@ class Layout:
             used[MAIN]
             + self.sizes.var_bytes
             + self.sizes.other
-            + thunks * self.thunk
+            + self.ways_bytes()
             + ((self.loader or 0) if self.overlays else 0)
             + self.correction[0]
         )
@@ -680,6 +810,8 @@ class Layout:
 
     def runs(self, caller, callee):
         """how often a call from caller to callee runs (relative: see frequencies())"""
+        if callee in self.cold:
+            return 0
         return min(self.freq.get(caller, 1) * self.prog.calls[caller][callee], MAX_RUNS)
 
     def crossings(self):
@@ -697,6 +829,9 @@ class Layout:
                 b = self.where(callee)
                 if b == MAIN or a == b:
                     continue
+                waits = (
+                    sorted(self.waiting.get(caller, set()) - {b}) if a == MAIN else []
+                )
                 row = (
                     w,
                     caller,
@@ -705,14 +840,14 @@ class Layout:
                     b,
                     self.prog.sites[caller][callee],
                     self.prog.loops[caller][callee],
+                    waits,
                 )
                 if a != MAIN:
                     across.append(row)
                 else:
                     into.append(row)
-                    for j in sorted(self.waiting.get(caller, ())):
-                        if j != b:
-                            across.append((w, caller, -j, callee, b) + row[5:])
+                    if waits:
+                        across.append(row)
         across.sort(key=lambda r: (-r[0], r[1], r[3]))
         into.sort(key=lambda r: (-r[0], r[1], r[3]))
         return across, into
@@ -782,14 +917,16 @@ class Layout:
                 changed = True
         return moves
 
-    def greedy(self, room):
-        """move what is called least for its bytes until main memory fits"""
+    def greedy(self, room, most=None):
+        """move what is called least for the bytes it frees until main memory has the
+        room (or, with most, that many moves): (unit, overlay, calls across more, bytes
+        freed, main memory's bytes then)"""
         moves = []
         while True:
             self.find_waiting()
             main, used, _ = self.usage()
-            if room is None or main <= room:
-                return moves, True
+            if room is None or main <= room or (most is not None and len(moves) >= most):
+                return moves, room is None or main <= room
             best = None
             for u in self.size:
                 if not self.movable(u):
@@ -797,22 +934,74 @@ class Layout:
                 for k in range(1, self.overlays + 1):
                     if self.window and used.get(k, 0) + self.size[u] > self.window:
                         continue
+                    freed = self.gain(u, k)
+                    if freed <= 0:
+                        continue  # (the ways in and out would take more than it has)
                     cost = max(0, self.cost_of_move(u, k))
-                    score = (cost + 0.01) / self.size[u]
+                    score = (cost + 0.01) / freed
                     if best is None or score < best[0]:
-                        best = (score, cost, u, k)
+                        best = (score, cost, u, k, freed)
             if best is None:
                 return moves, False
-            _, cost, u, k = best
+            _, cost, u, k, freed = best
             self.place[u] = k
-            moves.append((u, k, cost))
+            moves.append((u, k, cost, freed, self.usage()[0]))
+
+    def reach(self):
+        """for each unit in main memory, the overlays that it calls into, itself or
+        through others in main memory"""
+        direct = defaultdict(set)
+        inner = defaultdict(set)
+        for caller, callees in self.prog.calls.items():
+            if self.where(caller) != MAIN:
+                continue
+            for callee in callees:
+                if callee not in self.size:
+                    continue
+                if self.where(callee) == MAIN:
+                    inner[callee].add(caller)
+                else:
+                    direct[caller].add(self.where(callee))
+        todo = list(direct)
+        while todo:
+            u = todo.pop()
+            for caller in inner.get(u, ()):
+                if not direct[u] <= direct[caller]:
+                    direct[caller] |= direct[u]
+                    todo.append(caller)
+        return direct
+
+    def library_blocks(self):
+        """the blocks that a block with %option overlay_data calls with its overlay left
+        in the window: the library's, and those with %option overlay_safe (read from the
+        sources that the map names, where they are still there)"""
+        modules = self.sizes.modules
+        roots = {
+            path.split("/prog8lib/")[0] + "/" for path in modules.values() if "/prog8lib/" in path
+        }
+        safe = set()
+        for block, path in modules.items():
+            if any(path.startswith(root) for root in roots):
+                safe.add(block)
+                continue
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    if re.search(r"^\s*%option\b[^;\n]*\boverlay_safe\b", f.read(), re.M):
+                        safe.add(block)
+            except OSError:
+                pass
+        return safe
 
 
 def strings_hint(layout):
-    """the strings in main memory that only one overlay's code names: overlay -> (bytes,
-    how many, the blocks of that code).  They go with the code when those blocks have
-    %option overlay_data."""
+    """the strings in main memory that only one overlay's code names: overlay -> block
+    -> [bytes, how many, bytes that are handed on, to what].  They go with the code when
+    the block has %option overlay_data; "handed on" are those whose address the code
+    gives to something that may not find the overlay there (see string_stays)."""
     found = {}
+    reach = layout.reach()
+    safe = layout.library_blocks()
+    banked = layout.sizes.placing in ("banked", "rom")
     for name, size in layout.sizes.strings.items():
         users = layout.prog.string_users.get(name)
         if not users:
@@ -821,8 +1010,28 @@ def strings_hint(layout):
         if len(places) != 1 or MAIN in places:
             continue
         k = places.pop()
-        n, count, blocks = found.get(k, (0, 0, set()))
-        found[k] = (n + size, count + 1, blocks | {u.split(".")[0] for u in users})
+        block = "+".join(sorted({u.split(".")[0] for u in users}))
+        onward = set()
+        for r in layout.prog.string_receivers.get(name, ()):
+            if r is None:
+                onward.add("a variable or the caller")
+            elif r not in layout.size or r.split(".")[0] in safe:
+                continue  # (a ROM's routine, the library: called with the overlay there)
+            elif layout.where(r) == k:
+                continue
+            elif layout.where(r) != MAIN:
+                onward.add(r)
+            elif banked or reach.get(r, set()) - {k}:
+                # (main memory's code: on a machine with banks the overlay is switched
+                # away for it; where overlays are copied it is still there, until that
+                # code calls into another overlay)
+                onward.add(r)
+        row = found.setdefault(k, {}).setdefault(block, [0, 0, 0, set()])
+        row[0] += size
+        row[1] += 1
+        if onward:
+            row[2] += size
+            row[3] |= onward
     return found
 
 
@@ -852,7 +1061,9 @@ def where_name(p):
     return "main" if p == MAIN else f"overlay {p}"
 
 
-def runs_text(n):
+def runs_text(n, cold=True):
+    if n == 0:
+        return "cold" if cold else "0"
     return f"{n}" if n < 100000 else f"{n // 1000}k" if n < MAX_RUNS else "max"
 
 
@@ -868,9 +1079,26 @@ def report(layout, args):
             line += f" of {room}: " + (
                 f"{room - main} free" if main <= room else f"TOO BIG by {main - room}"
             )
+        ways = f"{thunks} ways into overlays, ~{layout.thunk} bytes each"
+        if layout.cross is not None or layout.out is not None:
+            # (a machine with banks: up to three kinds, each with its own bytes)
+            def places(u):
+                return {layout.where(c) for c in layout.callers[u] if c != u}
+
+            inside = [u for u in layout.size if layout.where(u) != MAIN]
+            from_main = sum(1 for u in inside if MAIN in places(u))
+            ways = f"ways into overlays: {from_main} from main memory, {layout.thunk} bytes each"
+            if layout.cross is not None:
+                others = sum(1 for u in inside if places(u) - {MAIN, layout.where(u)})
+                ways += f", {others} from other overlays, {layout.cross} each"
+            if layout.out is not None:
+                outs = sum(
+                    len(places(u) - {MAIN}) for u in layout.size if layout.where(u) == MAIN
+                )
+                ways += f"; {outs} ways out, {layout.out} each"
         print(
             line
-            + f"  ({thunks} ways into overlays, ~{layout.thunk} bytes each"
+            + f"  ({ways}"
             + (
                 "; the overlay loader not counted: the map does not say)"
                 if layout.loader is None
@@ -900,11 +1128,17 @@ def report(layout, args):
         if not items:
             return
         print(title)
-        for w, caller, a, callee, b, sites, depth in items[:top]:
+        for w, caller, a, callee, b, sites, depth, waits in items[:top]:
             loop = (
                 f", in {'a loop' if depth == 1 else f'{depth} loops'}" if depth else ""
             )
-            here = where_name(a) if a >= 0 else f"main, overlay {-a} waits"
+            here = where_name(a)
+            if waits:
+                here += (
+                    f", overlay{'s' if len(waits) > 1 else ''} "
+                    + ", ".join(str(j) for j in waits)
+                    + f" wait{'' if len(waits) > 1 else 's'}"
+                )
             print(
                 f"  {runs_text(w):>6}  {caller} ({here}) -> {callee} ({where_name(b)})  {sites} call{'s' if sites > 1 else ''}{loop}"
             )
@@ -927,11 +1161,17 @@ def report(layout, args):
             "what is suggested here is a guess from the blocks' names, try it"
         )
     rows(
-        "calls from main memory into an overlay that run in a loop (here or in a caller):",
+        "calls from main memory into an overlay that run in a loop (here or in a caller; "
+        "those where an overlay waits are in the list above too):",
         [r for r in into if r[0] >= WEIGHT_PER_LOOP],
         args.top,
     )
-    if prog.indirect or prog.address_taken:
+    if layout.cold or layout.hot:
+        print(
+            f"--cold: {len(layout.cold)} subroutines never run here, nor what only they call; "
+            f"--hot: {len(layout.hot)} run {HOT_RUNS} times at least"
+        )
+    if prog.indirect or prog.address_sites:
         taken = sorted(u for u in prog.address_taken if u in layout.size)
         print(
             f"not seen: {prog.indirect} calls through an address; "
@@ -942,9 +1182,23 @@ def report(layout, args):
                 else "stay in main memory (--callbacks lets them move)"
             )
         )
-        if args.verbose:
-            for u in taken:
-                print(f"    {u}")
+        if prog.indirect_sites:
+            print(
+                "  the calls through an address are in: "
+                + ", ".join(
+                    f"{u} ({where_name(layout.where(u))})"
+                    + (f" {n} times" if n > 1 else "")
+                    for u, n in sorted(prog.indirect_sites.items())
+                )
+            )
+        known = {u: s for u, s in prog.address_sites.items() if u in layout.size}
+        if known:
+            print("  the subroutines whose address is taken, and where:")
+            for u, sites in sorted(known.items()):
+                print(
+                    f"    {u} ({where_name(layout.where(u))}) in "
+                    + ", ".join(f"{s} ({where_name(layout.where(s))})" for s in sorted(sites))
+                )
     if args.verbose:
         often = sorted(
             (u for u in layout.size if u in prog.proc_units),
@@ -953,7 +1207,7 @@ def report(layout, args):
         print("how often these run, the most first:")
         for u in often[: args.top]:
             print(
-                f"  {runs_text(layout.freq.get(u, 0)):>6}  {u} ({where_name(layout.where(u))})"
+                f"  {runs_text(layout.freq.get(u, 0), u in layout.freq):>6}  {u} ({where_name(layout.where(u))})"
             )
     unseen = layout.unseen()
     if unseen:
@@ -972,34 +1226,112 @@ def report(layout, args):
         if hint:
             print(
                 "strings in main memory that only one overlay's code names "
-                "(%option overlay_data in the blocks puts them there):"
+                "(%option overlay_data in the block puts them there; handed on: given to "
+                "code that may not have that overlay in the window, so copied first):"
             )
-            for k, (n, count, blocks) in sorted(hint.items()):
-                print(
-                    f"  {n:6d}  overlay {k}: {count} strings, named in {', '.join(sorted(blocks))}"
-                )
-        return {str(k): {"bytes": n, "strings": c, "blocks": sorted(b)} for k, (n, c, b) in hint.items()}
+        out = {}
+        for k, blocks in sorted(hint.items()):
+            print(
+                f"  {sum(r[0] for r in blocks.values()):6d}  overlay {k}: "
+                f"{sum(r[1] for r in blocks.values())} strings"
+            )
+            for block, (n, count, onward_bytes, onward) in sorted(blocks.items()):
+                line = f"          {n:6d}  {block}"
+                if onward_bytes:
+                    to = sorted(onward)
+                    line += (
+                        f": {n - onward_bytes} as they are, {onward_bytes} handed on to "
+                        + ", ".join(to[:4])
+                        + (f" and {len(to) - 4} more" if len(to) > 4 else "")
+                    )
+                print(line)
+            out[str(k)] = {
+                "bytes": sum(r[0] for r in blocks.values()),
+                "strings": sum(r[1] for r in blocks.values()),
+                "blocks": {
+                    b: {
+                        "bytes": r[0],
+                        "strings": r[1],
+                        "handed_on_bytes": r[2],
+                        "handed_on_to": sorted(r[3]),
+                    }
+                    for b, r in sorted(blocks.items())
+                },
+            }
+        return out
+
+    def stays():
+        """the largest subroutines that cannot move, with the reason: where one is
+        large, cutting it in two is where the room is"""
+        big = sorted(
+            (
+                u
+                for u in layout.size
+                if u in layout.pinned and layout.where(u) == MAIN and u in prog.proc_units
+            ),
+            key=lambda u: (-layout.size[u], u),
+        )[: max(3, args.top // 4)]
+        if big:
+            print(
+                "the largest that stay in main memory (a part of one, as a subroutine "
+                "of its own, can move):"
+            )
+            for u in big:
+                print(f"  {layout.size[u]:6d}  {u}: {layout.pinned[u]}")
+        return [{"unit": u, "bytes": layout.size[u], "why": layout.pinned[u]} for u in big]
+
+    def moves_rows(moves):
+        for u, k, cost, freed, main in moves:
+            line = (
+                f"  {freed:6d}  {u} -> overlay {k}  (calls across {cost:+d}, "
+                f"runs {runs_text(layout.freq.get(u, 0), u in layout.freq)}"
+            )
+            if freed != layout.size[u]:
+                line += f", {layout.size[u]} bytes of its own"
+            if room is not None:
+                line += f"; {room - main} free then"
+            print(line + ")")
 
     if not args.suggest:
         if free:
             memory("with those moved:")
         return {"free": free, "strings": strings()}
-    moves, fits = layout.greedy(None if room is None else room - args.margin)
+    extra = {"free": free}
+    goal = None if room is None else room - (args.free if args.free is not None else args.margin)
+    main_now = layout.usage()[0]
+    if args.free is None and room is not None and main_now <= goal:
+        # It fits: what could leave main memory next, for room for something new.  The
+        # layout that is suggested stays the one it has.
+        kept = dict(layout.place)
+        more, _ = layout.greedy(-1, args.top)
+        layout.place = kept
+        layout.find_waiting()
+        if more:
+            print(
+                "it fits; what could leave main memory next, the fewest calls for the "
+                "bytes first (--free N: the lines for N bytes free):"
+            )
+            moves_rows(more)
+        extra["more"] = more
+    moves, fits = layout.greedy(goal)
     if moves:
         print("then, the fewest calls for the bytes:")
-        for u, k, cost in moves:
-            print(
-                f"  {layout.size[u]:6d}  {u} -> overlay {k}  (calls across {cost:+d}, runs {runs_text(layout.freq.get(u, 0))})"
-            )
+        moves_rows(moves)
+    extra["stays"] = stays()
     memory(
-        "suggested (an estimate):" if fits else "the best found, and it does not fit:"
+        "suggested (an estimate):"
+        if fits
+        else "the best found, and it does not fit:"
+        if args.free is None
+        else f"the best found, and it does not leave {args.free} bytes free:"
     )
     across, into = layout.crossings()
     rows("calls from one overlay into another then:", across, args.top)
     print("the overlay lines:")
     for line in overlay_lines(layout):
         print("  " + line)
-    return {"free": free, "moves": moves, "fits": fits, "strings": strings()}
+    extra.update({"moves": moves, "fits": fits, "strings": strings()})
+    return extra
 
 
 def as_json(layout, before, extra):
@@ -1008,18 +1340,31 @@ def as_json(layout, before, extra):
     layout.place = before
     main, used, thunks = layout.usage()
     across, into = layout.crossings()
+    ways_bytes = layout.ways_bytes()
     layout.place = after
 
     def row(r):
-        w, caller, a, callee, b, sites, depth = r
+        w, caller, a, callee, b, sites, depth, waits = r
         return {
             "runs": w,
             "caller": caller,
             "caller_in": a,
+            "waiting": waits,
             "callee": callee,
             "callee_in": b,
             "calls": sites,
             "loops": depth,
+        }
+
+    def move(m):
+        u, k, cost, freed, main = m
+        return {
+            "unit": u,
+            "overlay": k,
+            "bytes": layout.size[u],
+            "freed": freed,
+            "calls_across": cost,
+            "main_then": main,
         }
 
     return {
@@ -1032,6 +1377,9 @@ def as_json(layout, before, extra):
         "overlays": {str(k): n for k, n in used.items()},
         "ways_in": thunks,
         "way_in_bytes": layout.thunk,
+        "way_in_from_overlay_bytes": layout.cross,
+        "way_out_bytes": layout.out,
+        "ways_bytes": ways_bytes,
         "units": {
             u: {
                 "bytes": n,
@@ -1047,14 +1395,19 @@ def as_json(layout, before, extra):
         "strings_for_overlay_data": extra.get("strings", {}),
         "calls_through_address": layout.prog.indirect,
         "address_taken": sorted(layout.prog.address_taken),
+        "address_taken_in": {
+            u: sorted(s) for u, s in sorted(layout.prog.address_sites.items())
+        },
+        "calls_through_address_in": dict(sorted(layout.prog.indirect_sites.items())),
+        "cold": sorted(layout.cold),
+        "hot": sorted(layout.hot),
+        "stays": extra.get("stays", []),
         "free_moves": [
             {"unit": u, "overlay": k, "bytes": layout.size[u]}
             for u, k in extra.get("free", [])
         ],
-        "moves": [
-            {"unit": u, "overlay": k, "bytes": layout.size[u], "calls_across": c}
-            for u, k, c in extra.get("moves", [])
-        ],
+        "moves": [move(m) for m in extra.get("moves", [])],
+        "more": [move(m) for m in extra.get("more", [])],
         "suggested": (
             {
                 "main": layout.usage()[0],
@@ -1081,6 +1434,8 @@ def overlays(args):
     prog = Program(asm, set(sizes.units), args.callbacks)
     layout = Layout(prog, sizes, args)
     before = dict(layout.place)
+    if args.free is not None:
+        args.suggest = True
     if args.json:
         out = sys.stdout
         sys.stdout = open(os.devnull, "w")
@@ -1098,7 +1453,9 @@ def number(text):
 
 def main():
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        fromfile_prefix_chars="@",
     )
     sub = ap.add_subparsers(dest="analysis", required=True)
     ov = sub.add_parser(
@@ -1106,6 +1463,7 @@ def main():
         help="the calls across overlays, and a layout that fits",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        fromfile_prefix_chars="@",
     )
     ov.add_argument(
         "asm", help="the program's assembly (name.asm), from a build with its overlays"
@@ -1118,6 +1476,27 @@ def main():
         "--suggest",
         action="store_true",
         help="also a layout that fits, as %%overlay lines",
+    )
+    ov.add_argument(
+        "--free",
+        type=int,
+        metavar="N",
+        help="a layout that leaves N bytes of main memory free (with --suggest's lines), "
+        "also for a program that fits already; --margin does not count then",
+    )
+    ov.add_argument(
+        "--cold",
+        action="append",
+        metavar="NAME",
+        help="a block, a block.sub or a pattern (uilib.ask_*) that runs seldom: an error, "
+        "a dialog.  It counts as never run, with what only it calls (can be repeated)",
+    )
+    ov.add_argument(
+        "--hot",
+        action="append",
+        metavar="NAME",
+        help="one that runs all the time whatever the calls look like: the key loop, a "
+        "redraw (can be repeated)",
     )
     ov.add_argument(
         "--overlays",

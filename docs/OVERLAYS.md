@@ -270,6 +270,7 @@ p8analyze overlays main.asm              # the calls that cross overlays, what c
 p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
 p8analyze overlays main.asm --suggest --keep buffer --margin 2400
 p8analyze overlays main.asm --suggest --callbacks
+p8analyze overlays main.asm --free 4000 --cold 'uilib.ask_*'
 ```
 
 It reports how full main memory and each overlay are, the calls from one
@@ -278,7 +279,15 @@ first), the calls from main memory into an overlay that run in a loop, and
 the subroutines in main memory that only one overlay calls, which can go
 there at no cost.  `--suggest` makes up a layout that fits: first what
 costs nothing, then what runs least for its bytes.  How often something
-runs is an estimate from the loops around its calls.
+runs is an estimate from the loops around its calls; `--cold` and `--hot`
+name what the estimate cannot know (an error's path, a dialog, the key
+loop).
+
+For a program that fits, `--suggest` lists what could leave main memory
+next, with the bytes each move frees, and `--free N` writes the lines for
+N bytes free.  The strings that `%option overlay_data` would move are
+counted block by block, apart from those that the code hands on to
+something outside its overlay, which need a copy first.
 
 What it takes from the compiler, through the map: the sizes to the byte,
 where everything is now, and the list above of what cannot go, with the

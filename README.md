@@ -570,6 +570,9 @@ p8c -target mega65 -map main.p8          # main.asm and main.p8map, also when it
 p8analyze overlays main.asm              # the calls that cross overlays, and what could move for free
 p8analyze overlays main.asm --suggest    # and %overlay lines for a layout that fits
 p8analyze overlays main.asm --suggest --margin 1300 --keep uilib.getkey
+p8analyze overlays main.asm --free 4000  # a program that fits: the lines for 4000 bytes free
+p8analyze overlays main.asm --cold 'uilib.ask_*' --hot main.key_loop
+p8analyze overlays main.asm @layout.opts # options from a file, one to a line
 p8analyze overlays main.asm -v           # also the subroutines that run the most
 p8analyze overlays main.asm --json       # everything, for a script
 ```
@@ -578,13 +581,18 @@ The map is looked for beside the assembly (`--map` names another).
 
 **What it reports.**  How full main memory and each overlay are, to the
 byte as the map has them, with the ways into the overlays and the loader
-they share.  The calls from one overlay into another: each brings the
+they share.  (On the X16 and in a cartridge there are three kinds of way,
+each with its bytes from the map: into an overlay from main memory, into
+it from another overlay, and out of an overlay into main memory and back.)  The calls from one overlay into another: each brings the
 callee's overlay in and the caller's back, every time, so two routines that
 call each other are better in the same overlay.  (That is a copy of the
 whole overlay where the machine copies them, the C64 with its REU and the
 MEGA65; on the X16 and in a cartridge it is a change of bank, which is
-quick, and the tool weighs it so.)  The calls from main memory
-into an overlay that run in a loop.  The subroutines in main memory that
+quick, and the tool weighs it so.)  A call from main memory counts among
+them when an overlay waits above it, however many subroutines of main
+memory are in between: `main.price (main, overlay 1 waits) -> ledger.lookup
+(overlay 2)`.  The calls from main memory into an overlay that run in a
+loop.  The subroutines in main memory that
 only one overlay calls: they can go into that overlay without any call
 crossing, and the report gives the sizes with them moved.
 
@@ -596,6 +604,20 @@ loop counts 64.  So what runs for every key comes out far ahead of what
 runs once at the start or once for a command.  Subroutines that call each
 other in a circle count as one.
 
+The estimate cannot know that a path is an error's, or a dialog that waits
+for a key, or that something runs for every key.  **`--cold NAME`** says
+that a subroutine (a block, a `block.sub`, a pattern as `uilib.ask_*`)
+runs seldom: it counts as never run, and so does what only it calls.
+**`--hot NAME`** says that one runs all the time (4096 times at least).
+Both can be repeated, and a file of options (`@layout.opts`, one to a
+line) keeps them.
+
+**Calls through an address** are not seen.  The report names the
+subroutines in which they are, and every subroutine whose address is taken
+with the subroutines that take it, so that the two can be put together by
+hand: a callback in another overlay than the code that calls it is two
+overlays brought in for each call.
+
 **`--suggest`** makes up a layout that fits and writes its `%overlay`
 lines: first what costs nothing, then what runs least for its bytes.  Each
 move shows how many calls it makes cross (`calls across +3200`) and how
@@ -605,7 +627,20 @@ runs all the time, and a sign that what is left to move costs speed.
 holds a block or a subroutine in main memory, and `--margin` is the room it
 leaves free in main memory (256 bytes unless given).  The sizes of a
 layout that it makes up are an estimate from the map's; build it to see
-the real ones.
+the real ones (where the variables behind the program start at a page's
+border, the free bytes of a build move a page at a time).
+
+**A program that fits** gets, with `--suggest`, the list of what could
+leave main memory next, in the same order, each with the bytes it frees
+and the bytes free after it: room for something new.  **`--free N`** writes
+the `%overlay` lines for N bytes free.  What a move frees is the
+subroutine's bytes less what the ways in and out around it take more, or
+plus what they take less: on the X16 a routine that several overlays call
+has a way out for each, which go when it moves, so `12 bytes of its own`
+can free 30.  A move that would free nothing is not made.  The report also
+lists the largest subroutines that have to stay, with the reason: where
+one is large (the program's `start`), a part of it as a subroutine of its
+own can move.
 
 **What cannot go into an overlay** is the compiler's to say, and the map
 has it: the blocks that its own code calls, a subroutine that assembly
@@ -619,7 +654,16 @@ from the blocks' names, and says so.)
 **Strings.**  A string stays in main memory unless the block that uses it
 has `%option overlay_data` (see `docs/OVERLAYS.md` for what that asks of
 the block).  The report says how many bytes of strings only one overlay's
-code names, and in which blocks the option would move them there.
+code names, block by block, and how many of those bytes are **handed on**:
+given to a subroutine that may not have that overlay in the window (code in
+main memory on the X16, where the bank is switched away for it; on the
+other machines another overlay's code, or main memory's that calls into
+another overlay), kept in a variable, or returned.  Those need a copy in
+main memory first; the rest can move as they are.  The tool follows a
+string into the call it is an argument of and no further: a subroutine in
+the same overlay that gives its argument on is not seen.  The library and
+blocks with `%option overlay_safe` (read from the sources the map names)
+are called with the overlay left where it is.
 
 **What it does not see.**  How often a call really runs.  Calls through an
 address (callbacks, vectors): a subroutine whose address the program takes

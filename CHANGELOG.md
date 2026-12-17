@@ -1,5 +1,27 @@
 # Changes
 
+## Unreleased
+
+### Added
+
+- `p8analyze overlays`: for a program that fits, `--suggest` lists what
+  could leave main memory next, and `--free N` writes the `%overlay` lines
+  for N bytes free.  `--cold NAME` and `--hot NAME` say what runs seldom
+  (an error, a dialog) and what runs all the time; `@file` reads options
+  from a file.  The report names the subroutines whose address is taken
+  and where, the largest subroutines that have to stay, and of the strings
+  that `%option overlay_data` would move, those that the code hands on.
+
+### Fixed
+
+- `p8analyze overlays` on the X16 and for a cartridge saw no call from one
+  overlay into another and none out of an overlay, so its lists were
+  short there and a way in counted 36 bytes where it has 9: it counts the
+  three kinds of way now, with their bytes from the map.
+- `p8analyze overlays` gave a call from main memory a row for each overlay
+  that waits; it is one row now, and marked in the list of calls from main
+  memory too.
+
 ## 0.13.1
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
