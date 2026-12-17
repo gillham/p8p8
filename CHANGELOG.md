@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
+
+### Changed
+
+- The library's copy of upstream's is that of 2026-12-16.  With it come
+  `floats.parse` in plain Prog8 for the Commodore machines and the X16 (no
+  ROM routine: it works on an X16 with a ROM before R47 too), the Amigas'
+  `izx` module, and on the 68000 machines `strings.find`,
+  `strings.startswith`, `strings.endswith` and `math.atan2`, which 0.13.0
+  did not have.
+
+### Added
+
+- 6502: the signed `divmod()` (`q, r = divmod(-7, 3)` gives -2 and -1) and
+  the remainder of two `long` values, as upstream has them since 14.1.  The
+  quotient is cut off towards zero and the remainder has the sign of the
+  first number, on every target.  (The remainder of a `byte` and a `word`
+  with a sign was there already.)
+
+### Fixed
+
+- A signed `divmod()` divided without the signs on the 68000 and the
+  LLVM targets and on the Z80, the 6809 and the 8086.
+
 ## 0.13.0
 
 Level with upstream's master at ebb3cf8c5 and the LLVM branch at 4ec9240e1,

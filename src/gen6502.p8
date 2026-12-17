@@ -5606,6 +5606,21 @@ gen6502 {
         }
     }
 
+    ; The remainder of two longs: the library's division leaves it in the two scratch
+    ; words, with the sign of the first number (as upstream's has it since 14.1).
+    sub long_remainder(^^ir.Instr i) {
+        long_operands(i)
+        ins("jsr", "prog8_math.div_longs")
+        ins("lda", "P8ZP_SCRATCH_W1")
+        sta_reg(i.r1, 0)
+        ins("lda", "P8ZP_SCRATCH_W1+1")
+        sta_reg(i.r1, 1)
+        ins("lda", "P8ZP_SCRATCH_W2")
+        sta_reg(i.r1, 2)
+        ins("lda", "P8ZP_SCRATCH_W2+1")
+        sta_reg(i.r1, 3)
+    }
+
     sub long_result(uword r) {
         ubyte k
         for k in 0 to 3 {
@@ -8501,14 +8516,18 @@ gen6502 {
                     sta_reg(i.r1, 1)
                     anon_label("+")
                 }
+                else if size == 4
+                    long_remainder(i)
                 else
                     error("a signed remainder of this size is not supported yet", 0)
             }
-            ir.OP_DIV, ir.OP_DIVR, ir.OP_MOD, ir.OP_MODR, ir.OP_DIVS, ir.OP_DIVSR, ir.OP_DIVMODR, ir.OP_DIVMOD -> {
+            ir.OP_DIV, ir.OP_DIVR, ir.OP_MOD, ir.OP_MODR, ir.OP_DIVS, ir.OP_DIVSR, ir.OP_DIVMODR, ir.OP_DIVMOD,
+            ir.OP_SDIVMODR, ir.OP_SDIVMOD -> {
                 second_operand(i)
-                bool signed_div = i.op == ir.OP_DIVS or i.op == ir.OP_DIVSR
+                bool signed_both = i.op == ir.OP_SDIVMODR or i.op == ir.OP_SDIVMOD
+                bool signed_div = i.op == ir.OP_DIVS or i.op == ir.OP_DIVSR or signed_both
                 bool want_mod = i.op == ir.OP_MOD or i.op == ir.OP_MODR
-                bool both = i.op == ir.OP_DIVMODR or i.op == ir.OP_DIVMOD
+                bool both = i.op == ir.OP_DIVMODR or i.op == ir.OP_DIVMOD or signed_both
                 byte dshift = -1
                 if okind == K_IMM and not signed_div and not both
                     dshift = power_of_two(ovalue, size)
@@ -8549,8 +8568,12 @@ gen6502 {
                         sta_reg(i.r1, 0)
                     else {
                         ins("sty", cell(i.r1, 0))
-                        if both and i.mode == ir.M_RR
+                        if both and i.mode == ir.M_RR {
+                            ; (the signed routine keeps its remainder in a variable of its own)
+                            if signed_both
+                                ins("lda", "prog8_math.divmod_b_asm._remainder")
                             sta_reg(i.r2, 0)
+                        }
                     }
                 }
                 else if size == 2 {
@@ -8579,7 +8602,9 @@ gen6502 {
                         sta_reg(target, 1)
                     }
                 }
-                else if size == 4 and not want_mod and not both {
+                else if size == 4 and want_mod
+                    long_remainder(i)
+                else if size == 4 and not both {
                     ; (the library's 32 bit division is the signed one)
                     long_operands(i)
                     ins("jsr", "prog8_math.div_longs")

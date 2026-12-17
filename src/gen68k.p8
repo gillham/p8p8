@@ -2771,6 +2771,20 @@ gen68k {
                 rg(i.r2, t)
                 nl()
             }
+            ir.OP_SDIVMODR -> {
+                ; the signed one: r1 = the quotient, towards zero, r2 = the remainder, with
+                ; the sign of the first (a byte or a word; divmod() takes no long)
+                load_sx(i.r1, t, "d0")
+                load_sx(i.r2, t, "d1")
+                ins("divs.w  d1,d0")
+                ins("move.l  d0,d1")
+                ins("swap  d1")
+                store_d0(i.r1, t)
+                op("move", t)
+                put("d1,")
+                rg(i.r2, t)
+                nl()
+            }
             ir.OP_SQRT -> {
                 ; r1 = the root of r2, by the library's routines: of a byte or a word a byte, of a long a word
                 ^^ubyte routine = "math._sqrt_ub"
@@ -3683,7 +3697,7 @@ gen68k {
             }
             if j.r1 == r and (address or not reads_first(j.op))
                 return false
-            if src != 0 and ((j.r1 == src and not reads_first(j.op)) or (j.r2 == src and j.op == ir.OP_DIVMODR))
+            if src != 0 and ((j.r1 == src and not reads_first(j.op)) or (j.r2 == src and (j.op == ir.OP_DIVMODR or j.op == ir.OP_SDIVMODR)))
                 return false
             if constant and j.r1 == r {
                 when j.op {
@@ -3695,7 +3709,7 @@ gen68k {
                 }
             }
             if j.r2 == r {
-                if j.op == ir.OP_DIVMODR
+                if (j.op == ir.OP_DIVMODR or j.op == ir.OP_SDIVMODR)
                     return false
                 if address and j.op != ir.OP_LOADI and j.op != ir.OP_STOREI and j.op != ir.OP_STOREZI and j.op != ir.OP_LOADR
                     return false
@@ -3726,7 +3740,7 @@ gen68k {
 
     ; is x written by instruction j (x a virtual register; its variable, when it shares one's register)
     sub changed_by(^^ir.Instr j, uword x) -> bool {
-        if (j.r1 == x and not reads_first(j.op)) or (j.r2 == x and j.op == ir.OP_DIVMODR)
+        if (j.r1 == x and not reads_first(j.op)) or (j.r2 == x and (j.op == ir.OP_DIVMODR or j.op == ir.OP_SDIVMODR))
             return true
         ^^ir.Arg a = j.results
         while a != 0 {
@@ -3880,7 +3894,7 @@ gen68k {
                     return false
                 a = a.next
             }
-            if j.r2 == r and j.op == ir.OP_DIVMODR
+            if j.r2 == r and (j.op == ir.OP_DIVMODR or j.op == ir.OP_SDIVMODR)
                 return false
             if j.type == ir.T_FLOAT and (j.r1 == r or j.r2 == r)
                 return false

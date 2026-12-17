@@ -3229,7 +3229,10 @@ irgen {
                 ubyte remt
                 rem, remt = expression(da.next)
                 rem = convert(rem, remt, dt, false)
-                void ir.emit_rr(chunk, ir.OP_DIVMODR, dt, dr, rem)
+                if types.is_signed(da.type)
+                    void ir.emit_rr(chunk, ir.OP_SDIVMODR, dt, dr, rem)
+                else
+                    void ir.emit_rr(chunk, ir.OP_DIVMODR, dt, dr, rem)
                 if target.kind != ast.N_VOID
                     store(target, dr, dt, false)
                 if target.next != 0 and target.next.kind != ast.N_VOID
