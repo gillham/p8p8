@@ -17,7 +17,13 @@ block `xdev`: finding the memory, the copies, where the area starts, what
 lies before the scratch regions, the words of `require()`); the REU is one
 device and the Commander X16's banked RAM another.  The cache of pages
 (`xpages`) is built, after the editor's `pagemem`: slots where memory is
-copied, in place where it is mapped.  This page is for working on the
+copied, in place where it is mapped.  A device also says how many entries
+its catalog has (`xdev.SLOTS`: 126 in `$1000` bytes) and whether overlays
+can be in its memory (`xdev.OVERLAYS`), since the Picocomputer 6502's XRAM
+is a device too: 64 KB in all, so its catalog is two pages with 13 names,
+and its overlays are files in the ROM.  There an `xmem` address is the far
+address of the byte (`$10000` up), and the regions are also what the video
+and the sound chips are pointed at.  This page is for working on the
 compiler and its library and is not installed.
 
 ## Why

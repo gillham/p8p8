@@ -3642,6 +3642,64 @@ main {
             out.nl()
             out.exit(1)
         }
+        rp6502_sym(name)
+    }
+
+    ; The names of a Picocomputer 6502 program for the machine's tools (<name>.sym
+    ; beside the ROM file: the emulator's scripts take a name from it where a number
+    ; goes), from the assembler's list of labels.  A line is a name, "address", the
+    ; value and three things a label does not have; a name is the one in the source,
+    ; with dots (main.start.count).
+    sub rp6502_sym(^^ubyte name) {
+        if io_platform.file_size(ov_output(name, ".vice-mon-list")) <= 0
+            return
+        ^^ubyte labels
+        long size
+        labels, size = ov_read(ov_path.data)
+        ^^buf.Buf sym = buf.new(size + size / 2 + 64)
+        long at = 0
+        while at < size {
+            long line = at
+            while at < size and labels[at] != '\n'
+                at++
+            long end = at
+            at++
+            ; "al 846 .p8b_main:p8v_arrow"
+            if end - line < 7 or labels[line] != 'a' or labels[line + 1] != 'l' or labels[line + 2] != ' '
+                continue
+            long digits = line + 3
+            long dot = digits
+            while dot < end and labels[dot] != ' '
+                dot++
+            if dot - digits > 4 or dot + 2 >= end or labels[dot + 1] != '.'
+                continue
+            long c = dot + 2
+            bool first = true
+            while c < end {
+                ; (a part's "p8b_", "p8s_", "p8v_" is the compiler's, not the source's)
+                if first and c + 4 < end and labels[c] == 'p' and labels[c + 1] == '8' and labels[c + 3] == '_'
+                    c += 4
+                first = false
+                if labels[c] == ':' {
+                    buf.add_byte(sym, '.')
+                    first = true
+                } else if labels[c] != '\r'
+                    buf.add_byte(sym, labels[c])
+                c++
+            }
+            buf.add_str(sym, " address 0x")
+            repeat 4 - ((dot - digits) as ubyte)
+                buf.add_byte(sym, '0')
+            buf.add_bytes(sym, labels + digits, dot - digits)
+            buf.add_str(sym, " - - -\n")
+        }
+        if not io_platform.write_file(ov_output(name, ".sym"), sym.data, sym.len) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(ov_path.data)
+            out.nl()
+            out.exit(1)
+        }
     }
 
     sub rp6502_rom(^^ubyte name, ^^ubyte built) -> ^^ubyte {
@@ -3661,6 +3719,7 @@ main {
             out.exit(1)
         }
         io_platform.delete_file(ov_output(name, built))
+        rp6502_sym(name)
         return ".rp6502"
     }
 

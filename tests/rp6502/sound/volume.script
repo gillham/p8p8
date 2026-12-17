@@ -1,0 +1,13 @@
+# channel 2 at $fe10; its decay byte (level, rate) is at $fe14
+wait "true held"
+peek xram:$fe14 $48
+wait "quieter"
+peek xram:$fe14 $98
+wait "silent"
+peek xram:$fe14 $f8
+# the library's own copy, by its name (volume.sym, which p8c writes beside the ROM file)
+peek rp6502_sound.psg_decay+2 $f8
+wait "again"
+peek xram:$fe13 $13 $05 $27
+wait exit
+expect exit 0

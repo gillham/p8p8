@@ -1,0 +1,6 @@
+stream true 0:20000 0:0 0 100 0
+stream full 0:20000 
+kept false true 0:100 3 198
+rects true 2 3 2 2 1 1 false
+rects full true false 0
+done

@@ -1,0 +1,8 @@
+true false true base 1 catalog false $0000fe00 
+scratch $00010200 $00011500 $00010200 $0000ea00 
+kept $0001e000 false $0000ca00 
+far 46 7
+next: catalog true $00000000 true true 1016 7 46
+its own $00010200 5a5a
+true xram is full of kept data
+$00000000 $0000fd00 

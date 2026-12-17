@@ -21,6 +21,24 @@ Level with upstream's master at 660915201 and the LLVM branch at 14c683091.
   first number, on every target.  (The remainder of a `byte` and a `word`
   with a sign was there already.)
 
+- Picocomputer 6502: `xmem`, the extended memory by name, on XRAM.  A
+  program and its libraries ask for their parts of XRAM (a screen's cells,
+  a config, a palette, a buffer) instead of agreeing on numbers, and a kept
+  region is found by the next program.  The catalog is 512 bytes there;
+  `xdev.start` leaves the XRAM below an address alone.  `xstream`, `xrects`
+  and `xpages` work on it.
+- Picocomputer 6502: `rp6502_vga.font_glyph` puts a glyph into a font in
+  XRAM, and `rp6502_sound.psg_volume` changes how loud a held note is.
+- Picocomputer 6502: `p8c` writes `name.sym` beside the ROM file, the
+  program's names with their addresses as the machine's emulator reads
+  them: a script says `peek main.score 10`.
+
+### Documented
+
+- Picocomputer 6502: how a font is laid out in XRAM (by rows, not by
+  glyphs), which half of a cell's colour byte is the foreground, and which
+  black covers the plane below.
+
 ### Fixed
 
 - A signed `divmod()` divided without the signs on the 68000 and the
