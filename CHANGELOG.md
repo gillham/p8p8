@@ -12,6 +12,17 @@
   and where, the largest subroutines that have to stay, and of the strings
   that `%option overlay_data` would move, those that the code hands on.
 
+- `p8analyze overlays`: four calls or more in a subroutine of which only
+  one can run (a `when`'s arms) share its runs.  A call from main memory
+  with an overlay waiting counts the runs that come by way of that overlay.
+  The calls from main memory that may bring an overlay in each time, where
+  another is used in between, are a list of their own and a cost of a move.
+  `--overlay-margin N` (32) leaves room in the overlays.  A map of another
+  build than the assembly is said.
+- `-map` and `-overlayinfo`: a subroutine whose assembly installs a handler
+  that is in its own code (the library's keyboard device on the C64, the
+  VIC-20 and the X16) stays in main memory; it was said to be free to go.
+
 ### Fixed
 
 - `p8analyze overlays` on the X16 and for a cartridge saw no call from one

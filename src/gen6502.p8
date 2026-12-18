@@ -2261,7 +2261,23 @@ gen6502 {
     ; of a line), for the test whether it writes to one of them
     const ubyte DEFINED = 96
     ^^pointer defined_names = 0
+    bool[DEFINED] defined_code      ; the name is a label of instructions, not of data
     ubyte defined_count = 0
+
+    ; is there an instruction at this place of an assembly text (after spaces)?
+    sub asm_instruction_at(^^ubyte text, long c, long limit) -> bool {
+        while c < limit and (text[c] == ' ' or text[c] == '\t')
+            c++
+        if c + 3 > limit
+            return false
+        ubyte n
+        for n in 0 to 2 {
+            ubyte ch = text[c + n] | 32
+            if ch < 'a' or ch > 'z'
+                return false
+        }
+        return c + 3 == limit or text[c + 3] == ' ' or text[c + 3] == '\t' or text[c + 3] == '\n' or text[c + 3] == ';'
+    }
 
     sub verdict_scan(^^ubyte text, long length) {
         if text == 0
@@ -2298,6 +2314,15 @@ gen6502 {
                             and not (first_len == 3 and c == line_end) {
                         ; (a word of three letters with something after it is an instruction)
                         defined_names[defined_count] = strtab.intern(text + first, first_len as uword)
+                        ; (what it labels: on its own line, or on the next one)
+                        long after = c
+                        while after < line_end and (text[after] == ' ' or text[after] == '\t' or text[after] == ':')
+                            after++
+                        if after < line_end and text[after] != ';'
+                            defined_code[defined_count] = asm_instruction_at(text, after, line_end)
+                        else
+                            defined_code[defined_count] = line_end + 1 < length and (text[line_end + 1] == ' ' or text[line_end + 1] == '\t')
+                                and asm_instruction_at(text, line_end + 1, length)
                         defined_count++
                     }
                 }
@@ -2331,8 +2356,11 @@ gen6502 {
                             long w = c
                             while c < line_end and asm_name_char(text[c])
                                 c++
-                            if c - w < 200
+                            if c - w < 200 {
                                 verdict_name(text + w, c - w, writes and operand)
+                                if w >= 2 and text[w - 2] == '#' and (text[w - 1] == '<' or text[w - 1] == '>')
+                                    verdict_own_address(text + w, c - w)
+                            }
                             operand = false
                         }
                         else
@@ -2340,6 +2368,32 @@ gen6502 {
                     }
                 }
                 k = line_end + 1
+            }
+        }
+    }
+
+    ; "#<name" in assembly, where the name is a label of instructions in that same text:
+    ; the address of its own code goes somewhere, into a vector as a rule (an interrupt
+    ; handler, the KERNAL's word of a key).  In an overlay that code is only there while
+    ; the overlay is, so the subroutine stays.
+    sub verdict_own_address(^^ubyte spelled, long length) {
+        ^^ubyte name = strtab.intern(spelled, length as uword)
+        ubyte d
+        for d in 0 to defined_count {
+            if d < defined_count and defined_code[d] {
+                ^^ubyte known = defined_names[d]
+                if known == name {
+                    str takes = "its assembly takes the address of its own code (a handler that it installs)"
+                    if scan_sub != 0 {
+                        if scan_sub.why_not == 0
+                            scan_sub.why_not = takes
+                        if scan_block.why_not == 0
+                            scan_block.why_not = reason("its subroutine ", short_name(scan_sub.name), " takes the address of its own code")
+                    }
+                    else if scan_block.why_not == 0
+                        scan_block.why_not = takes
+                    return
+                }
             }
         }
     }

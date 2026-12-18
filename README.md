@@ -577,7 +577,9 @@ p8analyze overlays main.asm -v           # also the subroutines that run the mos
 p8analyze overlays main.asm --json       # everything, for a script
 ```
 
-The map is looked for beside the assembly (`--map` names another).
+The map is looked for beside the assembly (`--map` names another).  A map
+that is older than the assembly, or has subroutines in other places, is
+another build's: the report says so first.
 
 **What it reports.**  How full main memory and each overlay are, to the
 byte as the map has them, with the ways into the overlays and the loader
@@ -591,8 +593,13 @@ MEGA65; on the X16 and in a cartridge it is a change of bank, which is
 quick, and the tool weighs it so.)  A call from main memory counts among
 them when an overlay waits above it, however many subroutines of main
 memory are in between: `main.price (main, overlay 1 waits) -> ledger.lookup
-(overlay 2)`.  The calls from main memory into an overlay that run in a
-loop.  The subroutines in main memory that
+(overlay 2)`, with the runs that come by way of the waiting overlay (`; of
+12789 runs` says how many there are in all).  The calls from main memory
+that may bring an overlay in each time, because the caller, or what calls
+it, uses another overlay in between: a key loop in main memory that calls
+the editing in one overlay and the drawing in another has the two take
+turns at every key.  A call back into the overlay that waits brings
+nothing in and is in neither list.  The subroutines in main memory that
 only one overlay calls: they can go into that overlay without any call
 crossing, and the report gives the sizes with them moved.
 
@@ -602,7 +609,11 @@ for each call inside it, and a subroutine runs as often as all the calls to
 it together: a call in a loop of a subroutine that is itself called in a
 loop counts 64.  So what runs for every key comes out far ahead of what
 runs once at the start or once for a command.  Subroutines that call each
-other in a circle count as one.
+other in a circle count as one.  Four calls or more in one subroutine of
+which only one can run (the arms of a `when`, a chain of `if`-`else`) share
+the count: each is `one of 20 ways`.  The tool sees that in the branches
+of the assembly; an early way out with a call (an error) looks like an arm
+too, until its routine is named with `--cold`.
 
 The estimate cannot know that a path is an error's, or a dialog that waits
 for a key, or that something runs for every key.  **`--cold NAME`** says
@@ -619,13 +630,16 @@ hand: a callback in another overlay than the code that calls it is two
 overlays brought in for each call.
 
 **`--suggest`** makes up a layout that fits and writes its `%overlay`
-lines: first what costs nothing, then what runs least for its bytes.  Each
-move shows how many calls it makes cross (`calls across +3200`) and how
+lines: first what costs nothing, then what costs least for its bytes.  Each
+move shows what it costs (`cost +3200`: 50 for each run of a call that
+brings two overlays in, 25 for one from main memory that may bring one in,
+1 for a way in alone; 3, 1.5 and 1 where an overlay is a bank) and how
 often the subroutine runs: a large number there is code that the program
 runs all the time, and a sign that what is left to move costs speed.
 `--overlays N` lets it use more overlays than the program has, `--keep`
-holds a block or a subroutine in main memory, and `--margin` is the room it
-leaves free in main memory (256 bytes unless given).  The sizes of a
+holds a block or a subroutine in main memory, `--margin` is the room it
+leaves free in main memory (256 bytes unless given) and `--overlay-margin`
+the room in each overlay (32).  The sizes of a
 layout that it makes up are an estimate from the map's; build it to see
 the real ones (where the variables behind the program start at a page's
 border, the free bytes of a build move a page at a time).
@@ -645,7 +659,9 @@ own can move.
 **What cannot go into an overlay** is the compiler's to say, and the map
 has it: the blocks that its own code calls, a subroutine that assembly
 somewhere else names (only calls in Prog8 code are led into an overlay), an
-interrupt handler, assembly that keeps variables in its own code on a
+interrupt handler, a routine whose assembly installs a handler that is in
+its own code (`lda #<_interrupt` and a store into a vector: the library's
+keyboard device), assembly that keeps variables in its own code on a
 machine where an overlay is copied in afresh, a subroutine that chooses a
 bank itself on the X16.  The tool never moves those, and `-v` and `--json`
 show the reason of each.  (With the map of an older p8c it has to guess

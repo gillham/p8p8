@@ -237,6 +237,9 @@ It says no when
   Prog8 code are led into an overlay (assembly inside the block itself is no
   obstacle to moving the whole block);
 - a subroutine is installed as an interrupt handler;
+- a subroutine's assembly takes the address of a label of instructions in
+  its own text (`lda #<_interrupt`): a handler that it installs, which
+  would only be there while the overlay is;
 - on the X16 and the GameTank, a subroutine chooses a bank itself;
 - on the machines that copy an overlay in, and where it is ROM, the block's
   assembly keeps variables in its own code (it writes to a place that the

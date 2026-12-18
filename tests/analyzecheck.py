@@ -7,6 +7,7 @@ Usage: tests/analyzecheck.py p8c      (needs 64tass)
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -65,6 +66,29 @@ with tempfile.TemporaryDirectory() as work:
         )
         check(t + "... and in the calls from main memory too", has(d["into"], "main.price", "ledger.lookup"))
         check(t + "main.start -> stock.list has nothing waiting", has(d["into"], "main.start", "stock.list")[0]["waiting"] == [])
+        # a dispatcher's calls share its runs; an error's way out is no arm
+        row = has(d["into"], "main.menu", "stock.list")[0]
+        check(t + "main.menu is a dispatcher of five", row["one_of"] == 5 and row["runs"] < 8)
+        check(t + "... that uses both overlays: each call may bring one in", row["counted"] == row["runs"] > 0)
+        cold = analyze(asm, "--cold", "ledger.fail")
+        check(t + "... of four with the error's call cold", has(cold["into"], "main.menu", "stock.list")[0]["one_of"] == 4)
+        # a call from main memory back into the overlay that waits brings nothing in
+        row = has(d["into"], "main.again", "stock.tally")[0]
+        check(t + "main.again -> stock.tally: overlay 1 is there", row["counted"] == 0 and row["waiting"] == [])
+        check(t + "... and it is no call across", not has(d["across"], "main.again", "stock.tally"))
+        # with an overlay waiting, only the runs that come by way of it count
+        row = has(d["across"], "main.price", "ledger.lookup")[0]
+        check(t + "main.price -> ledger.lookup: all its runs come by way of overlay 1", row["counted"] == row["runs"] > 0)
+        # room left in the overlays
+        check(t + "--overlay-margin: nothing moves into an overlay that would be too full",
+              not analyze(asm, "--overlay-margin", str(d["window"]))["free_moves"])
+        check(t + "no warning for a map of this build", d["warnings"] == [])
+        old = os.path.join(out, "old")
+        os.mkdir(old)
+        shutil.copy(asm, old)
+        shutil.copy(os.path.join(out, "shop.p8map"), old)
+        os.utime(os.path.join(old, "shop.p8map"), (1, 1))
+        check(t + "a map older than the assembly: a warning", analyze(os.path.join(old, "shop.asm"))["warnings"])
         # the ways in and out are what the map has
         with open(os.path.join(out, "shop.p8map")) as f:
             stubs = [line.split() for line in f if " p8ov" in line and line.startswith("code")]
@@ -105,6 +129,20 @@ with tempfile.TemporaryDirectory() as work:
             capture_output=True, text=True,
         )
         check(t + "the report as text", text.returncode == 0 and "the overlay lines:" in text.stdout)
+
+    # what the compiler says must stay: a routine whose assembly installs a handler that
+    # is in its own code (the library's keyboard device)
+    hook = os.path.join(work, "hook.p8")
+    with open(hook, "w") as f:
+        f.write('%import keyboard\nmain {\n    sub start() {\n        keyboard.on()\n    }\n}\n')
+    for target in ("c64", "cx16"):
+        out = os.path.join(work, "hook_" + target)
+        os.mkdir(out)
+        built = subprocess.run([p8c, "-target", target, "-map", "-out", out, hook], capture_output=True, text=True)
+        with open(os.path.join(out, "hook.p8map")) as f:
+            stays = [line for line in f if line.startswith("stays kdev hook ")]
+        check(f"{target}: the map says that kdev.hook stays (it installs a handler of its own code)",
+              built.returncode == 0 and stays and "address of its own code" in stays[0])
 
 print("p8analyze: as expected" if wrong == 0 else f"p8analyze: {wrong} wrong")
 sys.exit(1 if wrong else 0)

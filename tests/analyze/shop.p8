@@ -7,6 +7,9 @@
 ;     calls into the other overlay
 ;   - main.report is called by one overlay only; main.tick's address is taken
 ;   - ledger.fail is for --cold
+;   - main.menu is a dispatcher: five calls of which one runs, one of them an error's.
+;     It uses both overlays, so each of its calls may bring one in
+;   - main.again is called by overlay 1 and calls back into it: nothing is brought in
 %import textio
 %zeropage basicsafe
 %overlay 1, stock
@@ -22,6 +25,23 @@ main {
         txt.print_uw(stock.count())
         txt.nl()
         void call(hook)
+        ubyte choice
+        for choice in 0 to 4
+            menu(choice)
+    }
+
+    sub menu(ubyte choice) {
+        when choice {
+            0 -> stock.list()
+            1 -> ledger.line(1)
+            2 -> ledger.line(2)
+            3 -> void stock.count()
+            else -> ledger.fail()
+        }
+    }
+
+    sub again() {
+        stock.tally()
     }
 
     sub tick() {
@@ -68,7 +88,12 @@ stock {
     sub count() -> uword {
         uword n = main.total(4)
         main.report(n)
+        main.again()
         return n
+    }
+
+    sub tally() {
+        main.sum++
     }
 }
 
