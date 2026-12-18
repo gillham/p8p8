@@ -30,9 +30,9 @@ importer {
     ^^Module last_module = 0
     uword count = 0
 
-    const ubyte MAX_SRCDIRS = 16
-    ^^pointer srcdirs = 0           ; -srcdirs entries
-    ubyte srcdir_count = 0
+    ^^pointer srcdirs = 0           ; -srcdirs entries; the list grows as it must
+    uword srcdir_count = 0
+    uword srcdir_room = 0
     ^^ubyte libdir = ".prog8-reference/compiler/res/prog8lib"
     ^^ubyte target = "llvm64"
     bool i8086 = false              ; the target is an 8086 machine (z80 is set for it too: what they share)
@@ -51,10 +51,21 @@ importer {
     ^^ubyte kw_import = 0
 
     sub add_srcdir(^^ubyte dir) {
-        if srcdirs == 0
-            srcdirs = mem.alloc(MAX_SRCDIRS * sizeof(pointer))
-        if srcdir_count >= MAX_SRCDIRS
-            return
+        if srcdir_count == srcdir_room {
+            ; (a program with a dozen libraries, each with a common and a target's
+            ; directory, has more of these than any fixed number that looks large)
+            uword room = srcdir_room * 2
+            if room == 0
+                room = 16
+            ^^pointer larger = mem.alloc(room * sizeof(pointer))
+            uword k = 0
+            while k < srcdir_count {
+                larger[k] = srcdirs[k]
+                k++
+            }
+            srcdirs = larger
+            srcdir_room = room
+        }
         srcdirs[srcdir_count] = dir
         srcdir_count++
     }
@@ -176,7 +187,7 @@ importer {
         ^^Module m = 0
         ; 1. the -srcdirs directories: also for an import by a library module, so that a
         ; program's own textio (say) is the one the library's diskio gets too, as upstream has it
-        ubyte i = 0
+        uword i = 0
         while i < srcdir_count and m == 0 {
             trace_by = by.name
             trace_kind = "source directory"

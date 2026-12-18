@@ -318,6 +318,9 @@ test:	$(TESTBIN) $(P8P8)
 	@echo "test srcdirs separators"
 	@$(P8P8) -lib lib -target llvm64 -srcdirs "nonexistent;src;src/llvm64" -check $(MAIN)
 	@$(P8P8) -lib lib -target llvm64 -srcdirs "nonexistent:src;src/llvm64" -check $(MAIN)
+	@echo "test many srcdirs"
+	@d=""; i=0; while [ $$i -lt 40 ]; do d="$$d""none$$i;"; i=$$((i+1)); done; \
+	    $(P8P8) -lib lib -target llvm64 -srcdirs "$$d""tests/manydirs/last" -check tests/manydirs/main.p8
 	@echo "test triple profiles"
 	@$(P8P8) -lib lib -target llvm32 -triple armv7-unknown-linux-gnueabihf -llvm -out $(OUT) tests/hello.p8
 	@sed -n '4,5p' $(OUT)/hello.ll | diff -u tests/expected/triple_arm.txt -

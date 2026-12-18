@@ -24,7 +24,9 @@
   VIC-20 and the X16) stays in main memory; it was said to be free to go.
 
 ### Fixed
-
+- **More than 16 source directories.** `-srcdirs` kept the first 16 and
+  dropped the rest without a word, so a module in a later directory was
+  "not found". The list has no limit now.
 - `p8analyze overlays` on the X16 and for a cartridge saw no call from one
   overlay into another and none out of an overlay, so its lists were
   short there and a way in counted 36 bytes where it has 9: it counts the
