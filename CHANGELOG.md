@@ -27,6 +27,8 @@
 - **More than 16 source directories.** `-srcdirs` kept the first 16 and
   dropped the rest without a word, so a module in a later directory was
   "not found". The list has no limit now.
+- **Picocomputer 6502: `name.sym` left out the variables in the zero
+  page**, which are most of a small program's: they are in it now.
 - `p8analyze overlays` on the X16 and for a cartridge saw no call from one
   overlay into another and none out of an overlay, so its lists were
   short there and a way in counted 36 bytes where it has 9: it counts the

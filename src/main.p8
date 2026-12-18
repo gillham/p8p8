@@ -3649,7 +3649,7 @@ main {
     ; beside the ROM file: the emulator's scripts take a name from it where a number
     ; goes), from the assembler's list of labels.  A line is a name, "address", the
     ; value and three things a label does not have; a name is the one in the source,
-    ; with dots (main.start.count).
+    ; with dots (main.start.count).  The variables in the zero page are there too.
     sub rp6502_sym(^^ubyte name) {
         if io_platform.file_size(ov_output(name, ".vice-mon-list")) <= 0
             return
@@ -3692,6 +3692,33 @@ main {
                 buf.add_byte(sym, '0')
             buf.add_bytes(sym, labels + digits, dot - digits)
             buf.add_str(sym, " - - -\n")
+        }
+        ; The variables in the zero page are not labels but names with a value in the
+        ; assembly, which the assembler's list leaves out: they come from the generator.
+        str hex = "0123456789abcdef"
+        ^^ir.Var v = gen6502.prog.vars
+        while v != 0 {
+            if v.zpaddr != 0 {
+                ^^ubyte spelled = v.name
+                first = true
+                c = 0
+                while spelled[c] != 0 {
+                    if first and spelled[c] == 'p' and spelled[c + 1] == '8' and spelled[c + 2] != 0 and spelled[c + 3] == '_'
+                        c += 4
+                    first = spelled[c] == '.'
+                    if spelled[c] == 0
+                        break
+                    buf.add_byte(sym, spelled[c])
+                    c++
+                }
+                buf.add_str(sym, " address 0x")
+                buf.add_byte(sym, hex[((v.zpaddr >> 12) & 15) as ubyte])
+                buf.add_byte(sym, hex[((v.zpaddr >> 8) & 15) as ubyte])
+                buf.add_byte(sym, hex[((v.zpaddr >> 4) & 15) as ubyte])
+                buf.add_byte(sym, hex[(v.zpaddr & 15) as ubyte])
+                buf.add_str(sym, " - - -\n")
+            }
+            v = v.next
         }
         if not io_platform.write_file(ov_output(name, ".sym"), sym.data, sym.len) {
             out.err()

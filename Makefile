@@ -470,6 +470,14 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -lib lib -target cx16 -asm -out build/asmtest/6502 tests/hello.p8
 	@$(P8P8) -lib lib -target cpm -asm -out build/asmtest/z80 tests/hello.p8
 	@test "$$(ls build/asmtest/6502 build/asmtest/z80 | tr '\n' ' ')" = "build/asmtest/6502: hello.asm  build/asmtest/z80: hello.asm "
+	@echo "test the Picocomputer's .sym has the zero page's variables"
+	@if command -v 64tass > /dev/null 2>&1; then \
+		$(P8P8) -lib lib -target rp6502 -out $(OUT) tests/rp6502/symzp.p8 && \
+		grep -q '^main\.counter address 0x00[0-9a-f][0-9a-f] ' $(OUT)/symzp.sym && \
+		grep -q '^main\.pointer1 address 0x00[0-9a-f][0-9a-f] ' $(OUT)/symzp.sym && \
+		grep -q '^main\.start\.local address 0x00[0-9a-f][0-9a-f] ' $(OUT)/symzp.sym && \
+		grep -q '^main\.table address 0x0[2-9a-f]' $(OUT)/symzp.sym || { echo "symzp.sym is not as expected"; exit 1; }; \
+	else echo "(no 64tass here: left out)"; fi
 	@echo "test an overlay with nothing in it"
 	@if command -v 64tass > /dev/null 2>&1; then \
 		$(P8P8) -lib lib -target c64 -out $(OUT) tests/overlay/emptyblock.p8 2>&1 | diff -u tests/expected/overlay_emptyblock.txt -; \
