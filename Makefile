@@ -478,6 +478,12 @@ test:	$(TESTBIN) $(P8P8)
 		grep -q '^main\.start\.local address 0x00[0-9a-f][0-9a-f] ' $(OUT)/symzp.sym && \
 		grep -q '^main\.table address 0x0[2-9a-f]' $(OUT)/symzp.sym || { echo "symzp.sym is not as expected"; exit 1; }; \
 	else echo "(no 64tass here: left out)"; fi
+	@echo "test the Plus/4's system routines assemble, and a program past \$$8000 is refused"
+	@if command -v 64tass > /dev/null 2>&1; then \
+		$(P8P8) -lib lib -target plus4 -out $(OUT) tests/plus4/routines.p8 || exit 1; \
+		if $(P8P8) -lib lib -target plus4 -out $(OUT) tests/plus4/toolong.p8 > $(OUT)/toolong.out 2>&1; then echo "toolong.p8 was built"; exit 1; fi; \
+		grep -q 'memtop=\$$8000' $(OUT)/toolong.out || { cat $(OUT)/toolong.out; exit 1; }; \
+	else echo "(no 64tass here: left out)"; fi
 	@echo "test an overlay with nothing in it"
 	@if command -v 64tass > /dev/null 2>&1; then \
 		$(P8P8) -lib lib -target c64 -out $(OUT) tests/overlay/emptyblock.p8 2>&1 | diff -u tests/expected/overlay_emptyblock.txt -; \

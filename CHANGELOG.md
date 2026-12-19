@@ -27,6 +27,22 @@
 - **More than 16 source directories.** `-srcdirs` kept the first 16 and
   dropped the rest without a word, so a module in a later directory was
   "not found". The list has no limit now.
+- **Plus/4: a program that reaches past `$8000` is refused.** It runs with
+  the ROMs there, so what it wrote above `$8000` it did not read back;
+  `memtop` was `$fc00` and such a program was built without a word.
+- **Plus/4: `sys.set_rasterirq`, `sys.set_rasterline` and
+  `sys.waitrasterline` did not assemble** (they named the C64's
+  registers); they use the TED's now.
+- **Plus/4: `plus4.banks()` wrote to `$01`**, which is the serial bus and
+  the cassette there. It switches between the ROMs and the RAM below them
+  now (1 and 0, what `plus4.getbanks()` gives), and a call into a bank
+  uses that.
+- **Plus/4: `txt.clear_screencolors` and `txt.setclr` with a colour above
+  15** read past the colour table.
+- **Plus/4: `cbm.SFDX`** was the quote flag's address, it is `$c6`;
+  `cbm.NMINV` is gone (the machine has no NMI, the address was `IOPEN`);
+  a program's end no longer sets the top of memory to `$fd00`, which was
+  wrong on a C16.
 - **Picocomputer 6502: `name.sym` left out the variables in the zero
   page**, which are most of a small program's: they are in it now.
 - `p8analyze overlays` on the X16 and for a cartridge saw no call from one
