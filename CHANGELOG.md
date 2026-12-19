@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- **Plus/4: the keyboard scanner** (`%import keyboard`): keys as events
+  with the modifiers of the moment, as on the C64. A joystick is not in
+  its way. Turned on and off in VICE; no key was pressed there yet.
+- **Plus/4: `txt.size`, a `txt.bell` that sounds, `sys.die`,
+  `cbm.IRQDFEND`** and the vectors `cbm.IESCLK`, `IESCPR`, `IESCEX`.
+- **`make plus4cmp`**: the test programs built for the Plus/4 and run in
+  VICE leave the text screen that they leave on the C64 (82 programs).
 
 - `p8analyze overlays`: for a program that fits, `--suggest` lists what
   could leave main memory next, and `--free N` writes the `%overlay` lines
@@ -40,6 +47,11 @@
   The handler runs once a frame now, the line stays, the clock and the
   keyboard go on. The handlers end through the kernal's exit
   (`cbm.IRQDFEND`), which puts the selected ROM back.
+- **Plus/4: colours are the C64's sixteen.** `plus4.color_table` has for
+  each the TED's nearest colour (measured on VICE's palettes); ten to
+  fifteen were other colours altogether, and `txt.color` took the
+  machine's own. `txt.getclr` gives the number back that `txt.setclr`
+  was given. The colours a program starts with are a little darker for it.
 - **Plus/4: `plus4.banks()` wrote to `$01`**, which is the serial bus and
   the cassette there. It switches between the ROMs and the RAM below them
   now (1 and 0, what `plus4.getbanks()` gives), and a call into a bank

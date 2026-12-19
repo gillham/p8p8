@@ -3,12 +3,12 @@
 # shared part on a keyboard whose keys the test holds (tests/keyboard/double): built for
 # the host and run there, and built for the C64 and run in x64sc, which must print the
 # same (there with the scanner's inside in assembly).  tests/keyboard/c64on.p8 and
-# vic20on.p8 and c128on.p8 turn the scanner on and off on the machine's own keyboard, with no key pressed (an emulator cannot be told to hold keys of the matrix: what a
+# vic20on.p8, c128on.p8 and plus4on.p8 turn the scanner on and off on the machine's own keyboard, with no key pressed (an emulator cannot be told to hold keys of the matrix: what a
 # pressed key gives is tried by hand with tests/keyboard/show.p8).  The Makefile compares
 # with tests/expected/keycheck.txt.  The X16's KERNAL tells a program of every key, so
 # tests/keyboard/x16on.p8 can tell of keys as the KERNAL would, and does, in x16emu.
 #
-# Usage: tests/keycheck.sh <p8c>         (needs clang, 64tass, x64sc, xvic, x128 and x16emu in the path)
+# Usage: tests/keycheck.sh <p8c>         (needs clang, 64tass, x64sc, xvic, x128, xplus4 and x16emu in the path)
 p8c=${1:-build/llvm64/p8c}
 lib=${P8P8_LIB:-lib}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_key.XXXXXX")
@@ -18,6 +18,7 @@ run() {     # run <directory> <name> [vic20|c128]: the program in the emulator, 
     emu=x64sc; screen="0400 07e7"; width=40
     if [ "$3" = vic20 ]; then emu="xvic -memory none"; screen="1e00 1ff9"; width=22; fi
     if [ "$3" = c128 ]; then emu=x128; fi
+    if [ "$3" = plus4 ]; then emu="xplus4 -sounddev dummy"; screen="0c00 0fe7"; fi
     address=$(awk '$3 == ".p8_sys_startup:cleanup_at_exit" { print $2 }' "$1/$2.vice-mon-list")
     printf 'break %s\ncommand 1 "bsave \\"screen.bin\\" 0 %s"\n' "$address" "$screen" > "$1/mon.txt"
     rm -f "$1/screen.bin"
@@ -70,3 +71,7 @@ kill $emulator 2> /dev/null
 wait $emulator 2> /dev/null
 tr -d '\000\r' < "$work/x16/screen.txt" | sed 's/\\X[0-9A-F][0-9A-F]//g' | sed 's/ *$//' \
     | grep -a -E '^(ON|A:|SHIFT|F1|PAUSE|FOUR|SPACE|OFF|DONE)' | tr 'A-Z' 'a-z'
+echo "-- the Plus/4's keyboard, on and off"
+mkdir -p "$work/plus4"
+"$p8c" -lib "$lib" -target plus4 -out "$work/plus4" tests/keyboard/plus4on.p8 || exit 1
+run "$work/plus4" plus4on plus4

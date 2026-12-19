@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	analyzecheck rpassets rp6502cmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	analyzecheck rpassets rp6502cmp plus4cmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -854,6 +854,17 @@ rpassets:
 RP6502TESTS = $(filter-out %/convedge.p8 %/strlib.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/rp6502/*.p8) $(wildcard tests/overlay/*.p8)
 rp6502cmp:	$(P8P8)
 	@tests/rp6502cmp.sh $(P8P8) tests/hello.p8 $(RP6502TESTS)
+
+# make plus4cmp: the Plus/4 target against the C64: the programs built for both and run
+# in VICE without a window, the screens they leave compared (needs 64tass, xplus4 and
+# x64sc).  A program with floats, which the Plus/4 target does not have, is not built
+# and is counted.  Not rangecast, which adds what happens to be in the virtual registers
+# (zero on the C64, the cassette buffer's bytes here), structmapped, which writes
+# at $8000, where this machine reads its ROM, and fromtests_structs, which writes at
+# $0600 and $0700: the C64's screen, this machine's own variables.
+PLUS4TESTS = $(filter-out %/rangecast.p8 %/structmapped.p8 %/fromtests_structs.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
+plus4cmp:	$(P8P8)
+	@tests/plus4cmp.sh $(P8P8) tests/hello.p8 $(PLUS4TESTS)
 
 # make cococmp: the same for the Color Computer 2, run in XRoar without a window (it needs
 # the machine's ROMs where XRoar looks for them); a few seconds for each program.
