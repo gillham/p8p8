@@ -33,6 +33,13 @@
 - **Plus/4: `sys.set_rasterirq`, `sys.set_rasterline` and
   `sys.waitrasterline` did not assemble** (they named the C64's
   registers); they use the TED's now.
+- **Plus/4: a handler of `sys.set_irq` ran twice a frame, and a raster
+  line of `sys.set_rasterirq` lasted one interrupt** when the handler
+  handed on to the kernal, whose own interrupt sets its two lines in turn
+  (and the clock stood still, the interrupt being acknowledged first).
+  The handler runs once a frame now, the line stays, the clock and the
+  keyboard go on. The handlers end through the kernal's exit
+  (`cbm.IRQDFEND`), which puts the selected ROM back.
 - **Plus/4: `plus4.banks()` wrote to `$01`**, which is the serial bus and
   the cassette there. It switches between the ROMs and the RAM below them
   now (1 and 0, what `plus4.getbanks()` gives), and a call into a bank
