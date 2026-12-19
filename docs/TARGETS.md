@@ -186,7 +186,7 @@ serves both.
 | `zp_restore` | zero page locations that the machine's ROM may keep something in between two programs (JiffyDOS's, on the C64 and the VIC-20).  A `%zeropage basicsafe` program that gets one of them for a variable saves it at its start and puts it back at its end.  The compiler writes the saving into its own startup code (a `custom_launcher_code` has `#p8_zp_save` at its start, a macro the compiler defines, empty when there is nothing to save) and the code that puts them back as `p8_zp_restore`; the library's `cleanup_at_exit` calls that when `p8_zp_kept`, which the compiler defines, is not 0 |
 | `asm_symbols` | lines for the assembler before the program: symbols the library expects |
 | `asm_symbols_floats` | used in place of `asm_symbols` in a program that uses floats |
-| `startup_code` | the first instructions of the program, before the stack pointer is saved |
+| `startup_code` | the first instructions of the program, before the stack pointer is saved.  Symbols that the machine's library is assembled with can be set here too, a line each (`name = value`): the `plus4` library takes `p8_roms_out`, `p8_cinv`, `p8_irq_dfrt` and `p8_irq_dfend` from it, and a target file based on `plus4` must have them (`plus4ram` gives them its own values and, the ROMs being out, the routines `p8_rom_return`, `p8_rom_peek` and `p8_rom_clock`; its file says what each is) |
 | `startup_code_floats` | instructions before the call of `main.start`, in a program that uses floats |
 | `exit_code` | lines after the startup code: routines the library jumps to at the end |
 | `reset_address` | what is pushed as the return address of the program when the zero page is not kept (default `sys.reset_system`) |

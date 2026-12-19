@@ -13,10 +13,14 @@
 # is counted and is not a failure.  Where the Plus/4's right answer is another than
 # the C64's, tests/plus4/<name>.screen has it (the screen as text).
 #
+# PLUS4CMP_TARGET=plus4ram builds for that target (the program with the ROMs switched
+# out, up to $fd00); tests/plus4ram/<name>.screen is then where a screen of its own is.
+#
 # Usage: tests/plus4cmp.sh <p8c> <program.p8>...      (needs 64tass, xplus4 and x64sc)
 p8c=$1
 shift
 lib=${P8P8_LIB:-lib}
+target=${PLUS4CMP_TARGET:-plus4}
 here=$(cd "$(dirname "$0")" && pwd)
 cycles=${PLUS4CMP_CYCLES:-400000000}
 work=$(mktemp -d "${TMPDIR:-/tmp}/p8p8_plus4.XXXXXX")
@@ -53,13 +57,13 @@ unbuilt=0
 for f in "$@"; do
     name=$(basename "$f" .p8)
     rm -f "$work/c64/$name.prg" "$work/plus4/$name.prg"
-    if ! "$p8c" -lib "$lib" -target plus4 -out "$work/plus4" "$f" > "$work/plus4.err" 2>&1 || [ ! -f "$work/plus4/$name.prg" ]; then
+    if ! "$p8c" -lib "$lib" -target "$target" -out "$work/plus4" "$f" > "$work/plus4.err" 2>&1 || [ ! -f "$work/plus4/$name.prg" ]; then
         unbuilt=$((unbuilt + 1))
         [ -n "$PLUS4CMP_VERBOSE" ] && echo "not built: $f: $(grep -v warning "$work/plus4.err" | head -1 | cut -c1-110)"
         continue
     fi
     run "$work/plus4" "$name" xplus4 0c00 0fe7
-    expected="$here/plus4/$name.screen"
+    expected="$here/$target/$name.screen"
     if [ ! -f "$expected" ]; then
         if ! "$p8c" -lib "$lib" -target c64 -out "$work/c64" "$f" > "$work/c64.err" 2>&1 || [ ! -f "$work/c64/$name.prg" ]; then
             unbuilt=$((unbuilt + 1))
@@ -83,5 +87,5 @@ for f in "$@"; do
         [ -n "$PLUS4CMP_KEEP" ] && cp "$work/plus4/$name.txt" "$PLUS4CMP_KEEP/$name.screen" 2> /dev/null
     fi
 done
-echo "plus4 comparison (xplus4, against the C64 in x64sc): $same the same, $differ different, $unbuilt not built"
+echo "$target comparison (xplus4, against the C64 in x64sc): $same the same, $differ different, $unbuilt not built"
 [ $differ -eq 0 ]

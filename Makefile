@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	analyzecheck rpassets rp6502cmp plus4cmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -484,6 +484,14 @@ test:	$(TESTBIN) $(P8P8)
 		if $(P8P8) -lib lib -target plus4 -out $(OUT) tests/plus4/toolong.p8 > $(OUT)/toolong.out 2>&1; then echo "toolong.p8 was built"; exit 1; fi; \
 		grep -q 'memtop=\$$8000' $(OUT)/toolong.out || { cat $(OUT)/toolong.out; exit 1; }; \
 	else echo "(no 64tass here: left out)"; fi
+	@echo "test the Plus/4 with its ROMs switched out: that program fits, the library above \$$8000 assembles"
+	@if command -v 64tass > /dev/null 2>&1; then \
+		mkdir -p $(OUT)/plus4ram && \
+		$(P8P8) -lib lib -target plus4ram -out $(OUT)/plus4ram tests/plus4/routines.p8 && \
+		$(P8P8) -lib lib -target plus4ram -out $(OUT)/plus4ram tests/plus4/toolong.p8 && \
+		$(P8P8) -lib lib -target plus4ram -out $(OUT)/plus4ram tests/plus4/ramhigh.p8 || exit 1; \
+		awk '$$3 == ".sys:set_rasterirq" && $$2 < "8000" { print "ramhigh.p8: the library is not above $$8000"; bad = 1 } END { exit bad }' $(OUT)/plus4ram/ramhigh.vice-mon-list || exit 1; \
+	else echo "(no 64tass here: left out)"; fi
 	@echo "test an overlay with nothing in it"
 	@if command -v 64tass > /dev/null 2>&1; then \
 		$(P8P8) -lib lib -target c64 -out $(OUT) tests/overlay/emptyblock.p8 2>&1 | diff -u tests/expected/overlay_emptyblock.txt -; \
@@ -865,6 +873,12 @@ rp6502cmp:	$(P8P8)
 PLUS4TESTS = $(filter-out %/rangecast.p8 %/structmapped.p8 %/fromtests_structs.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
 plus4cmp:	$(P8P8)
 	@tests/plus4cmp.sh $(P8P8) tests/hello.p8 $(PLUS4TESTS)
+
+# make plus4ramcmp: the same for the plus4ram target (the program with the ROMs switched
+# out, in the memory up to $fd00), and tests/plus4/ramhigh.p8, which has the library
+# above $8000 and uses what needs the ROM from there (its screen is in tests/plus4ram/).
+plus4ramcmp:	$(P8P8)
+	@PLUS4CMP_TARGET=plus4ram tests/plus4cmp.sh $(P8P8) tests/hello.p8 tests/plus4/ramhigh.p8 $(PLUS4TESTS)
 
 # make cococmp: the same for the Color Computer 2, run in XRoar without a window (it needs
 # the machine's ROMs where XRoar looks for them); a few seconds for each program.

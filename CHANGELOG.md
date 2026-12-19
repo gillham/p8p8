@@ -8,6 +8,14 @@
   its way. Turned on and off in VICE; no key was pressed there yet.
 - **Plus/4: `txt.size`, a `txt.bell` that sounds, `sys.die`,
   `cbm.IRQDFEND`** and the vectors `cbm.IESCLK`, `IESCPR`, `IESCEX`.
+- **`-target plus4ram`: the Plus/4 with its ROMs switched out**, for a
+  program that is too long for `plus4`: it has the memory up to `$fd00`
+  (about 59 KB for 28). The library is the same: a call of the kernal goes
+  through an entry in the RAM that selects the ROM for it, about 70 cycles
+  more a call, and interrupts, the raster interrupt, the keyboard scanner
+  and the disk work with the library above `$8000`. Not there: `PRIMM`, a
+  BRK into the monitor, a handler put in `CINV` without the library. A
+  machine without 64 KB says so. `make plus4ramcmp` is its run in VICE.
 - **`make plus4cmp`**: the test programs built for the Plus/4 and run in
   VICE leave the text screen that they leave on the C64 (82 programs).
 
