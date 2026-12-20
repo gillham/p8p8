@@ -5,7 +5,7 @@
 ### Added
 - **Plus/4: the keyboard scanner** (`%import keyboard`): keys as events
   with the modifiers of the moment, as on the C64. A joystick is not in
-  its way. Turned on and off in VICE; no key was pressed there yet.
+  its way. Tried by hand in VICE, not on a real machine.
 - **Plus/4: `txt.size`, a `txt.bell` that sounds, `sys.die`,
   `cbm.IRQDFEND`** and the vectors `cbm.IESCLK`, `IESCPR`, `IESCEX`.
 - **`-target plus4ram`: the Plus/4 with its ROMs switched out**, for a
