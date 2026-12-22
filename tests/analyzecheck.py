@@ -118,6 +118,13 @@ with tempfile.TemporaryDirectory() as work:
               d["moves"] and d["suggested"]["fits"] and d["room"] - d["suggested"]["main"] >= want)
         d = analyze(asm, "--free", "60000")
         check(t + "--free with more than there is: says that it does not get there", not d["suggested"]["fits"])
+        # an overlay that is too big as it is built: some of it into the others
+        tight = d["overlays"]["1"] - 1
+        d = analyze(asm, "--suggest", "--window", str(tight), "--overlays", "3")
+        check(t + "an overlay that is too big: subroutines of it go to the others",
+              d["relieved"] and all(m["from"] == 1 and m["overlay"] != 1 for m in d["relieved"]))
+        check(t + "... and then every overlay fits",
+              all(n <= tight for n in d["suggested"]["overlays"].values()))
         # cold and hot
         d = analyze(asm, "--cold", "ledger.fail", "--hot", "main.tick")
         check(t + "--cold and --hot", d["units"]["ledger.fail"]["runs"] == 0 and d["units"]["main.tick"]["runs"] >= 4096)
@@ -143,6 +150,29 @@ with tempfile.TemporaryDirectory() as work:
             stays = [line for line in f if line.startswith("stays kdev hook ")]
         check(f"{target}: the map says that kdev.hook stays (it installs a handler of its own code)",
               built.returncode == 0 and stays and "address of its own code" in stays[0])
+
+    # a block with %option overlay_data: its strings and arrays are in the overlay, and
+    # the suggested lines name subroutines and blocks only
+    data = os.path.join(work, "data.p8")
+    with open(data, "w") as f:
+        f.write(
+            "%import textio\n%overlay 1, words.show\n"
+            "main {\n    sub start() {\n        words.show(2)\n        words.other()\n    }\n}\n"
+            "words {\n    %option overlay_data\n    ubyte[] sizes = [3, 5, 7, 9]\n"
+            "    sub show(ubyte n) {\n        txt.print(\"a text of the overlay\")\n        txt.print_ub(sizes[n])\n    }\n"
+            "    sub other() {\n        txt.print(\"another text\")\n    }\n}\n"
+        )
+    for target in ("c64", "cx16"):
+        out = os.path.join(work, "data_" + target)
+        os.mkdir(out)
+        built = subprocess.run([p8c, "-target", target, "-map", "-out", out, data], capture_output=True, text=True)
+        if built.returncode != 0:
+            print(built.stdout + built.stderr)
+            sys.exit(1)
+        d = analyze(os.path.join(out, "data.asm"), "--free", "60000")
+        named = [n.strip() for line in d["suggested"]["overlay_lines"] for n in line.split(",")[1:]]
+        check(f"{target}: the lines name subroutines and blocks, no strings or arrays ({' '.join(named)})",
+              "words.show" in named and not [n for n in named if "string_" in n or n.endswith(".sizes")])
 
 print("p8analyze: as expected" if wrong == 0 else f"p8analyze: {wrong} wrong")
 sys.exit(1 if wrong else 0)

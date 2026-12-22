@@ -72,6 +72,13 @@
   wrong on a C16.
 - **Picocomputer 6502: `name.sym` left out the variables in the zero
   page**, which are most of a small program's: they are in it now.
+- `p8analyze overlays --suggest` named strings and arrays in its
+  `%overlay` lines for a block with `%option overlay_data`, which p8c
+  refuses: the lines name subroutines and blocks only.
+- `p8analyze overlays --suggest` left an overlay that was too big as it
+  was built too big, also with empty overlays to use: its subroutines go
+  to the others that have the room, the least cost for the bytes first
+  (`relieved` in the JSON, with `suggested.overlays` for the sizes then).
 - `p8analyze overlays` on the X16 and for a cartridge saw no call from one
   overlay into another and none out of an overlay, so its lists were
   short there and a way in counted 36 bytes where it has 9: it counts the

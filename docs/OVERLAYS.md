@@ -281,7 +281,10 @@ overlay into another (each brings two overlays in: the ones to get rid of
 first), the calls from main memory into an overlay that run in a loop, and
 the subroutines in main memory that only one overlay calls, which can go
 there at no cost.  `--suggest` makes up a layout that fits: first what
-costs nothing, then what runs least for its bytes.  How often something
+costs nothing, then what runs least for its bytes.  An overlay that is too
+big as it was built gives subroutines to the others that have the room
+before that (`--overlays N` when the room is in overlays the program does
+not use yet).  How often something
 runs is an estimate from the loops around its calls; `--cold` and `--hot`
 name what the estimate cannot know (an error's path, a dialog, the key
 loop).

@@ -34,6 +34,10 @@ overlays
       * with --suggest, %overlay lines for a layout that fits, moving first
         what costs nothing and then what runs least for its bytes; each move
         shows the calls it makes cross and how often the subroutine runs.
+        An overlay that is too big as it was built gives subroutines to the
+        others that have the room (--overlays N for empty ones) before that.
+        The lines name subroutines and blocks: the strings and arrays of a
+        block with %option overlay_data go with their block.
         For a program that fits: what could leave main memory next, with the
         bytes each move frees; --free N writes the lines for N bytes free.
         What a move frees is the subroutine's bytes and the difference in
@@ -1152,6 +1156,40 @@ class Layout:
             self.place[u] = k
             moves.append((u, k, cost, freed, self.usage()[0]))
 
+    def relieve(self):
+        """an overlay that has more than the window holds: its subroutines into the
+        others that have the room, the least cost for the bytes first, until it fits:
+        (unit, overlay it was in, overlay, cost)"""
+        moves = []
+        if not self.window:
+            return moves
+        most = self.window - self.spare
+        while True:
+            self.find_waiting()
+            _, used, _ = self.usage()
+            over = [k for k in range(1, self.overlays + 1) if used.get(k, 0) > self.window]
+            if not over:
+                return moves
+            best = None
+            for k in over:
+                for u in self.size:
+                    n = self.size[u]
+                    if self.where(u) != k or n <= 0 or u not in self.prog.proc_units:
+                        continue
+                    for j in range(1, self.overlays + 1):
+                        if j == k or used.get(j, 0) + n > most:
+                            continue
+                        cost = max(0, self.cost_of_move(u, j))
+                        # (an overlay with nothing in it last, among equals)
+                        score = ((cost + 0.01) / n, used.get(j, 0) == 0, j)
+                        if best is None or score < best[0]:
+                            best = (score, cost, u, k, j)
+            if best is None:
+                return moves
+            _, cost, u, k, j = best
+            self.place[u] = j
+            moves.append((u, k, j, cost))
+
     def reach(self):
         """for each unit in main memory, the overlays that it calls into, itself or
         through others in main memory"""
@@ -1244,7 +1282,10 @@ def overlay_lines(layout):
     """%overlay lines: whole blocks where every subroutine of one is in the overlay"""
     out = []
     for k in range(1, layout.overlays + 1):
-        names = sorted(u for u in layout.size if layout.where(u) == k)
+        # (only subroutines can be named: the strings and arrays that the map has in an
+        # overlay for a block with %option overlay_data go with their block)
+        subs = layout.prog.proc_units
+        names = sorted(u for u in layout.size if layout.where(u) == k and u in subs)
         blocks = defaultdict(list)
         for u in names:
             blocks[u.split(".")[0]].append(u)
@@ -1252,7 +1293,7 @@ def overlay_lines(layout):
         for block, members in sorted(blocks.items()):
             # (a block's name moves its own code and, with %option overlay_data, its tables
             # too, which the estimate did not move: only where the block is there already)
-            whole = [u for u in layout.size if u.split(".")[0] == block]
+            whole = [u for u in layout.size if u.split(".")[0] == block and u in subs]
             if len(members) == len(whole) and layout.prog.place.get(block) == k:
                 items.append(block)
             else:
@@ -1517,6 +1558,12 @@ def report(layout, args):
             memory("with those moved:")
         return {"free": free, "strings": strings()}
     extra = {"free": free}
+    relieved = layout.relieve()
+    if relieved:
+        print("out of an overlay that is too big, into others with the room:")
+        for u, k, j, cost in relieved:
+            print(f"  {layout.size[u]:6d}  {u}: overlay {k} -> overlay {j}  (cost {round(cost):+d})")
+    extra["relieved"] = relieved
     goal = None if room is None else room - (args.free if args.free is not None else args.margin)
     main_now = layout.usage()[0]
     if args.free is None and room is not None and main_now <= goal:
@@ -1636,11 +1683,16 @@ def as_json(layout, before, extra):
             for u, k in extra.get("free", [])
         ],
         "moves": [move(m) for m in extra.get("moves", [])],
+        "relieved": [
+            {"unit": u, "from": k, "overlay": j, "bytes": layout.size[u], "cost": cost}
+            for u, k, j, cost in extra.get("relieved", [])
+        ],
         "more": [move(m) for m in extra.get("more", [])],
         "suggested": (
             {
                 "main": layout.usage()[0],
                 "fits": extra.get("fits"),
+                "overlays": layout.usage()[1],
                 "overlay_lines": overlay_lines(layout),
             }
             if "moves" in extra
