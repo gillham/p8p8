@@ -19,6 +19,16 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: the current directory and directories in listings**, for
+  the MicroKernels of 2026 (`f256.has_chdir()` says whether the kernel is
+  one): `diskio.chdir`, `diskio.curdir`, `list_filetype` is `"dir"` for a
+  directory, `lf_start_list_dirs`, `lf_start_list_files` and
+  `directory_dirs`/`directory_files` tell them apart, `f256.Chdir()` is
+  the kernel's call. With an older kernel all of it says so and does
+  nothing. Run in MAME's F256K with a kernel built from the source of
+  August 2026 (`F256_KERNEL=2026 make f256cmp`). The registers of the
+  F256K2's WizFi360 have names (`f256.WIFI_CTRL`, `f256.WIFI_DATA`); not
+  tried.
 - **`make f256cmp`**: the test programs built for the F256 print in MAME's
   F256K what they print on the host (78 programs), with tests of the
   keys, the clock, events and the files on the SD card.

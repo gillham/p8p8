@@ -1,0 +1,13 @@
+chdir call true types true
+at the start [/] 0
+all: p8dir=dir p8plain.bin=prg
+files: p8plain.bin=prg
+dirs: p8dir=dir
+chdir 0 [/p8dir]
+here: true false
+in it: p8sub=dir
+deeper [/p8dir/p8sub]
+up [/p8dir]
+missing 62 [/p8dir]
+top [/] true false
+gone false

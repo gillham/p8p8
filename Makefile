@@ -881,7 +881,12 @@ plus4cmp:	$(P8P8)
 # Not convedge and strlib (upstream's conv and strings for the 6502 read hex digits as
 # PETSCII has them and hash another way than the host's) and rangecast (it adds what
 # happens to be in the virtual registers).
-F256TESTS = $(wildcard tests/f256/*.p8) $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
+# F256_KERNEL=2026 says that F256_ROMS has a MicroKernel of 2026, with the current
+# directory and the kinds of directory entries: tests/f256new is run too then.
+ifeq ($(F256_KERNEL),2026)
+F256NEW = $(wildcard tests/f256new/*.p8)
+endif
+F256TESTS = $(F256NEW) $(wildcard tests/f256/*.p8) $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
 f256cmp:	$(P8P8)
 	@tests/f256cmp.sh $(P8P8) tests/hello.p8 $(F256TESTS)
 
