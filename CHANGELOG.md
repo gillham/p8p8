@@ -17,7 +17,8 @@
   `sys.entropy` from the random number register and the time of day. The
   kernel's whole argument block and its calls are there by the names of
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
-  describes it. Run in MAME's F256K only.
+  describes it. Run in MAME's F256K only. `f256.on_net` is the same
+  hook for network packets alone, for a socket library.
 - **`make f256cmp`**: the test programs built for the F256 print in MAME's
   F256K what they print on the host (78 programs), with tests of the
   keys, the clock, events and the files on the SD card.
