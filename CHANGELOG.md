@@ -3,6 +3,24 @@
 ## Unreleased
 
 ### Added
+- **Foenix F256: the library on the MicroKernel's events.** The kernel
+  answers with events; `f256.poll()` takes them in one place and files
+  them (a key buffer, the joysticks and the mouse in variables, the answer
+  to a file request with the request), and everything that waits calls
+  it, so nothing is lost while a program waits for a key or a file. A
+  program can have every event too (`f256.on_event`). On top of it:
+  `txt.waitkey`, `cbm.GETIN` (which no longer waits), `txt.input_chars`
+  with what is typed shown; a complete `diskio` for the SD card (load and
+  save, lines, seek, rename, delete, the directory, directories), which
+  did not compile before; `sys.wait` and `sys.waitvsync` by the kernel's
+  frame counter (they were a counting loop and nothing), `cbm.RDTIM`;
+  `sys.entropy` from the random number register and the time of day. The
+  kernel's whole argument block and its calls are there by the names of
+  `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
+  describes it. Run in MAME's F256K only.
+- **`make f256cmp`**: the test programs built for the F256 print in MAME's
+  F256K what they print on the host (78 programs), with tests of the
+  keys, the clock, events and the files on the SD card.
 - **Plus/4: the keyboard scanner** (`%import keyboard`): keys as events
   with the modifiers of the moment, as on the C64. A joystick is not in
   its way. Tried by hand in VICE, not on a real machine.
@@ -39,6 +57,13 @@
   VIC-20 and the X16) stays in main memory; it was said to be free to go.
 
 ### Fixed
+- **6502: `pointer[constant]` with a constant of 256 or more** took the
+  low byte of the constant (`buf[299]` was `buf[43]`), read and written,
+  on every 6502 machine. So did a word that begins within 255 bytes of
+  the pointer and ends beyond.
+- Foenix F256: the numbers of the events `directory.DELETED`, `net.TCP`
+  and `net.UDP` were wrong against the kernel's; the zero page given to
+  programs reached into the scratch variables (`$e0-$e7`).
 - **More than 16 source directories.** `-srcdirs` kept the first 16 and
   dropped the rest without a word, so a module in a later directory was
   "not found". The list has no limit now.

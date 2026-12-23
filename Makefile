@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	f256cmp analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -873,6 +873,17 @@ rp6502cmp:	$(P8P8)
 PLUS4TESTS = $(filter-out %/rangecast.p8 %/structmapped.p8 %/fromtests_structs.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
 plus4cmp:	$(P8P8)
 	@tests/plus4cmp.sh $(P8P8) tests/hello.p8 $(PLUS4TESTS)
+
+# make f256cmp: the Foenix F256 target against the host: the programs built for both and
+# run (the second in MAME's F256K; tests/f256run.sh says what F256_MAME, F256_ROMS and
+# F256_SDCARD must name), what they print compared; and tests/f256, which try the library
+# on the MicroKernel: the keys, the clock, events and the files on the SD card.
+# Not convedge and strlib (upstream's conv and strings for the 6502 read hex digits as
+# PETSCII has them and hash another way than the host's) and rangecast (it adds what
+# happens to be in the virtual registers).
+F256TESTS = $(wildcard tests/f256/*.p8) $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
+f256cmp:	$(P8P8)
+	@tests/f256cmp.sh $(P8P8) tests/hello.p8 $(F256TESTS)
 
 # make plus4ramcmp: the same for the plus4ram target (the program with the ROMs switched
 # out, in the memory up to $fd00), and tests/plus4/ramhigh.p8, which has the library

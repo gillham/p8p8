@@ -5841,6 +5841,25 @@ gen6502 {
         ins("sta", "P8ZP_SCRATCH_W1+1")
     }
 
+    ; The pointer in a register into the scratch pair for (zp),y with this displacement,
+    ; for a value of size bytes; returns what Y starts at.  The displacement is in Y when
+    ; the whole value is within reach of it; one that is not (pointer[299]) is added to
+    ; the pointer here.
+    sub pointer_displaced(uword r, long offset, ubyte size) -> long {
+        if offset >= 0 and offset + size <= 256 {
+            pointer_to_scratch(r)
+            return offset
+        }
+        ins("clc", 0)
+        lda_reg(r, 0)
+        ins_imm("adc", offset)
+        ins("sta", "P8ZP_SCRATCH_W1")
+        lda_reg(r, 1)
+        ins_imm("adc", offset >> 8)
+        ins("sta", "P8ZP_SCRATCH_W1+1")
+        return 0
+    }
+
     ; Y for element r2 of an array of elements of this size (1, 2 or 4 bytes)
     sub index_to_y(^^ir.Instr i) {
         if i.scale <= 1 {
@@ -7971,23 +7990,24 @@ gen6502 {
                 }
             }
             ir.OP_LOADI -> {
-                pointer_to_scratch(i.r2)
                 if i.scale == 255 {
                     ; a byte at the pointer plus a byte index (fuse_indexed)
+                    pointer_to_scratch(i.r2)
                     ins("ldy", cell(i.r3, 0))
                     ins("lda", "(P8ZP_SCRATCH_W1),y")
                     sta_reg(i.r1, 0)
                     return
                 }
+                long displacement = pointer_displaced(i.r2, i.offset, size)
                 for k in 0 to size - 1 {
-                    ins_imm("ldy", i.offset + k)
+                    ins_imm("ldy", displacement + k)
                     ins("lda", "(P8ZP_SCRATCH_W1),y")
                     sta_reg(i.r1, k)
                 }
             }
             ir.OP_STOREI, ir.OP_STOREZI -> {
-                pointer_to_scratch(i.r2)
                 if i.scale == 255 {
+                    pointer_to_scratch(i.r2)
                     ins("ldy", cell(i.r3, 0))
                     if i.op == ir.OP_STOREZI
                         ins("lda", "#0")
@@ -7996,8 +8016,9 @@ gen6502 {
                     ins("sta", "(P8ZP_SCRATCH_W1),y")
                     return
                 }
+                long store_displacement = pointer_displaced(i.r2, i.offset, size)
                 for k in 0 to size - 1 {
-                    ins_imm("ldy", i.offset + k)
+                    ins_imm("ldy", store_displacement + k)
                     if i.op == ir.OP_STOREZI
                         ins("lda", "#0")
                     else

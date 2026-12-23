@@ -46,6 +46,7 @@ suites need 64tass, x16emu and VICE as well.
 | `make dossoftcmp`, `make dosnofpucmp` | the same with the float routines that use no 8087, and the programs with floats on a machine without one |
 | `make rpassets` | `p8rpassets` (pictures and a sound for the Picocomputer 6502) against what it must say and write |
 | `make rp6502cmp` | programs built for the Picocomputer 6502 print in `rp6502-emu --headless`, and end with the exit code, what they do on the host (`RP6502_EMU` names the emulator) |
+| `make f256cmp` | programs built for the Foenix F256 print in MAME's F256K what they print on the host, and `tests/f256` tries the library on the MicroKernel (keys, clock, events, files on the SD card); `F256_MAME`, `F256_ROMS` and `F256_SDCARD` name the emulator, its ROMs and a card image (`tests/f256run.sh`) |
 | `make plus4ramcmp` | the same for `-target plus4ram` (the ROMs switched out), with `tests/plus4/ramhigh.p8`, whose library is above `$8000`: interrupts, the raster interrupt, the keyboard scanner's tables |
 | `make plus4cmp` | programs built for the Plus/4 leave the text screen in `xplus4` that they leave on the C64 in `x64sc`; one that is not built for the Plus/4 (floats) is counted |
 | `make m6809cmp`, `make cococmp` | programs built for a bare 6809 print in usim09batch, and built for the Color Computer print in XRoar (without a window; `COCO_MACHINE=coco3` for its Color Computer 3), what they print on the host |

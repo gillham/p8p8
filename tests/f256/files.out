@@ -1,0 +1,14 @@
+save_raw true 00, ok,00,00
+load_raw 700 wrong 0
+save true address true load 300 wrong 0 moved 700 true
+exists true false 62,file not found,00,00 load 0
+[one]3 [two]3 []0 [four]4 
+seek true 3 two true 4 four
+rename 0 true false
+volume true
+p8test.bin 3
+p8test.prg 2
+p8other.txt 1
+free true
+mkdir 0 file in it true true rmdir 0
+delete 0 false 62
