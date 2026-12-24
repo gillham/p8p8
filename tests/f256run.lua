@@ -99,8 +99,17 @@ end
 local started, ended = false, false
 -- (the handles are kept in globals: a tap that is collected stops without a word)
 if chrout then
-  tap_chrout = space:install_read_tap(chrout, chrout, "chrout", function(offset, data, mask)
-    if started and cpu.state["PC"].value == chrout and loaded() then out:write(string.char(cpu.state["A"].value)) end
+  -- An interrupt taken at chrout reads its first byte twice and does not run it; the
+  -- instruction is fetched again afterwards.  So a character counts when the byte after
+  -- it is read too, which only the instruction that runs does.
+  local pending = nil
+  tap_chrout = space:install_read_tap(chrout, chrout + 1, "chrout", function(offset, data, mask)
+    if offset == chrout then
+      if started and cpu.state["PC"].value == chrout and loaded() then pending = cpu.state["A"].value end
+    elseif pending then
+      out:write(string.char(pending))
+      pending = nil
+    end
   end)
 end
 if exit_at then

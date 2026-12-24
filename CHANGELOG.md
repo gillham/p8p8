@@ -29,6 +29,13 @@
   August 2026 (`F256_KERNEL=2026 make f256cmp`). The registers of the
   F256K2's WizFi360 have names (`f256.WIFI_CTRL`, `f256.WIFI_DATA`); not
   tried.
+- **`p8f256run`** (`tools/f256hw.py`): loads a program into a real Foenix
+  F256 over its USB debug port with FoenixMgr (the Go tool or the Python
+  one), and prints the text screen the program leaves when it ends.
+  `lib/docs/f256_hardware.md` says how the machine is set up for it.
+- **Foenix F256: `diskio.list_size`**, an entry's size in bytes; exact
+  where the kernel gives it (`list_size_exact`, kernels from October
+  2026), else the blocks times 256. Tried on an F256K2.
 - **`make f256cmp`**: the test programs built for the F256 print in MAME's
   F256K what they print on the host (78 programs), with tests of the
   keys, the clock, events and the files on the SD card.
@@ -72,6 +79,9 @@
   low byte of the constant (`buf[299]` was `buf[43]`), read and written,
   on every 6502 machine. So did a word that begins within 255 bytes of
   the pointer and ends beyond.
+- `tests/f256run.lua` wrote a character three times when an interrupt came
+  at the first instruction of `f256.chrout`: the screen was right, the
+  test's record of it was not.
 - Foenix F256: the numbers of the events `directory.DELETED`, `net.TCP`
   and `net.UDP` were wrong against the kernel's; the zero page given to
   programs reached into the scratch variables (`$e0-$e7`).

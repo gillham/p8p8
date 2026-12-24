@@ -123,7 +123,8 @@ together.
 
 The archives of a release hold `bin/p8c` and the library beside it.  Unpack
 one anywhere (`~/.local`, for example) and put its `bin` in your `PATH`.
-The tools `p8size`, `p8fmt`, `p8m65assets`, `p8rpassets` and `p8analyze` are in `bin` too;
+The tools `p8size`, `p8fmt`, `p8m65assets`, `p8rpassets`, `p8analyze` and `p8f256run`
+(a program on a real Foenix F256, see `lib/docs/f256_hardware.md`) are in `bin` too;
 they are Python scripts and need a Python 3 (on Windows `p8size.cmd`,
 `p8fmt.cmd`, `p8m65assets.cmd` and `p8analyze.cmd` run them with the `python`
 of the `PATH`).
