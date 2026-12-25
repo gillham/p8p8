@@ -19,6 +19,13 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: `xmem` and `farmem`.** `%import xmem` gives out the
+  448 KB of RAM beyond the program's 64 KB by name (regions, `xstream`,
+  `xrects`, `xpages`), through the MMU's slot at `$a000`; an address is
+  the address in the RAM, which VICKY and the DMA controller take too.
+  `farmem.copy` and `farmem.fill` use the DMA controller; a copy between
+  an even and an odd address is the CPU's, since a 2 MB machine's
+  controller gets that wrong. Run in MAME's F256K and on an F256K2.
 - **Foenix F256: the C64's colours.** A program's start loads the C64's
   sixteen colours into the text palette, so a colour number no longer
   depends on what was loaded before (SuperBASIC's palette, or none), and

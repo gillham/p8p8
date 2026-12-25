@@ -1,0 +1,10 @@
+true true true kb 448 catalog false $0006f000 
+scratch $00011000 $00012300 $00011000 $0006dc00 
+kept $0007c000 false $00069c00 
+over the block's end 1 22 25 46
+mapped $a000 25 8192 own block again true
+next: catalog true $00000000 true true 8200 7 46
+filled 5a5a
+true the memory beyond 64 kb is full of kept data
+
+$00000000 $0006f000 
