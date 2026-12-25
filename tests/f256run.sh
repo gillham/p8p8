@@ -26,8 +26,11 @@ MTOOLSRC="$dir/mtools.rc" mcopy -n -o "$1" f:t.pgz || exit 2
 labels="${1%.pgz}.vice-mon-list"
 address() { awk -v l="$1" '$3 == l { print "0x" $2 }' "$labels" 2> /dev/null; }
 cp "$1" "$dir/t.pgz"
-(cd "$dir" && SDL_VIDEODRIVER=dummy F256_OUT="$dir/out.txt" F256_PGZ="$dir/t.pgz" F256_CHROUT=$(address .f256:chrout) \
-    F256_EXIT=$(address .p8_sys_startup:cleanup_at_exit) timeout "${F256_TIMEOUT:-120}" \
+# (looked up here: the program's name may be relative to this directory)
+chrout=$(address .f256:chrout)
+exit_at=$(address .p8_sys_startup:cleanup_at_exit)
+(cd "$dir" && SDL_VIDEODRIVER=dummy F256_OUT="$dir/out.txt" F256_PGZ="$dir/t.pgz" F256_CHROUT=$chrout \
+    F256_EXIT=$exit_at timeout "${F256_TIMEOUT:-120}" \
     "$F256_MAME" f256k -rompath "$F256_ROMS" -cfg_directory "$dir/cfg" -nvram_directory "$dir/nvram" \
     -harddisk "$dir/sd.img" -nothrottle -video none -sound none -skip_gameinfo \
     -autoboot_script "$here/f256run.lua" < /dev/null > mame.log 2>&1)

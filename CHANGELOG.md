@@ -19,6 +19,11 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: the modifier keys and raw key codes.** `f256.poll()`
+  follows Shift, Ctrl, Alt and the Foenix key (`f256.mod_keys`), and
+  `f256.key_raw` and `f256.key_mods` belong to the key `key_get()` gave
+  last. `diskio.f_eof()` and `diskio.list_is_dir` as the Picocomputer's
+  library has them; a listing's pattern `""` is none.
 - **Foenix F256: which machine.** `f256.machine()` tells the Jr., the
   Jr.Jr., the K and the K2 apart by the machine ID register,
   `f256.is_2x()` a core at twice the speed, and `f256.has_wifi()` and
@@ -83,6 +88,11 @@
   low byte of the constant (`buf[299]` was `buf[43]`), read and written,
   on every 6502 machine. So did a word that begins within 255 bytes of
   the pointer and ends beyond.
+- **Foenix F256: `txt.width()` and `txt.height()`** read two bytes of the
+  zero page (an `lda` without `#`); they give the screen's size now, as
+  `f256.set_screen_mode()` left it.
+- `tests/f256run.sh` found a program's labels only when its name was an
+  absolute path.
 - `tests/f256run.lua` wrote a character three times when an interrupt came
   at the first instruction of `f256.chrout`: the screen was right, the
   test's record of it was not.
