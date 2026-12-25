@@ -175,6 +175,11 @@
   that waits; it is one row now, and marked in the list of calls from main
   memory too.
 
+### Changed
+- **Foenix F256: the program file is named `.pgz`.** `p8c -target f256
+  prog.p8` wrote `prog.bin` (a `.pgz` by its contents), which the kernel's
+  `pexec` does not take under that name. `-o` gives another name as before.
+
 ## 0.13.1
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091.

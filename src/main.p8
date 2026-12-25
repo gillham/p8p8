@@ -3621,6 +3621,13 @@ main {
     ; ($010000 for overlay 1; the target's overlay_block_first is the 8, blocks of the
     ; window's size).  The assembler wrote a .pgz for every part: the main program's
     ; segments are taken as they are, and of an overlay's run the bytes at the window.
+    ; (the name the target gives such a file: .pgz, or .bin where it gives none)
+    sub pgz_extension() -> ^^ubyte {
+        if target.text("output_extension") != 0
+            return target.text("output_extension")
+        return ".bin"
+    }
+
     sub pgz_overlays(^^ubyte name) {
         if gen6502.ov_name != 0 or ov_dirs_count != 0 {
             out.err()
@@ -3683,7 +3690,7 @@ main {
         pgz_put(start_address)
         pgz_put(0)
         ov_file_size = ov_file.len
-        if not io_platform.write_file(ov_output(name, ".bin"), ov_file.data, ov_file.len) {
+        if not io_platform.write_file(ov_output(name, pgz_extension()), ov_file.data, ov_file.len) {
             out.err()
             out.puts("cannot write ")
             out.puts(ov_path.data)
@@ -4636,7 +4643,7 @@ main {
                 if target.format("rp6502")
                     built_ext = ".rp6502"
                 if target.format("pgz")
-                    built_ext = ".bin"
+                    built_ext = pgz_extension()
                 if opt_meminfo or opt_verbose
                     memory_report(name)
                 if opt_overlayinfo
