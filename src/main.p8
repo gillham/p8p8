@@ -503,6 +503,8 @@ main {
                 opt_noimage = true
             else if strings.compare(arg, "-nooverlays") == 0
                 gen6502.overlays_off = true
+            else if strings.compare(arg, "-ovsmall") == 0
+                gen6502.ov_small = true
             else if strings.compare(arg, "-ovnofallback") == 0
                 gen6502.ov_root = false
             else if strings.compare(arg, "-asset") == 0 and value != 0 {
@@ -1010,6 +1012,8 @@ main {
         out.puts("  -noimage       a machine whose program file is the image of a whole cartridge (GameTank): the program alone")
         out.nl()
         out.puts("  -nooverlays    take no notice of %overlay: the program in one piece, as for a machine without overlays")
+        out.nl()
+        out.puts("  -ovsmall       smaller ways into the overlays, through code that they share: 9 bytes for a subroutine where the C64, C128, MEGA65 and Picocomputer 6502 have about 47, and a call about 60 cycles slower")
         out.nl()
         out.puts("  -ovnofallback  the file with a program's overlays is looked for in the current directory only: not in the root, and the Commander X16's loader does not ask")
         out.nl()

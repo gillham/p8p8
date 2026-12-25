@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Added
+- **`-ovsmall`: smaller ways into the overlays.** On the C64, the C128,
+  the MEGA65 and the Picocomputer 6502 a subroutine called from outside its
+  overlay had about 47 bytes of main memory for its way in; with the
+  option it has 9, through code that all of them share (8 bytes for each
+  overlay). A call into an overlay takes about 60 cycles longer (C64,
+  measured). Without the option nothing changes.
 - **Foenix F256: the library on the MicroKernel's events.** The kernel
   answers with events; `f256.poll()` takes them in one place and files
   them (a key buffer, the joysticks and the mouse in variables, the answer

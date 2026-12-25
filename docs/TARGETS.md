@@ -142,6 +142,7 @@ Numbers are decimal, `$hex`, `0xhex` or `%binary`.  A list of addresses is
 | `overlay_thunk` | the code a call into an overlay goes through, in main memory: `%t` is the subroutine, `%n` the overlay's number; it has to keep A, X, Y and the flags both ways |
 | `overlay_in`, `overlay_in_full` | (optional) routines written once for each overlay (`p8_overlay_in_N`, `p8_overlay_inp_N`), for thunks that call them first and so stay short |
 | `overlay_thunk_fast` | (optional) the thunk for an ordinary subroutine, which only has to keep A, X and Y |
+| `overlay_thunk_small`, `overlay_enter` | (optional, both) with `-ovsmall`: a smaller thunk for an ordinary subroutine, and what it calls, written once for each overlay as `p8_overlay_enter_N` (`%n`: the overlay) |
 | `overlay_max` | (optional) the highest overlay number the machine has room for |
 | `overlay_thunk_cross`, `overlay_thunk_cross_fast` | (optional) the thunks for a call from one overlay into another, where that differs from a call out of the main program |
 | `overlay_return`, `overlay_return_fast` | (optional) for a machine where the window is also the program's for its data: the whole stub, in main memory, that a call out of overlay `%n` to `%t` goes through |

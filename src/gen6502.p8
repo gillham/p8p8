@@ -2904,6 +2904,9 @@ gen6502 {
         }
         if fast == 0
             fast = full
+        ; (-ovsmall, where the target has a thunk for it: calls from the main program)
+        ^^ubyte small = target.text("overlay_thunk_small")
+        bool small_now = ov_small and not cross and small != 0 and target.text("overlay_enter") != 0
         ^^ir.Block bl = prog.blocks
         while bl != 0 {
             ^^ir.Sub s = bl.subs
@@ -2911,6 +2914,8 @@ gen6502 {
                 if s.overlay != 0 and (parent_of(bl, s) == 0 or defer_handler(s.name)) and not (s.is_asm and s.is_inline) {
                     ; (a subroutine in assembly may take and give anything, flags too)
                     ^^ubyte template = fast
+                    if small_now
+                        template = small
                     if s.is_asm
                         template = full
                     if cross
@@ -2949,6 +2954,13 @@ gen6502 {
         ubyte ov
         for ov in 1 to overlay_max {
             if overlay_used(ov) {
+                if ov_small and target.text("overlay_thunk_small") != 0 and target.text("overlay_enter") != 0 {
+                    put("p8_overlay_enter_")
+                    putn(ov)
+                    raw("  .proc")
+                    put_template(target.text("overlay_enter"), 0, ov)
+                    raw("    .pend")
+                }
                 if target.text("overlay_in") != 0 {
                     put("p8_overlay_in_")
                     putn(ov)
@@ -3039,6 +3051,7 @@ gen6502 {
     ; its shifted ones; everything else is as it is (an underscore is $5f, which is what
     ; the key gives and what the X16's DOS takes for it)
     ^^ubyte ov_name = 0             ; -ovname: the file's whole name
+    bool ov_small = false           ; -ovsmall: thunks of three instructions where the target has them
     bool ov_root = true             ; -ovnofallback: the file is in the current directory or nowhere
     sub petscii_name(^^buf.Buf dest, ^^ubyte name) {
         if ov_name != 0 {

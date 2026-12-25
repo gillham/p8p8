@@ -185,6 +185,17 @@ tries the root nor asks (518 bytes for 702), and a C64 or C128 program is
 20 bytes shorter.  It is meant for builds whose place is known, such as
 the ones of an automated test, and it is an error together with `-ovpath`.
 
+**Smaller ways in.**  On the C64, the C128, the MEGA65 and the
+Picocomputer 6502 every subroutine that is called from outside its overlay
+has a way in of about 47 bytes in main memory, which looks itself whether
+the overlay is in the window.  `-ovsmall` gives it three instructions (9
+bytes) that go through code all of them share, and 8 bytes for each
+overlay: a program with 258 such subroutines has about 9.8 KB of main
+memory more.  A call into an overlay then takes about 60 cycles longer
+(measured on a C64: 124 cycles more than a call in the main program, where
+the larger way in takes 64).  The option changes nothing on the machines
+whose ways in are that small already (the X16, the F256).
+
 `-map` writes all of this for tools, down to every subroutine and string of
 each overlay (`name.p8map`, which `p8size` reads; see the README), and also
 for a program that does not fit: the build fails, and the map says what is
