@@ -519,7 +519,9 @@ puts its block into the MMU's slot at `$a000`-`$bfff` (one byte, `$000d`)
 and the block that was there back afterwards, as on the X16; so the main
 program ends below `$a000`.  Overlays 1 to 56 fit into the 512 KB every
 F256 has.  `xmem` shares that memory and begins after the highest
-overlay's block (`xmem.md`, "The Foenix F256").  `-ovname` and `-ovpath`
+overlay's block (`xmem.md`, "The Foenix F256"); on a machine with 2 MB
+the two upper bits of the slot's block number are kept and cleared with
+it, since `xmem`'s blocks have them and an overlay's has none.  `-ovname` and `-ovpath`
 have no meaning here.  Run in MAME's F256K, where `pexec` loaded the
 file, and on an F256K2 loaded over the debug port; `pexec` loading such a
 file from an SD card on a real machine was not tried.

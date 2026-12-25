@@ -109,6 +109,13 @@
   low byte of the constant (`buf[299]` was `buf[43]`), read and written,
   on every 6502 machine. So did a word that begins within 255 bytes of
   the pointer and ends beyond.
+- **Foenix F256: an overlay called while one of `xmem`'s upper blocks was
+  in the window** (a machine with 2 MB) ran whatever RAM has the
+  overlay's number with that block's upper bits: a program hung there.
+  The upper bits are kept and cleared with the block now.
+- **Foenix F256: `sys.exit()`** returned to an address that was not on the
+  stack any more; a program's end, by `sys.exit` too, now puts its own
+  block back at `$a000` and starts the machine again itself.
 - **Foenix F256: `txt.width()` and `txt.height()`** read two bytes of the
   zero page (an `lda` without `#`); they give the screen's size now, as
   `f256.set_screen_mode()` left it.
