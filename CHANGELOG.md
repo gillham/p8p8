@@ -19,6 +19,12 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: the C64's colours.** A program's start loads the C64's
+  sixteen colours into the text palette, so a colour number no longer
+  depends on what was loaded before (SuperBASIC's palette, or none), and
+  the screen is light blue on blue (`f256.screen_color` was `$f2`). The
+  screen is cleared in that colour: it was cleared in whatever the
+  variable held before it had its value.
 - **Foenix F256: the modifier keys and raw key codes.** `f256.poll()`
   follows Shift, Ctrl, Alt and the Foenix key (`f256.mod_keys`), and
   `f256.key_raw` and `f256.key_mods` belong to the key `key_get()` gave
