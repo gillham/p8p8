@@ -1,10 +1,10 @@
 ; The modifier keys as f256.poll() follows them, and each key's raw code and modifiers
-; with it: a, Shift+b, Enter.
+; with it: a, Shift+b, F1 (a key with the kernel's META flag and an ASCII code), Enter.
 %import textio
 
 main {
     sub start() {
-        repeat 3 {
+        repeat 4 {
             ubyte c = txt.waitkey()
             txt.print_ub(c)
             txt.spc()
