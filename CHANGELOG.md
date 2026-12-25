@@ -19,6 +19,10 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: which machine.** `f256.machine()` tells the Jr., the
+  Jr.Jr., the K and the K2 apart by the machine ID register,
+  `f256.is_2x()` a core at twice the speed, and `f256.has_wifi()` and
+  `f256.has_ethernet()` say what network hardware the machine has.
 - **Foenix F256: the current directory and directories in listings**, for
   the MicroKernels of 2026 (`f256.has_chdir()` says whether the kernel is
   one): `diskio.chdir`, `diskio.curdir`, `list_filetype` is `"dir"` for a
