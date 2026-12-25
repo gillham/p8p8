@@ -3078,6 +3078,15 @@ main {
             out.nl()
             return
         }
+        if target.format("pgz") {
+            out.puts("  file: the program's, ")
+            report_number(ov_file_size, 1)
+            out.puts(" bytes, the overlays in it as segments (the main program ")
+            report_number(ov_loader_size, 1)
+            out.puts(")")
+            out.nl()
+            return
+        }
         out.puts("  files: ")
         out.puts(name)
         if target.text("overlay_loader") != 0
@@ -3205,6 +3214,10 @@ main {
         }
         if target.format("rp6502") {
             rp6502_overlays(name)
+            return
+        }
+        if target.format("pgz") {
+            pgz_overlays(name)
             return
         }
         if target.image_size() != 0 {
@@ -3600,6 +3613,95 @@ main {
     ; A Picocomputer 6502 program with overlays: each overlay is a file inside the ROM
     ; file (ROM:p8ov01 ...: the number in two hex digits, as the target's overlay_rom.asm
     ; asks for it), made of what the assembler wrote for that part from the window on.
+    ; A program with overlays for a machine whose program file is a .pgz (the Foenix F256):
+    ; a file of segments, each an address of 24 bits, a length of 24 bits and the bytes,
+    ; after a "Z" and before a segment of length 0 whose address is where the program
+    ; starts.  The loader puts a segment anywhere in the machine's RAM, so the overlays are
+    ; segments of the program's own file: overlay n at the address of RAM block 7+n
+    ; ($010000 for overlay 1; the target's overlay_block_first is the 8, blocks of the
+    ; window's size).  The assembler wrote a .pgz for every part: the main program's
+    ; segments are taken as they are, and of an overlay's run the bytes at the window.
+    sub pgz_overlays(^^ubyte name) {
+        if gen6502.ov_name != 0 or ov_dirs_count != 0 {
+            out.err()
+            out.puts("-ovname, -ovpath: this machine's overlays are in the program's file, there is no file of them")
+            out.nl()
+            out.exit(1)
+        }
+        ^^ubyte data
+        long size
+        long window = gen6502.overlay_start
+        long window_size = gen6502.overlay_end - gen6502.overlay_start
+        long first = target.number("overlay_block_first", 8)
+        buf.clear(ov_file)
+        ; the main program: everything before the segment of length 0
+        data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
+        io_platform.delete_file(ov_path.data)
+        long at = 1
+        long address
+        long length
+        repeat {
+            if size < 7 or data[0] != 'Z' or at + 6 > size {
+                out.err()
+                out.puts("error: the assembler's file is not a .pgz with an end: ")
+                out.puts(ov_path.data)
+                out.nl()
+                out.exit(1)
+            }
+            length = pgz_number(data + at + 3)
+            if length == 0
+                break
+            at += 6 + length
+        }
+        buf.add_bytes(ov_file, data, at)
+        long start_address = pgz_number(data + at)
+        ov_loader_size = at
+        ubyte n
+        for n in 1 to gen6502.overlay_max {
+            ov_sizes[n] = 0
+            if not gen6502.overlay_used(n)
+                continue
+            ^^ubyte odata
+            long osize
+            odata, osize = ov_read(ov_output(name, ov_extension(".ov", n)))
+            io_platform.delete_file(ov_path.data)
+            long oat = 1
+            while oat + 6 <= osize {
+                address = pgz_number(odata + oat)
+                length = pgz_number(odata + oat + 3)
+                if length == 0
+                    break
+                if address >= window and address < window + window_size {
+                    pgz_put(((first + n - 1) * window_size) + (address - window))
+                    pgz_put(length)
+                    buf.add_bytes(ov_file, odata + oat + 6, length)
+                    ov_sizes[n] += address - window + length
+                }
+                oat += 6 + length
+            }
+        }
+        pgz_put(start_address)
+        pgz_put(0)
+        ov_file_size = ov_file.len
+        if not io_platform.write_file(ov_output(name, ".bin"), ov_file.data, ov_file.len) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(ov_path.data)
+            out.nl()
+            out.exit(1)
+        }
+    }
+
+    sub pgz_number(^^ubyte p) -> long {
+        return p[0] + (p[1] as long << 8) + (p[2] as long << 16)
+    }
+
+    sub pgz_put(long value) {
+        buf.add_byte(ov_file, lsb(value))
+        buf.add_byte(ov_file, lsb(value >> 8))
+        buf.add_byte(ov_file, lsb(value >> 16))
+    }
+
     sub rp6502_overlays(^^ubyte name) {
         rp6502_assets()
         ^^ubyte data
@@ -4533,6 +4635,8 @@ main {
                 built_ext = ".prg"
                 if target.format("rp6502")
                     built_ext = ".rp6502"
+                if target.format("pgz")
+                    built_ext = ".bin"
                 if opt_meminfo or opt_verbose
                     memory_report(name)
                 if opt_overlayinfo

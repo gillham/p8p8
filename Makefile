@@ -882,6 +882,8 @@ plus4cmp:	$(P8P8)
 # run (the second in MAME's F256K; tests/f256run.sh says what F256_MAME, F256_ROMS and
 # F256_SDCARD must name), what they print compared; and tests/f256, which try the library
 # on the MicroKernel: the keys, the clock, events and the files on the SD card.
+# The overlay suite's programs are run here too: this machine's overlays are segments of
+# the program's file, in RAM blocks beyond its 64 KB.
 # Not convedge and strlib (upstream's conv and strings for the 6502 read hex digits as
 # PETSCII has them and hash another way than the host's) and rangecast (it adds what
 # happens to be in the virtual registers).
@@ -890,7 +892,7 @@ plus4cmp:	$(P8P8)
 ifeq ($(F256_KERNEL),2026)
 F256NEW = $(wildcard tests/f256new/*.p8)
 endif
-F256TESTS = $(F256NEW) $(wildcard tests/f256/*.p8) $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
+F256TESTS = $(F256NEW) $(wildcard tests/f256/*.p8) $(wildcard tests/overlay/*.p8) $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
 f256cmp:	$(P8P8)
 	@tests/f256cmp.sh $(P8P8) tests/hello.p8 $(F256TESTS)
 

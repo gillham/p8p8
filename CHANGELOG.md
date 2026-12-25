@@ -19,6 +19,10 @@
   `api.asm`. The screen is cleared at the start. `lib/docs/f256_sdk.md`
   describes it. Run in MAME's F256K only. `f256.on_net` is the same
   hook for network packets alone, for a socket library.
+- **Foenix F256: overlays.** `%overlay n` puts code into RAM block 7+n,
+  8 KB that runs at `$a000`; the overlays are segments of the program's
+  own `.pgz`, which the kernel's loader puts into their blocks, so there
+  is no second file and no loader. Up to 56. `xmem` begins after them.
 - **Foenix F256: `xmem` and `farmem`.** `%import xmem` gives out the
   448 KB of RAM beyond the program's 64 KB by name (regions, `xstream`,
   `xrects`, `xpages`), through the MMU's slot at `$a000`; an address is

@@ -986,6 +986,12 @@ that is not there when the call returns.  The second did it in a stub but
 left the main program with the overlay's bank, and the editor p8vi read
 its text out of its own code.)
 
+Where the program's file is a `.pgz` (the Foenix F256, the target's
+`output_format = pgz`) there is neither `name.non` nor a loader:
+`pgz_overlays` in `main.p8` takes the main program's segments as the
+assembler wrote them and adds each overlay's bytes as a segment at its RAM
+block's address, which the machine's loader puts there.
+
 In the assembly the overlay blocks come last, each overlay as a segment
 that is placed at the window's address when `prog8_overlay` is its number
 and is virtual otherwise.  So the driver runs the assembler once for each

@@ -219,7 +219,8 @@ how the tests see what a program does in trs80gp.  The keys it reads:
 |-----|---------|
 | `load_address` | where the program begins (`$0100` for CP/M) |
 | `output_extension` | of the program file (`.com`, `.cmd`, `.tap`) |
-| `output_format` | `cmd`: a TRS-80 command file (load records and a start address), which p8c makes of the assembler's plain image; `tap`: a ZX Spectrum tape file, the plain image behind a BASIC program of one line that makes room for it (`CLEAR` to the load address less one), loads it and calls it, and after it the overlays as blocks without headers; without it the plain image |
+| `overlay_block_first` | (optional, with `output_format = pgz`) the number of the RAM block of overlay 1, in blocks of the window's size (8 without it) |
+| `output_format` | `pgz`: the assembler writes a Foenix `.pgz` (the target's `assembler_options` say so), and a program's overlays become segments of that file, overlay n at the address of block `overlay_block_first` + n - 1; `cmd`: a TRS-80 command file (load records and a start address), which p8c makes of the assembler's plain image; `tap`: a ZX Spectrum tape file, the plain image behind a BASIC program of one line that makes room for it (`CLEAR` to the load address less one), loads it and calls it, and after it the overlays as blocks without headers; without it the plain image |
 | `startup_code` | the first instructions, when the machine needs any: where the stack is (`\n` between lines) |
 | `stack_size` | the program gets a stack of its own of this many bytes (the TRS-80, whose DOS calls a program on a small stack) |
 | `exit_code` | how the program ends; `sys.exit` comes here too |

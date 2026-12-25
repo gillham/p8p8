@@ -327,6 +327,7 @@ The README has the rest of its options, and `p8analyze overlays --help`.
 | NES with the MMC1 (`-target nesmmc1`) | bank n-1 of the cartridge, n from 1 to 15 | $8000-$bfff, by choosing the bank | 16 KB less 16 bytes |
 | SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
 | ZX Spectrum 128, +2, +3 (`-target zxspectrum128`) | RAM banks 1, 3, 4, 6 and 7, for overlays 1 to 5 | $c000-$ffff, by choosing the bank | 16 KB |
+| Foenix F256 (`-target f256`) | RAM block 7+n, a segment of the program's own `.pgz` | $a000-$bfff, by choosing the block | 8 KB |
 | TRS-80 Model 4 with 128 KB (`-target trs80m4`) | the two banks of the second 64 KB, for overlays 1 and 2 | $8000-$f3ff, by the DOS's `@BANK` | 29 KB |
 
 On every other machine `%overlay` is ignored and the program is built in one
@@ -508,6 +509,20 @@ did not before; `lib/docs/xmem.md` shows how.
 When data that some program asked to be kept reach down to where the
 overlays would go, the program stops at its first call into an overlay
 and says so; nothing is overwritten.
+
+**Foenix F256.**  The program is one file, `game.pgz`, and there is no
+loader: a `.pgz` is made of segments that each have an address of 24 bits,
+and overlay n is a segment at the address of RAM block 7+n (`$010000` for
+overlay 1, 8 KB apart).  The kernel's `pexec` puts it there as it loads the
+program, and so does a load over the debug port.  A call into an overlay
+puts its block into the MMU's slot at `$a000`-`$bfff` (one byte, `$000d`)
+and the block that was there back afterwards, as on the X16; so the main
+program ends below `$a000`.  Overlays 1 to 56 fit into the 512 KB every
+F256 has.  `xmem` shares that memory and begins after the highest
+overlay's block (`xmem.md`, "The Foenix F256").  `-ovname` and `-ovpath`
+have no meaning here.  Run in MAME's F256K, where `pexec` loaded the
+file, and on an F256K2 loaded over the debug port; `pexec` loading such a
+file from an SD card on a real machine was not tried.
 
 **Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
 overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them
