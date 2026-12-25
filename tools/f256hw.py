@@ -9,8 +9,7 @@ The program (a .pgz of p8c, with the label list prog.vice-mon-list that p8c writ
 it) is changed in a copy: where it would end and hand the machine back to the kernel
 (which starts the machine again and clears the screen) it copies the text screen to
 $8000 and to $a001, sets a mark and waits.  The copy is loaded with FoenixMgr's run-pgz; after N
-seconds (10) the processor is stopped, the copy of the screen is read back, and the
-processor goes on.  What is printed is the screen's lines; the exit status is 124 when
+seconds (10) the copy of the screen is read back, which resets the machine.  What is printed is the screen's lines; the exit status is 124 when
 the program had not ended by then (the screen is not read then: see --live).
 
 --live reads the text screen's copy even when the program has not ended: it is only
@@ -19,10 +18,14 @@ that jump to $bf00 on their own.
 
 The tool that talks to the machine is F256_MGR (a command line; default "foenixmgr",
 the Go tool, or "fnxmgr" when there is no such command).  Both are understood: the Go
-tool takes "run-pgz FILE", "dump --address A --count N", "stop", "start"; the Python one
-"--run-pgz FILE", "--dump A --count N", "--stop", "--start".  Its configuration must have
+tool takes "run-pgz FILE" and "dump --address A --count N"; the Python one
+"--run-pgz FILE" and "--dump A --count N".  Its configuration must have
 cpu=65c02: with cpu=65816 run-pgz sets a reset vector in RAM that the MicroKernel never
 looks at, and nothing starts.
+
+Every read resets the machine, and the next one waits F256_PAUSE seconds (3) for it to
+start again: reads at once after each other left a machine with a core of late 2026 in
+the kernel's monitor.
 
 The program must leave $8000-$bfff alone and be below $8000.
 
@@ -37,6 +40,9 @@ import os, re, shlex, shutil, subprocess, sys, tempfile, time
 STUB = bytes.fromhex("78a50148a9028501a900a2802022bfa901a2a02022bf688501a9a58df0bf6480"
                      "80fe85fd86fe64fba9c085fca213a000b1fb91fdc8d0f9e6fce6fecad0f260")
 STUB_AT, COPY_AT, COPY2_AT, MARK_AT, SCREEN = 0xbf00, 0x8000, 0xa001, 0xbff0, 4800
+
+
+PAUSE = float(os.environ.get("F256_PAUSE", "3"))
 
 
 def manager():
@@ -83,6 +89,8 @@ def dump(cmd, go, address, count, cwd):
         m = re.match(r"^\s*([0-9A-Fa-f]{4,8}):?\s+((?:[0-9A-Fa-f]{2,16}\s)+)", line + " ")
         if m:
             got += bytes.fromhex(re.sub(r"\s", "", m.group(2)))
+    # (the read reset the machine: it is left to start before the next one)
+    time.sleep(PAUSE)
     return got[:count]
 
 
@@ -106,19 +114,18 @@ def main():
         if r.returncode != 0:
             sys.exit("p8f256run: run-pgz failed:\n" + r.stdout + r.stderr)
         time.sleep(seconds)
-        run(cmd + (["stop"] if go else ["--stop"]), work)
-        try:
-            ended = dump(cmd, go, MARK_AT, 16, work)[:1] == b"\xa5"
-            screen = bytearray()
-            if ended or live:
-                second = bytearray()
-                for part in range(0, SCREEN, 0x400):
-                    screen += dump(cmd, go, COPY_AT + part, min(0x400, SCREEN - part), work)
-                    second += dump(cmd, go, COPY2_AT + part, min(0x400, SCREEN - part), work)
-                for i in range(1, min(len(screen), len(second)), 2):
-                    screen[i] = second[i]
-        finally:
-            run(cmd + (["start"] if go else ["--start"]), work)
+        # (no "stop": the processor is held while memory is read, and the reset that
+        # follows a read leaves the copies where they are.  A core of late 2026 does
+        # not come back from "stop" at all.)
+        ended = dump(cmd, go, MARK_AT, 16, work)[:1] == b"\xa5"
+        screen = bytearray()
+        if ended or live:
+            second = bytearray()
+            for part in range(0, SCREEN, 0x400):
+                screen += dump(cmd, go, COPY_AT + part, min(0x400, SCREEN - part), work)
+                second += dump(cmd, go, COPY2_AT + part, min(0x400, SCREEN - part), work)
+            for i in range(1, min(len(screen), len(second)), 2):
+                screen[i] = second[i]
     for row in range(0, len(screen), 80):
         text = screen[row:row + 80].decode("latin-1").rstrip(" \0")
         if text:

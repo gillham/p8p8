@@ -23,6 +23,10 @@
   8 KB that runs at `$a000`; the overlays are segments of the program's
   own `.pgz`, which the kernel's loader puts into their blocks, so there
   is no second file and no loader. Up to 56. `xmem` begins after them.
+- **Foenix F256: `xmem` in all 2 MB.** On an F256K2 or a Jr.Jr. whose
+  core reaches the RAM above 512 KB through the MMU (Wildbits 2x cores
+  from 02020109 on), `xmem` has 1936 KB; it finds out by trying. Run on an
+  F256K2 with the core 02020113.
 - **Foenix F256: `xmem` and `farmem`.** `%import xmem` gives out the
   448 KB of RAM beyond the program's 64 KB by name (regions, `xstream`,
   `xrects`, `xpages`), through the MMU's slot at `$a000`; an address is
