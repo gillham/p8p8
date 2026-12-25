@@ -176,6 +176,11 @@
   memory too.
 
 ### Changed
+- **Foenix F256: a key that stays down repeats.** The kernel reports a
+  key once; `f256.poll()` now gives it again after half a second and then
+  every three frames, SuperBASIC's times, so `txt.waitkey`, `cbm.GETIN`
+  and `txt.input_chars` have key repeat. `f256.key_repeat = false` turns
+  it off; the function keys and the modifiers do not repeat.
 - **Foenix F256: the program file is named `.pgz`.** `p8c -target f256
   prog.p8` wrote `prog.bin` (a `.pgz` by its contents), which the kernel's
   `pexec` does not take under that name. `-o` gives another name as before.

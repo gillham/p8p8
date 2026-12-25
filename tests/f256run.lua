@@ -8,7 +8,8 @@
 -- F256_PGZ, the file) are in memory.  F256_SCREEN names a file that gets the text
 -- screen at the end.  F256_KEYS are typed at F256_KEYS_AT seconds: \n is Enter, # is
 -- Backspace, ^ } < > are the cursor keys up, down, left and right, { is F1, and ~ and |
--- are the first joystick's up and its button.
+-- are the first joystick's up and its button; _ in front of a key holds it down for a
+-- second (60 frames).
 local m = manager.machine
 local cpu = m.devices[":maincpu"]
 local space = cpu.spaces["program"]
@@ -50,10 +51,16 @@ local names = { ["\n"] = "ENTER", [" "] = "SPACE", ["^"] = "↑", ["<"] = "←",
                 ["}"] = "↓", ["~"] = "Atari Joystick P1 Up", ["|"] = "Atari Joystick P1 Button 1" }
 local queue = {}
 local function push(text)
+  local long = false
   for i = 1, #text do
     local c = text:sub(i, i)
     local n = names[c] or c:upper()
-    if c:match("%u") then
+    if c == "_" then
+      long = true
+    elseif long then
+      queue[#queue + 1] = { n, frames = 60 }
+      long = false
+    elseif c:match("%u") then
       queue[#queue + 1] = { "L SHIFT", keep = true }
       queue[#queue + 1] = { n }
       queue[#queue + 1] = { release = "L SHIFT" }
@@ -66,7 +73,7 @@ local held, phase = nil, 0
 local function typing()
   phase = phase + 1
   if held then
-    if phase >= 4 then
+    if phase >= (held.frames or 4) then
       if not held.keep then for _, n in ipairs(held) do if fields[n] then fields[n]:set_value(0) end end end
       if held.release then fields[held.release]:set_value(0) end
       held = nil
