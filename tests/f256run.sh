@@ -9,6 +9,7 @@
 #                program, as t.pgz)
 # The kernel's "pexec" loads the program: SuperBASIC's "/- t" is typed for it.
 #
+# F256_FILES names more files for the card, separated by spaces (each under its own name).
 # F256_KEYS are typed while the program runs (at F256_KEYS_AT seconds, 4 by default).
 # F256_SCREEN names a file that gets the text screen as it is at the end.
 #
@@ -23,6 +24,9 @@ trap 'rm -rf "$dir"' EXIT
 cp "$F256_SDCARD" "$dir/sd.img" || exit 2
 printf 'drive f: file="%s/sd.img" partition=1 exclusive\n' "$dir" > "$dir/mtools.rc"
 MTOOLSRC="$dir/mtools.rc" mcopy -n -o "$1" f:t.pgz || exit 2
+for extra in $F256_FILES; do
+    MTOOLSRC="$dir/mtools.rc" mcopy -n -o "$extra" f: || exit 2
+done
 labels="${1%.pgz}.vice-mon-list"
 address() { awk -v l="$1" '$3 == l { print "0x" $2 }' "$labels" 2> /dev/null; }
 cp "$1" "$dir/t.pgz"
