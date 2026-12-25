@@ -602,7 +602,10 @@ llvmgen {
                 long q = p + 1
                 while init[q] != 0 and init[q] != ','
                     q++
-                ^^ir.Var v = find_var(strtab.intern(init + p + 1, (q - p - 1) as uword))
+                long qn = p + 1
+                while qn < q and init[qn] != '+'
+                    qn++
+                ^^ir.Var v = find_var(strtab.intern(init + p + 1, (qn - p - 1) as uword))
                 if v != 0
                     v.stacklocal = false
                 p = q
@@ -3460,6 +3463,28 @@ llvmgen {
         return n
     }
 
+    ; the constant for "name" or "name+offset" of an initial value (the text after its @)
+    sub init_symbol(^^ubyte t) -> ^^ubyte {
+        long plus = 0
+        while t[plus] != 0 and t[plus] != '+'
+            plus++
+        if t[plus] == 0 {
+            ^^ubyte whole = ident(t)
+            buf.clear(nb)
+            buf.add_byte(nb, '@')
+            buf.add_str(nb, whole)
+            return keep_nb()
+        }
+        ^^ubyte gname = ident(strtab.intern(t, plus as uword))
+        buf.clear(nb)
+        buf.add_str(nb, "getelementptr inbounds (i8, ptr @")
+        buf.add_str(nb, gname)
+        buf.add_str(nb, ", i64 ")
+        buf.add_str(nb, t + plus + 1)
+        buf.add_byte(nb, ')')
+        return keep_nb()
+    }
+
     sub init_has_symbols(^^ubyte init) -> bool {
         long i = 0
         while init[i] != 0 {
@@ -3605,22 +3630,21 @@ llvmgen {
                         emit("null")
                     else
                         emit("0")
-                    buf.add_str(fixups, "  store volatile ptr @")
-                    buf.add_str(fixups, ident(vt + 1))
+                    ^^ubyte fixed = init_symbol(vt + 1)
+                    buf.add_str(fixups, "  store volatile ptr ")
+                    buf.add_str(fixups, fixed)
                     buf.add_str(fixups, ", ptr getelementptr inbounds (i8, ptr @")
                     buf.add_str(fixups, ident(owner))
                     buf.add_str(fixups, ", i64 ")
                     buf.add_long(fixups, base + offset)
                     buf.add_str(fixups, "), align 1\n")
                 }
-                else if vt[0] == '@' and ft == L_PTR {
-                    emit("@")
-                    emit(ident(vt + 1))
-                }
+                else if vt[0] == '@' and ft == L_PTR
+                    emit(init_symbol(vt + 1))
                 else if vt[0] == '@' {
                     ; an address in an integer field
-                    emit("ptrtoint (ptr @")
-                    emit(ident(vt + 1))
+                    emit("ptrtoint (ptr ")
+                    emit(init_symbol(vt + 1))
                     emit(" to ")
                     emit(ltname(ft))
                     emit(")")
@@ -3872,11 +3896,10 @@ llvmgen {
                 long q = p + 1
                 while init[q] != 0 and init[q] != ','
                     q++
-                emit("@")
                 buf.clear(nb)
                 buf.add_bytes(nb, init + p + 1, q - p - 1)
                 ^^ubyte iname = keep_nb()
-                emit(ident(iname))
+                emit(init_symbol(iname))
                 p = q
             }
             else if et == L_DOUBLE or is_float_text(init, p) {

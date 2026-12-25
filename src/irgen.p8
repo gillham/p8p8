@@ -718,6 +718,45 @@ irgen {
         buf.add_str(b, data_name(s))
     }
 
+    ; &name or &name[index] in an initial value: the address, and for an element the
+    ; index times the element's size after it ("@name+6")
+    sub element_address_into(^^buf.Buf b, ^^ast.Node e) {
+        ^^symtab.Sym s = e.a.extra
+        if e.b == 0 {
+            address_into(b, s)
+            return
+        }
+        bool ok
+        quad ci
+        ok, ci = typer.const_eval(e.b)
+        if not ok or is_split(s) or not (types.is_array(s.type) or s.type == types.T_STR) {
+            error(e, "initialization value contains non-constant elements")
+            buf.add_byte(b, '0')
+            return
+        }
+        long esize = types.size_of(types.index_elem(s.type))
+        if esize == 0
+            esize = 1
+        long off = (ci as long) * esize
+        if s.kind == symtab.K_MEMVAR {
+            ^^ubyte vs
+            long va
+            vs, va = var_ref(s)
+            if vs == 0 {
+                ir.text = b
+                ir.add_number(va + off)
+                return
+            }
+        }
+        buf.add_byte(b, '@')
+        buf.add_str(b, data_name(s))
+        if off != 0 {
+            buf.add_byte(b, '+')
+            ir.text = b
+            ir.add_number(off)
+        }
+    }
+
     sub data_name(^^symtab.Sym s) -> ^^ubyte {
         if is_split(s)
             return split_name(s, false)
@@ -1058,10 +1097,8 @@ irgen {
                 buf.add_byte(ab, '@')
                 buf.add_str(ab, iname)
             }
-            else if e.kind == ast.N_ADDROF and e.a.kind == ast.N_IDENT and e.a.extra != 0 {
-                ^^symtab.Sym asym = e.a.extra
-                address_into(ab, asym)
-            }
+            else if e.kind == ast.N_ADDROF and e.a.kind == ast.N_IDENT and e.a.extra != 0
+                element_address_into(ab, e)
             else if e.kind == ast.N_IDENT and e.extra != 0 and is_address_name(e) {
                 ; a string, array or subroutine name in a word array: its address
                 buf.add_byte(ab, '@')
@@ -1367,8 +1404,7 @@ irgen {
             return
         }
         if fv.kind == ast.N_ADDROF and fv.a.kind == ast.N_IDENT and fv.a.extra != 0 {
-            ^^symtab.Sym asym = fv.a.extra
-            address_into(b, asym)
+            element_address_into(b, fv)
             return
         }
         if fv.kind == ast.N_IDENT and fv.extra != 0 and is_address_name(fv) {

@@ -285,6 +285,10 @@ test:	$(TESTBIN) $(P8P8)
 	@$(P8P8) -parse -ast tests/lexsample.p8 | diff -u tests/expected/$(TARGET)_ast_lexsample.txt -
 	@echo "test build and run hello"
 	@$(P8P8) -out $(OUT) -run tests/hello.p8 | diff -u tests/expected/$(TARGET)_run_hello.txt -
+	@echo "test the address of an array element in initial values"
+	@$(P8P8) -out $(OUT) -run tests/elemaddr.p8 | diff -u tests/expected/elemaddr.txt -
+	@$(P8P8) -lib lib -target cx16 -asm -out $(OUT) tests/elemaddr.p8
+	@grep -q "p8v_controls+6$$" $(OUT)/elemaddr.asm
 	@echo "test target list"
 	@$(P8P8) -lib lib -target list | grep -q "^  cx16  *65c02$$"
 	@$(P8P8) -lib lib -target list | grep -q "^  macplus  *68000$$"

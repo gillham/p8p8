@@ -111,6 +111,11 @@
   VIC-20 and the X16) stays in main memory; it was said to be free to go.
 
 ### Fixed
+- **The address of an array element in initial values.** `&array[3]` or
+  `&&array[3]` in the initial values of a struct or of an array gave the
+  address of the array's first element; it is the element's address now.
+  An index that is not a constant, or an element of a split word array,
+  is an error there.
 - **6502: `pointer[constant]` with a constant of 256 or more** took the
   low byte of the constant (`buf[299]` was `buf[43]`), read and written,
   on every 6502 machine. So did a word that begins within 255 bytes of
