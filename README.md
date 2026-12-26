@@ -260,6 +260,7 @@ p8c -target c64 -out build program.p8
 p8c -target cx16 -srcdirs src:src/cx16 -out build src/main.p8
 p8c -target plus4 -out build program.p8              # a machine of the library
 p8c -target plus4ram -out build program.p8           # the same with its ROMs switched out: programs up to $fd00
+p8c -target f256flat -out build program.p8           # the F256K2 and Jr2 with flat memory: a long is an address in the 2 MB
 p8c -target config/mine.properties -out build program.p8     # or a file of your own
 p8c -target llvm64 -out build -run program.p8
 p8c -target cx16 -ir -out build program.p8           # the IR, as build/program.p8ir

@@ -3791,6 +3791,10 @@ gen6502 {
     sub wide_prepare() {
         wide_enabled = false
         bool wide_wanted = c816 and io_platform.env("P8P8_NOWIDE") == 0 and find_sub("p8b_main.p8s_start") != 0
+        ; (native65816 = never: a machine whose interrupts a program in native mode
+        ; does not survive, so there are no 16-bit runs)
+        if target.is("native65816", "never")
+            wide_wanted = false
         ; (the 45GS02's 32-bit code wants to know where a register is used too)
         if not wide_wanted and not c45
             return

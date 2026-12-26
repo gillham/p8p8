@@ -1,5 +1,20 @@
 # Changes
 
+## Unreleased
+
+### Added
+- **`-target f256flat`: the Foenix F256K2 and Jr2 with flat memory.**  The
+  machines with a 65816 and a 2x core have their 2 MB of RAM at 24-bit
+  addresses; with this target a long is such an address (`@(address)`,
+  memory mapped variables and arrays, `peek` and `poke`), and `farmem` and
+  `xmem` (1936 KB) use the CPU's block moves: no window at `$a000`, no DMA
+  controller, a program as long as the memory below `$c000`. The library
+  and the program file are `f256`'s. No overlays, and no 16-bit code: the
+  kernel has no interrupt handler for the 65816's native mode, so the
+  program stays in emulation mode (`native65816 = never`, new in a
+  target's file). There is no emulator of it; its tests ran on an F256K2
+  with the core 02020113 (`make f256flathw`).
+
 ## 0.14.0
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091,

@@ -1,0 +1,9 @@
+true false true kb 1936 $001e3000
+scratch $00011000 $00012300 $00011000 $001e1c00
+kept $001f0000 false $001ddc00
+over the block's end 1 22 25 46
+over the bank's end 1 22 25 46 99 true
+next: catalog true $00000000 true true 8200 7 46
+filled 5a5a
+true the memory beyond 64 kb is full of kept data
+$00000000 $001e3000
