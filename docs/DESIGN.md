@@ -698,10 +698,16 @@ words is six instructions on a 65C02 and three on a 65816.
   outside it and costs nothing that can be measured (the word loop of the
   benchmarks: 89 jiffies either way, 366 for the 65C02's code); code that
   alternates between words and bytes pays for each change.
-  With `native65816 = never` there are no runs: the Foenix F256's kernel
-  answers an interrupt in native mode with a bare `rti`, which never ends
-  (seen on an F256K2), so `f256flat` has the 65816 for its long addresses
-  only.
+  With `native65816 = never` there are no runs, for a machine where native
+  mode cannot be used at all.  The Foenix F256's kernel answers an
+  interrupt in native mode with a bare `rti`, which never ends (seen on an
+  F256K2); `f256flat` is `rest` all the same, because its library keeps
+  the 65816's vectors in RAM and the kernel out of bank 0 while the
+  program runs (`p8_sys_startup.native_install` in the library's
+  `targets/f256/syslib.p8`).  Measured on an F256K2 against the same
+  program in emulation mode without runs: a loop of word arithmetic 36
+  frames for 41, a sieve (words and bytes in turn) 134 for 105, 30000
+  calls of the kernel 60 for 42.
 - **Interrupts.**  A subroutine that may run from an interrupt has no runs:
   the X16's ROM calls those in emulation mode.
 - Not yet: word arrays (two byte arrays on this CPU family), anything through

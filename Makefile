@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	f256flathw ovsmallcheck f256cmp analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	f256flatcmp f256flathw ovsmallcheck f256cmp analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -500,12 +500,13 @@ test:	$(TESTBIN) $(P8P8)
 		$(P8P8) -lib lib -target plus4ram -out $(OUT)/plus4ram tests/plus4/ramhigh.p8 || exit 1; \
 		awk '$$3 == ".sys:set_rasterirq" && $$2 < "8000" { print "ramhigh.p8: the library is not above $$8000"; bad = 1 } END { exit bad }' $(OUT)/plus4ram/ramhigh.vice-mon-list || exit 1; \
 	else echo "(no 64tass here: left out)"; fi
-	@echo "test the F256 with flat memory: 65816 code without native mode, SRAM_EN at the start, no overlays"
+	@echo "test the F256 with flat memory: 65816 code in native mode, SRAM_EN at the start, the vectors in RAM"
 	@mkdir -p $(OUT)/f256flat && $(P8P8) -lib lib -target f256flat -asm -out $(OUT)/f256flat tests/f256flat/flat.p8 && \
 		grep -q '^p8_f256_flat = 8$$' $(OUT)/f256flat/flat.asm && grep -q 'sta  @l ' $(OUT)/f256flat/flat.asm && \
-		! grep -q 'rep  #\$$20' $(OUT)/f256flat/flat.asm && \
+		grep -q '^p8_f256_native = 1$$' $(OUT)/f256flat/flat.asm && grep -q '^    xce$$' $(OUT)/f256flat/flat.asm && \
 		$(P8P8) -lib lib -target f256flat -asm -out $(OUT)/f256flat tests/f256flat/xregions.p8 && \
-		$(P8P8) -lib lib -target f256 -asm -out $(OUT)/f256flat tests/hello.p8 && grep -q '^p8_f256_flat = 0$$' $(OUT)/f256flat/hello.asm
+		$(P8P8) -lib lib -target f256 -asm -out $(OUT)/f256flat tests/hello.p8 && grep -q '^p8_f256_flat = 0$$' $(OUT)/f256flat/hello.asm && \
+		grep -q '^p8_f256_native = 0$$' $(OUT)/f256flat/hello.asm
 	@if command -v 64tass > /dev/null 2>&1; then \
 		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/flat.p8 && \
 		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/xregions.p8 || exit 1; \
@@ -919,6 +920,11 @@ f256cmp:	$(P8P8)
 # no emulator of an F256 with a 65816): tests/f256flat and the far memory tests.
 f256flathw:	$(P8P8)
 	@tests/f256flathw.sh $(P8P8)
+
+# make f256flatcmp: the test programs built for f256flat print on a real machine what they
+# print on the host (tests/f256flatcmp.sh says how the screen is compared); half an hour
+f256flatcmp:	$(P8P8)
+	@tests/f256flatcmp.sh $(P8P8) tests/hello.p8 $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8))
 
 # make plus4ramcmp: the same for the plus4ram target (the program with the ROMs switched
 # out, in the memory up to $fd00), and tests/plus4/ramhigh.p8, which has the library

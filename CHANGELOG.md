@@ -9,11 +9,15 @@
   memory mapped variables and arrays, `peek` and `poke`), and `farmem` and
   `xmem` (1936 KB) use the CPU's block moves: no window at `$a000`, no DMA
   controller, a program as long as the memory below `$c000`. The library
-  and the program file are `f256`'s. No overlays, and no 16-bit code: the
-  kernel has no interrupt handler for the 65816's native mode, so the
-  program stays in emulation mode (`native65816 = never`, new in a
-  target's file). There is no emulator of it; its tests ran on an F256K2
-  with the core 02020113 (`make f256flathw`).
+  and the program file are `f256`'s. The program runs in the 65816's
+  native mode with the compiler's 16-bit code: the kernel has no interrupt
+  handler for that mode, so the library keeps the 65816's vectors in RAM
+  and makes the kernel's calls in emulation mode, on the kernel as it is.
+  No overlays yet. There is no emulator of it; its tests ran on an F256K2
+  with the core 02020113 (`make f256flathw`, and `make f256flatcmp`: 70
+  test programs print what they print on the host). `native65816 = never`
+  is new in a target's file, for a machine where native mode cannot be
+  used.
 
 ## 0.14.0
 
