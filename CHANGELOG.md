@@ -46,6 +46,13 @@
   (pixels, size, layer, palette, position, shown or hidden). Their pixels
   and cells are in the RAM beyond 64 KB, by long address. With a 2x core
   the second 64 sprites are sprites 64 to 127.
+- **Foenix F256: binary data in an overlay, by its address in the RAM.**
+  A file included with `%asmbinary` in a block that has `%overlay n` is in
+  that overlay's memory, and `xdev.overlay_address(n, &label)` gives the
+  long that the video chip, `farmem` and `xmem` take: pictures, tile sets
+  and maps of a program are part of its file and used where they are,
+  without a copy. On `f256` (blocks of 8 KB) and `f256flat` (banks of
+  64 KB) alike.
 - **Foenix F256: sound.** `f256_sound`: the PSGs' tones by pitch, their
   noise and volume; the SIDs' and the OPL3's registers; and on an F256K2
   or Jr2 sampled sound through the codec (`pcm_start`, `pcm_room`,
