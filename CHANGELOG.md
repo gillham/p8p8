@@ -32,6 +32,15 @@
   with a block move: 500 strings of 75 characters 10 frames for 28, 300
   scrolled lines 97 for 128, and the library is 850 bytes shorter.
 
+- **Foenix F256: bitmap graphics.** `%import graphics` is the library's
+  graphics module on a picture of 320 by 240 pixels in 256 colours
+  (`plot`, `line`, `rect`, `fillrect`, `circle`, `disc`,
+  `horizontal_line`, `vertical_line`, `clear_screen`, `pget`), with the
+  text screen shown over it. `f256_video` is the video chip beyond the
+  text screen: what is shown, the three layers, the bitmaps, the four
+  palettes, the border. On `f256` and `f256flat` alike; the same test
+  gives the same picture in MAME's F256K and on an F256K2.
+
 ### Fixed
 - **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`
   (`txt.rvs_on`) is the colour's two halves changed over; the library

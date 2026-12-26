@@ -30,6 +30,7 @@ for src in "$here"/f256flat/*.p8; do
 done
 one "$here/f256/farcopy.p8" "$here/f256/farcopy.out"
 one "$here/f256/farword.p8" "$here/f256/farword.out"
+one "$here/f256/gfx.p8" "$here/f256/gfx.out"
 for name in fardata farcomputed farlib; do
     awk -v want="-- C64, SuperCPU: $name," 'index($0, want) == 1 { on = 1; next } /^-- / { on = 0 } on { print tolower($0) }' \
         "$here/expected/farcheck.txt" | sed 's/ *$//' > "$work/$name.expected"

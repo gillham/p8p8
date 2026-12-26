@@ -12,6 +12,8 @@
 # F256_FILES names more files for the card, separated by spaces (each under its own name).
 # F256_KEYS are typed while the program runs (at F256_KEYS_AT seconds, 4 by default).
 # F256_SCREEN names a file that gets the text screen as it is at the end.
+# F256_SNAP names a file that gets a picture of the screen (a .png) as it is after
+# F256_SNAP_AT seconds of the machine's time.
 #
 # Usage: tests/f256run.sh <program.pgz>      (needs mtools; the exit status is 124 when it did not end)
 here=$(cd "$(dirname "$0")" && pwd)
@@ -39,6 +41,7 @@ exit_at=$(address .p8_sys_startup:cleanup_at_exit)
     -harddisk "$dir/sd.img" -nothrottle -video none -sound none -skip_gameinfo \
     -autoboot_script "$here/f256run.lua" < /dev/null > mame.log 2>&1)
 status=$?
+[ -n "$F256_SNAP" ] && cp "$(ls "$dir"/snap/*/*.png 2> /dev/null | head -1)" "$F256_SNAP" 2> /dev/null
 [ -f "$dir/out.txt" ] && cat "$dir/out.txt"
 if [ -f "$dir/out.txt" ] && tail -1 "$dir/out.txt" | grep -q '^(not ended)$'; then status=124; fi
 exit $status

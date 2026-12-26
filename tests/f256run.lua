@@ -125,9 +125,15 @@ if exit_at then
   end)
 end
 
+-- F256_SNAP_AT: a picture of the screen at that many seconds (MAME writes it into its
+-- snapshot directory; f256run.sh copies it to F256_SNAP)
+local snap_at = tonumber(os.getenv("F256_SNAP_AT") or "")
+local snapped = false
+
 local typed, keyed, done = false, false, false
 subscription = emu.add_machine_frame_notifier(function()
   local t = m.time:as_double()
+  if snap_at and not snapped and t >= snap_at then snapped = true; m.video:snapshot() end
   if not typed and t >= 3 then typed = true; started = true; push("/- t\n") end
   if keys ~= "" and not keyed and t >= keys_at then keyed = true; push(keys) end
   typing()
