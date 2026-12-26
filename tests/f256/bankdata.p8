@@ -34,8 +34,9 @@ main {
         f256_pixels.take(&back, at, 8)
         ubyte i
         for i in 0 to 7 {
+            if i != 0
+                txt.spc()
             txt.print_ub(back[i])
-            txt.spc()
         }
         txt.nl()
     }
