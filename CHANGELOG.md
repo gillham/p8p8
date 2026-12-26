@@ -1,6 +1,9 @@
 # Changes
 
-## Unreleased
+## 0.14.0
+
+Level with upstream's master at 660915201 and the LLVM branch at 14c683091,
+as 0.13.1 is.
 
 ### Added
 - **`-ovsmall`: smaller ways into the overlays.** On the C64, the C128,
