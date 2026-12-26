@@ -40,6 +40,11 @@
   text screen: what is shown, the three layers, the bitmaps, the four
   palettes, the border. On `f256` and `f256flat` alike; the same test
   gives the same picture in MAME's F256K and on an F256K2.
+- **Foenix F256: tile maps and sprites.** `f256_tiles`: the 8 tile sets
+  and 3 tile maps (cells of 8 by 8 or 16 by 16, a cell at a time, a row,
+  the whole map, scrolling by pixels); `f256_sprites`: the 64 sprites
+  (pixels, size, layer, palette, position, shown or hidden). Their pixels
+  and cells are in the RAM beyond 64 KB, by long address.
 
 ### Fixed
 - **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`
