@@ -1674,6 +1674,12 @@ gen6502 {
             symbols = target.text("asm_symbols_floats")
         if symbols != 0
             raw(symbols)
+        ; (the library's assembly asks: is the program in the 65816's native mode from
+        ; start to end?  Then it may use what only that mode has, a block move for one)
+        if wide_enabled and wide_rest
+            raw("p8_native65816 = 1")
+        else
+            raw("p8_native65816 = 0")
         ; (the library's clean-up asks: how many zero page locations to put back)
         put("p8_zp_kept = ")
         putn(zp_kept_count)

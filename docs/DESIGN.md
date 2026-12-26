@@ -708,6 +708,14 @@ words is six instructions on a 65C02 and three on a 65816.
   program in emulation mode without runs: a loop of word arithmetic 36
   frames for 41, a sieve (words and bytes in turn) 134 for 105, 30000
   calls of the kernel 60 for 42.
+- **What the library is told.**  The assembly's header has
+  `p8_native65816 = 1` for a program that is in native mode from start to
+  end and 0 for every other, so the library's assembly can have a second
+  body for it (`.if p8_native65816 != 0`): `sys.memcopy` and `sys.memset`
+  are the CPU's block move there.  Such a body still switches to native
+  mode for itself and back (`clc` / `xce` / `php` ... `plp` / `xce`): the
+  library's own start runs before the program's switch, and an interrupt
+  handler runs in whatever mode the machine's ROM calls it in.
 - **Interrupts.**  A subroutine that may run from an interrupt has no runs:
   the X16's ROM calls those in emulation mode.
 - Not yet: word arrays (two byte arrays on this CPU family), anything through

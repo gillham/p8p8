@@ -22,6 +22,26 @@
   is new in a target's file, for a machine where native mode cannot be
   used.
 
+- **65816 in native mode: `sys.memcopy` and `sys.memset` use the CPU's block
+  move** (the Commander X16 with `-cpu 65816`, the SNES, `f256flat`). On an
+  F256K2, 200 copies of 8000 bytes take 54 frames where they took 127, and
+  400 fills 107 for 168. p8c tells the library's assembly which mode the
+  program is in (`p8_native65816`, 1 or 0).
+- **`f256flat`: `txt.print` writes a run of characters straight into the
+  screen's two matrices**, at their long addresses, and the screen scrolls
+  with a block move: 500 strings of 75 characters 10 frames for 28, 300
+  scrolled lines 97 for 128, and the library is 850 bytes shorter.
+
+### Fixed
+- **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`
+  (`txt.rvs_on`) is the colour's two halves changed over; the library
+  rotated them through the carry, so light blue on blue came out as `$2e`
+  and not `$6e`.
+- **`f256flat`: an interrupt during the kernel's own work in an
+  interrupt** could stop the program: the kernel lets interrupts in again
+  there, and the library had entered its handler in native mode. It enters
+  in emulation mode now.
+
 ## 0.14.0
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091,
