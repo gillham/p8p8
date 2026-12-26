@@ -551,7 +551,8 @@ plain `jsr`.  Variables, strings and arrays stay in the main program,
 which is the data bank; `%option overlay_data` has no meaning here.
 `xmem` begins after the highest overlay's bank.  Run on an F256K2 loaded
 over the debug port (`make f256flathw`), with two banks of 24 KB of code
-each among the programs.
+each among the programs, and started from the SD card with `pexec`
+(`tests/f256flat/banks.p8`, code in banks 1 and 3).
 
 **Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
 overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them
