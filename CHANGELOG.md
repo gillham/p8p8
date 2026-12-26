@@ -13,7 +13,10 @@
   native mode with the compiler's 16-bit code: the kernel has no interrupt
   handler for that mode, so the library keeps the 65816's vectors in RAM
   and makes the kernel's calls in emulation mode, on the kernel as it is.
-  No overlays yet. There is no emulator of it; its tests ran on an F256K2
+  **Overlays are banks of code**: `%overlay n` puts a block's code into
+  bank n of the RAM (1 to 7, 64 KB each), a segment of the program's
+  `.pgz`; nothing is switched, a call across banks is a long jump, and
+  variables stay in the main program. There is no emulator of it; its tests ran on an F256K2
   with the core 02020113 (`make f256flathw`, and `make f256flatcmp`: 70
   test programs print what they print on the host). `native65816 = never`
   is new in a target's file, for a machine where native mode cannot be

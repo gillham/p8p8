@@ -509,7 +509,9 @@ test:	$(TESTBIN) $(P8P8)
 		grep -q '^p8_f256_native = 0$$' $(OUT)/f256flat/hello.asm
 	@if command -v 64tass > /dev/null 2>&1; then \
 		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/flat.p8 && \
-		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/xregions.p8 || exit 1; \
+		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/xregions.p8 && \
+		$(P8P8) -lib lib -target f256flat -out $(OUT)/f256flat tests/f256flat/banks.p8 || exit 1; \
+		python3 -c "import sys; d=open(sys.argv[1],'rb').read(); a=[]; at=1; exec('while at+6<=len(d):\n n=int.from_bytes(d[at+3:at+6],\'little\'); a.append(int.from_bytes(d[at:at+3],\'little\')); at+=6+n\n if n==0: break'); sys.exit(0 if a==[0x200,0x10200,0x30200,0x200] else 'banks.pgz: segments at '+str([hex(x) for x in a]))" $(OUT)/f256flat/banks.pgz || exit 1; \
 	else echo "(no 64tass here: left out)"; fi
 	@echo "test an overlay with nothing in it"
 	@if command -v 64tass > /dev/null 2>&1; then \

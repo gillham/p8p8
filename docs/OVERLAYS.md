@@ -339,6 +339,7 @@ The README has the rest of its options, and `p8analyze overlays --help`.
 | SNES (`-target snes`) | bank n of the cartridge, 1 to 7 | where it is: all banks are there at once, and a call is a long jump | 32 KB less 2 bytes |
 | ZX Spectrum 128, +2, +3 (`-target zxspectrum128`) | RAM banks 1, 3, 4, 6 and 7, for overlays 1 to 5 | $c000-$ffff, by choosing the bank | 16 KB |
 | Foenix F256 (`-target f256`) | RAM block 7+n, a segment of the program's own `.pgz` | $a000-$bfff, by choosing the block | 8 KB |
+| Foenix F256K2 and Jr2 with flat memory (`-target f256flat`) | bank n of the RAM, 1 to 7, a segment of the program's own `.pgz` | where it is: all banks are there at once, and a call is a long jump | 64 KB less 516 bytes |
 | TRS-80 Model 4 with 128 KB (`-target trs80m4`) | the two banks of the second 64 KB, for overlays 1 and 2 | $8000-$f3ff, by the DOS's `@BANK` | 29 KB |
 
 On every other machine `%overlay` is ignored and the program is built in one
@@ -536,6 +537,21 @@ it, since `xmem`'s blocks have them and an overlay's has none.  `-ovname` and `-
 have no meaning here.  Run in MAME's F256K, where `pexec` loaded the
 file, and on an F256K2 loaded over the debug port; `pexec` loading such a
 file from an SD card on a real machine was not tried.
+
+**Foenix F256 with flat memory** (`f256flat`: an F256K2 or a Jr2).  The
+65816 has all of the RAM in its addresses, so an overlay is a bank of
+64 KB that is simply there: overlay n is bank n, `$010200` to `$01ffff`
+for the first, and a segment of the program's `.pgz` at that address.
+Overlays 1 to 7 (the kernel's `pexec` loads segments up to `$07ffff`),
+448 KB of code beside the main program's 48 KB.  Nothing is switched and
+nothing is saved: a call into an overlay, out of one, or from one to
+another is a long jump with two return addresses on the stack, as on the
+SNES, eleven bytes and about thirty cycles, and a call inside a bank is a
+plain `jsr`.  Variables, strings and arrays stay in the main program,
+which is the data bank; `%option overlay_data` has no meaning here.
+`xmem` begins after the highest overlay's bank.  Run on an F256K2 loaded
+over the debug port (`make f256flathw`), with two banks of 24 KB of code
+each among the programs.
 
 **Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
 overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them

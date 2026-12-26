@@ -3644,6 +3644,10 @@ main {
         long window = gen6502.overlay_start
         long window_size = gen6502.overlay_end - gen6502.overlay_start
         long first = target.number("overlay_block_first", 8)
+        ; (overlay_block_size: where a block is more than the window, which then begins
+        ; inside its block: the banks of 64 KB of the F256 with flat memory)
+        long stride = target.number("overlay_block_size", window_size)
+        long block_start = window - window % stride
         buf.clear(ov_file)
         ; the main program: everything before the segment of length 0
         data, size = ov_read(ov_output(name, ov_extension(".ov", 0)))
@@ -3683,7 +3687,7 @@ main {
                 if length == 0
                     break
                 if address >= window and address < window + window_size {
-                    pgz_put(((first + n - 1) * window_size) + (address - window))
+                    pgz_put(((first + n - 1) * stride) + (address - block_start))
                     pgz_put(length)
                     buf.add_bytes(ov_file, odata + oat + 6, length)
                     ov_sizes[n] += address - window + length
