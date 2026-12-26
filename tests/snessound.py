@@ -3,7 +3,10 @@
 comes: "silence", "tone N Hz" (to the nearest 10) or "noise", a line for each that lasts
 three tenths of a second or more.
 
-    python3 tests/snessound.py out.wav
+    python3 tests/snessound.py [--center] out.wav
+
+--center takes a recording's constant level away first (a chip that plays around a
+level that is not zero: the F256's sound generators in MAME).
 
 A tone's frequency is counted from where the wave crosses zero upwards; where those
 crossings come at uneven distances it is noise.
@@ -13,7 +16,8 @@ import wave
 
 
 def main():
-    w = wave.open(sys.argv[1])
+    center = "--center" in sys.argv[1:]
+    w = wave.open([a for a in sys.argv[1:] if a != "--center"][0])
     rate, channels, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
     raw = w.readframes(w.getnframes())
     step = channels * width
@@ -22,6 +26,9 @@ def main():
     heard = []
     for at in range(0, len(samples) - part + 1, part):
         seg = samples[at:at + part]
+        if center:
+            level = sum(seg) // len(seg)
+            seg = [s - level for s in seg]
         loud = max(abs(s) for s in seg)
         if loud < 200:
             what = "silence"

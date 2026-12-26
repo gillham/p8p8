@@ -12,6 +12,7 @@
 # F256_FILES names more files for the card, separated by spaces (each under its own name).
 # F256_KEYS are typed while the program runs (at F256_KEYS_AT seconds, 4 by default).
 # F256_SCREEN names a file that gets the text screen as it is at the end.
+# F256_WAV names a file that gets what the machine played (MAME's recording).
 # F256_SNAP names a file that gets a picture of the screen (a .png) as it is after
 # F256_SNAP_AT seconds of the machine's time.
 #
@@ -35,13 +36,14 @@ cp "$1" "$dir/t.pgz"
 # (looked up here: the program's name may be relative to this directory)
 chrout=$(address .f256:chrout)
 exit_at=$(address .p8_sys_startup:cleanup_at_exit)
-(cd "$dir" && SDL_VIDEODRIVER=dummy F256_OUT="$dir/out.txt" F256_PGZ="$dir/t.pgz" F256_CHROUT=$chrout \
+(cd "$dir" && SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy F256_OUT="$dir/out.txt" F256_PGZ="$dir/t.pgz" F256_CHROUT=$chrout \
     F256_EXIT=$exit_at timeout "${F256_TIMEOUT:-120}" \
     "$F256_MAME" f256k -rompath "$F256_ROMS" -cfg_directory "$dir/cfg" -nvram_directory "$dir/nvram" \
-    -harddisk "$dir/sd.img" -nothrottle -video none -sound none -skip_gameinfo \
+    -harddisk "$dir/sd.img" -nothrottle -video none -sound none -skip_gameinfo ${F256_WAV:+-wavwrite sound.wav} \
     -autoboot_script "$here/f256run.lua" < /dev/null > mame.log 2>&1)
 status=$?
 [ -n "$F256_SNAP" ] && cp "$(ls "$dir"/snap/*/*.png 2> /dev/null | head -1)" "$F256_SNAP" 2> /dev/null
+[ -n "$F256_WAV" ] && cp "$dir/sound.wav" "$F256_WAV" 2> /dev/null
 [ -f "$dir/out.txt" ] && cat "$dir/out.txt"
 if [ -f "$dir/out.txt" ] && tail -1 "$dir/out.txt" | grep -q '^(not ended)$'; then status=124; fi
 exit $status

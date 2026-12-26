@@ -44,7 +44,13 @@
   and 3 tile maps (cells of 8 by 8 or 16 by 16, a cell at a time, a row,
   the whole map, scrolling by pixels); `f256_sprites`: the 64 sprites
   (pixels, size, layer, palette, position, shown or hidden). Their pixels
-  and cells are in the RAM beyond 64 KB, by long address.
+  and cells are in the RAM beyond 64 KB, by long address. With a 2x core
+  the second 64 sprites are sprites 64 to 127.
+- **Foenix F256: sound.** `f256_sound`: the PSGs' tones by pitch, their
+  noise and volume; the SIDs' and the OPL3's registers; and on an F256K2
+  or Jr2 sampled sound through the codec (`pcm_start`, `pcm_room`,
+  `pcm_put`, `pcm_stop`). `make f256sound` says what MAME's recording of
+  the PSG test has in it.
 
 ### Fixed
 - **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`

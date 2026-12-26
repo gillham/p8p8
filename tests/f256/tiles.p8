@@ -65,6 +65,10 @@ main {
             f256_sprites.show(i)
         }
         f256_sprites.move(2, -8, 40)             ; half off the screen's left edge
+        ; one of the second 64, where the machine has them (a 2x core)
+        f256_sprites.define(100, shape, f256_sprites.SIZE16, 0, 0)
+        f256_sprites.move(100, 280, 200)
+        f256_sprites.show(100)
         f256_video.show(f256_video.TEXT | f256_video.OVERLAY | f256_video.GRAPHICS | f256_video.TILES | f256_video.SPRITES)
 
         txt.print("cells ")
@@ -103,6 +107,10 @@ main {
         txt.spc()
         txt.print_ubhex(f256_sprites.control[1], false)
         f256_sprites.show(1)
+        txt.spc()
+        txt.print_ubhex(f256_sprites.control[100], false)
+        txt.print(" io ")
+        txt.print_ubhex(f256.io_ctrl & %01000000, false)
         txt.nl()
         sys.wait(120)
         f256_sprites.hide_all()
