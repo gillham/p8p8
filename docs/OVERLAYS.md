@@ -554,6 +554,16 @@ over the debug port (`make f256flathw`), with two banks of 24 KB of code
 each among the programs, and started from the SD card with `pexec`
 (`tests/f256flat/banks.p8`, code in banks 1 and 3).
 
+One thing seen on an F256K2 (core 02020113) with a driver for the Ethernet
+chip: code that runs in a bank other than 0 and reads the chip's data
+register (`$d8c8`, which hands out the next byte of a buffer at every
+read) gets the byte before, so the first one comes twice; the same
+instructions in bank 0 read it right, and the register's place among the
+flat addresses (`$f018c8`) gives no byte of the buffer at all.  It looks
+like the machine's own doing and not the code's.  Until more is known, a
+loop that reads or writes a register of that kind belongs in a block
+without `%overlay`; the library's own code is all in bank 0.
+
 **Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
 overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them
 there, the number in two hex digits), so there is nothing beside the
