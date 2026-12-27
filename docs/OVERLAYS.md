@@ -554,15 +554,22 @@ over the debug port (`make f256flathw`), with two banks of 24 KB of code
 each among the programs, and started from the SD card with `pexec`
 (`tests/f256flat/banks.p8`, code in banks 1 and 3).
 
-One thing seen on an F256K2 (core 02020113) with a driver for the Ethernet
-chip: code that runs in a bank other than 0 and reads the chip's data
-register (`$d8c8`, which hands out the next byte of a buffer at every
-read) gets the byte before, so the first one comes twice; the same
-instructions in bank 0 read it right, and the register's place among the
-flat addresses (`$f018c8`) gives no byte of the buffer at all.  It looks
-like the machine's own doing and not the code's.  Until more is known, a
-loop that reads or writes a register of that kind belongs in a block
-without `%overlay`; the library's own code is all in bank 0.
+One thing seen on an F256K2 (core 02020113): code that runs in a bank
+other than 0 and reads the Ethernet chip's data register (`$d8c8`, which
+hands out the next byte of a buffer at every read) with the address in
+the instruction (`lda $d8c8`, or the long form) gets the byte before, so
+the first one comes twice.  The same instruction in bank 0 reads it
+right, and so does a read through a pointer in the zero page from bank 1
+(`lda (pointer)`).  What the two that work have in common is that the
+bus cycle before the read is in bank 0; with the address in the
+instruction it is in the code's bank.  So it looks like the machine's
+timing when the bank changes on the very cycle of the read, and nothing
+in the code.  Writes, and registers that hold a value, were right from
+any bank; no other register that moves on at a read was found to try
+(the random number generator gave the same numbers from both banks).
+`tests/f256hw/bankread.p8` in p8p8 shows it.  A loop that reads a
+register of that kind belongs in a block without `%overlay`, or reads it
+through a pointer; the library's own code is all in bank 0.
 
 **Picocomputer 6502.**  The program is one file, `game.rp6502`, and each
 overlay is a file inside it (`ROM:p8ov01`, `ROM:p8ov02` ...: p8c puts them
