@@ -3422,6 +3422,7 @@ gen6502 {
         wide_stub_count = 0
         wide_pending = false
         bool widely = wide_enabled and not s.no_pool
+        xindex = widely and wide_rest and io_platform.env("P8P8_NOXINDEX") == 0
         store_register_params(s)
         if strings.compare(s.name, "p8b_main.p8s_start") == 0 {
             ; (also when something calls main.start without the startup code, as a library does)
@@ -3530,6 +3531,263 @@ gen6502 {
         }
     }
 
+    ; ---- the 65816: a word index in a 16-bit index register ----
+    ;
+    ; pointer[index] with a word index, and @(address + index), arrive as: fetch the
+    ; pointer (or the address), fetch the index, add, follow the sum.  Where the program
+    ; is in native mode all along, the pointer is a variable in the zero page (or the
+    ; address a number) and the index a variable, the addition is the CPU's:
+    ;     rep #$10 / ldy index / lda (pointer),y / sep #$10
+    ; with the accumulator 8 bits wide as everywhere else.  The four instructions before
+    ; the load or store are dropped and it is marked with scale 247; which variables it
+    ; names is in a table for the chunk (its number in the value field).
+    bool xindex = false             ; this subroutine may use them
+    ^^ir.Instr[32] xi_base          ; the instruction that fetched the pointer or the address
+    ^^ir.Instr[32] xi_index         ; and the one that fetched the index
+    ubyte[32] xi_kind               ; 0: a pointer variable, 1: an address
+    byte[32] xi_step                ; the index plus or minus one
+    ubyte xi_count = 0
+
+    sub fuse_xindex(^^ir.Instr a) -> bool {
+        if xi_count == len(xi_kind) or a.r1 == 0 or a.r1 > ir.regcount or a.scale >= 200 or type_size(a.type) != 2
+            return false
+        ubyte kind = 0
+        if a.op == ir.OP_LOADM {
+            if a.sym == 0 or a.offset < 0
+                return false
+            ^^strtab.Sym ps = strtab.intern_sym(a.sym, buf.cstr_len(a.sym) as uword)
+            if ps.mark & peep6502.K_ZPVAR == 0
+                return false
+        }
+        else if a.op == ir.OP_LOAD {
+            kind = 1
+            if a.sym == 0 {
+                if a.value < 0 or a.value > $ffff
+                    return false
+            }
+            else {
+                if far_count != 0 and far_named(a.sym) >= 0
+                    return false
+                if overlay_max != 0 and overlay_of(a.sym) != 0
+                    return false
+            }
+        }
+        else
+            return false
+        ^^ir.Instr b = a.next
+        if b == 0 or b.op != ir.OP_LOADM or type_size(b.type) != 2 or b.scale >= 200 or b.r1 == 0 or b.r1 > ir.regcount or b.r1 == a.r1
+            return false
+        if b.sym == 0 and (b.offset < 0 or b.offset > $fffe)
+            return false
+        ^^ir.Instr n = b.next
+        if n == 0
+            return false
+        byte step = 0
+        ^^ir.Instr stepped = 0
+        if (n.op == ir.OP_INC or n.op == ir.OP_DEC) and n.r1 == b.r1 and type_size(n.type) == 2 and n.scale < 200 {
+            step = 1
+            if n.op == ir.OP_DEC
+                step = -1
+            stepped = n
+            n = n.next
+            if n == 0
+                return false
+        }
+        ubyte index_uses = 2
+        if stepped != 0
+            index_uses = 3
+        if reg_uses[b.r1] != index_uses
+            return false
+        uword sum = a.r1
+        ^^ir.Instr copy = 0
+        if n.op == ir.OP_LOADR and n.r2 == a.r1 and n.r1 != 0 and n.r1 <= ir.regcount and n.r1 != b.r1 and type_size(n.type) == 2 and n.scale < 200 {
+            ; (pointer[index]: the pointer is copied first)
+            if reg_uses[a.r1] != 2
+                return false
+            copy = n
+            sum = n.r1
+            n = n.next
+            if n == 0
+                return false
+        }
+        if reg_uses[sum] != 3
+            return false
+        if n.op != ir.OP_ADDR or n.mode != ir.M_RR or n.r1 != sum or n.r2 != b.r1 or type_size(n.type) != 2 or n.scale >= 200
+            return false
+        ^^ir.Instr e = n.next
+        ; (the value that is stored may be fetched in between: that writes nothing)
+        repeat 2 {
+            if e != 0 and (e.op == ir.OP_LOAD or e.op == ir.OP_LOADM) and e.r1 != sum and e.scale < 200 and type_size(e.type) <= 2
+                e = e.next
+        }
+        if e == 0 or (e.op != ir.OP_LOADI and e.op != ir.OP_STOREI and e.op != ir.OP_STOREZI)
+            return false
+        if e.r2 != sum or e.r1 == sum or e.r3 != 0 or e.offset != 0 or e.scale >= 200 or type_size(e.type) > 2 or type_size(e.type) == 0
+            return false
+        if e.type == ir.T_FLOAT or ir.regtypes[sum] == ir.T_LONG
+            return false
+        ; (pointer + index beyond $ffff is the next bank for the CPU, where the addition
+        ; of the 8-bit code starts again at 0: so not an index that may be negative, and
+        ; not the element before the one a pointer names)
+        if kind == 0 and step < 0
+            return false
+        if not xi_unsigned(b)
+            return false
+        xi_base[xi_count] = a
+        xi_index[xi_count] = b
+        xi_kind[xi_count] = kind
+        xi_step[xi_count] = step
+        e.scale = 247
+        e.value = xi_count
+        xi_count++
+        a.op = ir.OP_NOP
+        b.op = ir.OP_NOP
+        n.op = ir.OP_NOP
+        if stepped != 0
+            stepped.op = ir.OP_NOP
+        if copy != 0
+            copy.op = ir.OP_NOP
+        return true
+    }
+
+    ; is what this instruction fetches a uword variable?
+    sub xi_unsigned(^^ir.Instr i) -> bool {
+        if i.sym == 0 or i.offset != 0
+            return false
+        ^^ir.Var v = prog.vars
+        while v != 0 and v.name != i.sym and strings.compare(v.name, i.sym) != 0
+            v = v.next
+        if v == 0
+            return false
+        return strings.compare(v.typestr, "uword") == 0
+    }
+
+    ; "    mnemonic  operand" and what follows, as text that the peephole passes leave alone
+    sub xi_line(str mnemonic, ^^ubyte symbol, long offset, str tail) {
+        put("    ")
+        put(mnemonic)
+        put("  ")
+        put(symbol)
+        if offset > 0 {
+            put("+")
+            putn(offset)
+        }
+        else if offset < 0 {
+            put("-")
+            putn(-offset)
+        }
+        put(tail)
+        nl()
+    }
+
+    ; the load or store that fuse_xindex marked
+    sub xindex_access(^^ir.Instr i) {
+        ubyte k = i.value as ubyte
+        ubyte size = type_size(i.type)
+        bool pointed = xi_kind[k] == 0
+        ^^ir.Instr base = xi_base[k]
+        ; what is stored: the low byte in A, the high byte in the index register that is free
+        if i.op == ir.OP_STOREZI
+            ins("lda", "#0")
+        else if i.op == ir.OP_STOREI {
+            if size == 2 {
+                if pointed
+                    ins("ldx", cell(i.r1, 1))
+                else
+                    ins("ldy", cell(i.r1, 1))
+            }
+            lda_reg(i.r1, 0)
+        }
+        ; (what the peephole passes are told: the text reads A where it stores, and the
+        ; index register with the high byte)
+        ubyte needs = 0
+        if i.op != ir.OP_LOADI {
+            needs = 1
+            if size == 2 and i.op == ir.OP_STOREI {
+                if pointed
+                    needs = 3
+                else
+                    needs = 5
+            }
+        }
+        peep6502.raw_known(needs)
+        raw("    rep  #$10")
+        raw("    .xl")
+        memory_operand(xi_index[k])
+        if pointed
+            xi_line("ldy", mem_symbol, mem_offset, "")
+        else
+            xi_line("ldx", mem_symbol, mem_offset, "")
+        ; (index + 1: the index register counts on from $ffff to 0 as the addition does;
+        ; with an address, the address is one further or one back)
+        if pointed and xi_step[k] > 0
+            raw("    iny")
+        long displaced = 0
+        if not pointed
+            displaced = xi_step[k]
+        ^^ubyte mnemonic = "sta"
+        if i.op == ir.OP_LOADI
+            mnemonic = "lda"
+        ubyte part
+        for part in 0 to size - 1 {
+            if part == 1 {
+                when i.op {
+                    ir.OP_LOADI -> {
+                        if pointed
+                            raw("    tax")
+                        else
+                            raw("    tay")
+                    }
+                    ir.OP_STOREI -> {
+                        if pointed
+                            raw("    txa")
+                        else
+                            raw("    tya")
+                    }
+                }
+                if pointed
+                    raw("    iny")
+            }
+            if pointed {
+                put("    ")
+                put(mnemonic)
+                put("  (")
+                put(base.sym)
+                if base.offset != 0 {
+                    put("+")
+                    putn(base.offset)
+                }
+                put("),y")
+                nl()
+            }
+            else if base.sym != 0
+                xi_line(mnemonic, base.sym, base.offset + displaced + part, ",x")
+            else {
+                put("    ")
+                put(mnemonic)
+                put("  ")
+                puthex(((base.value as long) + displaced + part) & $ffff)
+                put(",x")
+                nl()
+            }
+        }
+        raw("    sep  #$10")
+        raw("    .xs")
+        peep6502.raw_known(255)
+        if i.op == ir.OP_LOADI {
+            if size == 2 {
+                ; (the low byte waited in the other index register)
+                sta_reg(i.r1, 1)
+                if pointed
+                    ins("stx", cell(i.r1, 0))
+                else
+                    ins("sty", cell(i.r1, 0))
+            }
+            else
+                sta_reg(i.r1, 0)
+        }
+    }
+
     sub fuse_indexed(^^ir.Chunk c) {
         if types.far_bits != 0 {
             ; (a chunk with an instruction on far memory is left as it is: the patterns
@@ -3542,9 +3800,14 @@ gen6502 {
             }
         }
         fuse_floats(c)
+        xi_count = 0
         ^^ir.Instr a = c.first
         while a != 0 {
             ^^ir.Instr b = a.next
+            if a.scale == 247 or (xindex and fuse_xindex(a)) {
+                a = a.next
+                continue
+            }
             mark_ay_chain(a)
             if a.scale == 251 or a.scale == 252 {
                 a = a.next
@@ -4184,14 +4447,18 @@ gen6502 {
                 ins("sta", high)
             }
         }
+        ubyte needs = 0
         for n in 0 to 2 {
             if n < win_count and win_kind[n] == W_ACC {
                 lda_reg(win[n], 1)
                 raw("    xba")
                 lda_reg(win[n], 0)
+                needs |= 1
             }
+            if n < win_count and win_kind[n] == W_S1
+                needs |= 48
         }
-        wide_open()
+        wide_open(needs)
     }
 
     ; and the 8-bit code after it: the values that go out, into the cells
@@ -5004,8 +5271,17 @@ gen6502 {
 
     bool wide_pending = false       ; the code written last left the accumulator 16 bits wide
 
-    ; from 8 bits to 16
-    sub wide_open() {
+    ; from 8 bits to 16.  The peephole passes are told what the run reads of what the
+    ; 8-bit code before it left (needs, peep6502.raw_known: the accumulator and the
+    ; scratch pointer when a value comes in there); the pieces of text after a label or a
+    ; branch inside it read nothing of that.
+    sub wide_open(ubyte needs) {
+        peep6502.raw_known(needs)
+        wide_open_text()
+        peep6502.raw_after(0)
+    }
+
+    sub wide_open_text() {
         if not wide_rest {
             ; (into native mode for the run only)
             raw("    clc")
@@ -5032,6 +5308,7 @@ gen6502 {
                 raw("    xce")
             }
         }
+        peep6502.raw_known(255)
     }
 
     sub wide_flush() {
@@ -5054,6 +5331,13 @@ gen6502 {
     sub wide_finish(^^ir.Instr i, long length) -> long {
         buf.add_bytes(w(), wb.data, wb.len)
         if wout_count != 0 {
+            if wide_pointer_out(i, length) {
+                ; the run's value is an address that the next instruction follows, and
+                ; nothing else wants it: into the scratch pointer in one piece
+                raw("    sta  P8ZP_SCRATCH_W1")
+                wide_close(false)
+                return length
+            }
             wide_close(false)
             wide_leave()
             return length
@@ -5107,6 +5391,37 @@ gen6502 {
         return length
     }
 
+    ; Is the one value that leaves the run (of length instructions from i) in the
+    ; accumulator, and only there to be followed by the instruction after the run?  That
+    ; instruction is marked then (scale 246: its pointer is in the scratch pointer).
+    sub wide_pointer_out(^^ir.Instr i, long length) -> bool {
+        if wout_count != 1 or wout_kind[0] != W_ACC
+            return false
+        uword r = wout[0]
+        if r == 0 or r > ir.regcount
+            return false
+        ubyte named = 0
+        ^^ir.Instr j = i
+        repeat length {
+            if j.r1 == r
+                named++
+            if j.r2 == r
+                named++
+            j = j.next
+        }
+        ; (j: the instruction after the run)
+        if j == 0 or (j.op != ir.OP_LOADI and j.op != ir.OP_STOREI and j.op != ir.OP_STOREZI)
+            return false
+        if j.r2 != r or j.r1 == r or j.r3 != 0 or j.scale >= 200 or reg_uses[r] == 255 or reg_uses[r] != named + 1
+            return false
+        if j.type != ir.T_BYTE and j.type != ir.T_WORD and j.type != ir.T_POINTER
+            return false
+        if j.offset < 0 or j.offset + type_size(j.type) > 256
+            return false
+        j.scale = 246
+        return true
+    }
+
     ; The 8-bit way into a chunk that is entered 16 bits wide from above: written
     ; after the subroutine, it widens the accumulator and jumps to the 16-bit way in.
     ^^ubyte[32] wide_stubs
@@ -5125,7 +5440,7 @@ gen6502 {
         ubyte k = 0
         while k < wide_stub_count {
             label(wide_stubs[k])
-            wide_open()
+            wide_open(0)
             ins("jmp", wide_entry_name(wide_stubs[k]))
             raw("    .as")
             k++
@@ -8013,6 +8328,10 @@ gen6502 {
                 }
             }
             ir.OP_LOADI -> {
+                if i.scale == 247 {
+                    xindex_access(i)
+                    return
+                }
                 if i.scale == 255 {
                     ; a byte at the pointer plus a byte index (fuse_indexed)
                     pointer_to_scratch(i.r2)
@@ -8021,7 +8340,10 @@ gen6502 {
                     sta_reg(i.r1, 0)
                     return
                 }
-                long displacement = pointer_displaced(i.r2, i.offset, size)
+                ; (scale 246: the run before left the pointer there, wide_pointer_out)
+                long displacement = i.offset
+                if i.scale != 246
+                    displacement = pointer_displaced(i.r2, i.offset, size)
                 for k in 0 to size - 1 {
                     ins_imm("ldy", displacement + k)
                     ins("lda", "(P8ZP_SCRATCH_W1),y")
@@ -8029,6 +8351,10 @@ gen6502 {
                 }
             }
             ir.OP_STOREI, ir.OP_STOREZI -> {
+                if i.scale == 247 {
+                    xindex_access(i)
+                    return
+                }
                 if i.scale == 255 {
                     pointer_to_scratch(i.r2)
                     ins("ldy", cell(i.r3, 0))
@@ -8039,7 +8365,9 @@ gen6502 {
                     ins("sta", "(P8ZP_SCRATCH_W1),y")
                     return
                 }
-                long store_displacement = pointer_displaced(i.r2, i.offset, size)
+                long store_displacement = i.offset
+                if i.scale != 246
+                    store_displacement = pointer_displaced(i.r2, i.offset, size)
                 for k in 0 to size - 1 {
                     ins_imm("ldy", store_displacement + k)
                     if i.op == ir.OP_STOREZI

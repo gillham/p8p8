@@ -59,6 +59,21 @@
   `pcm_put`, `pcm_stop`). `make f256sound` says what MAME's recording of
   the PSG test has in it.
 
+### Changed
+- **65816: a word index is in an index register.** In a program that is in
+  native mode all along (the Commander X16 with `-cpu 65816`, `f256flat`,
+  the SNES), `p[n]` with a `uword` variable `n` and a pointer in the zero
+  page, and `@(address + n)`, are `rep #$10` / `ldy n` / `lda (p),y` /
+  `sep #$10` and no longer a 16-bit addition first. An address that a
+  16-bit run worked out (`p[n * 2]`) goes to the scratch pointer in one
+  instruction, and the peephole passes know what the 16-bit code reads, so
+  what was left around it for nothing is gone. On an X16 with a 65816: a
+  sieve through a pointer 140 jiffies for 204 (168 as 65C02 code), a copy
+  from pointer to pointer 107 for 170 (134). One difference to know:
+  `p[n]` with `p + n` beyond `$ffff` is the next bank on this CPU, where
+  the 6502's addition starts again at 0; an index that may be negative (a
+  `word`) and `p[n-1]` are still an addition.
+
 ### Fixed
 - **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`
   (`txt.rvs_on`) is the colour's two halves changed over; the library

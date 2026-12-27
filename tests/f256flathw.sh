@@ -33,6 +33,7 @@ one "$here/f256/farword.p8" "$here/f256/farword.out"
 one "$here/f256/gfx.p8" "$here/f256/gfx.out"
 one "$here/f256/tiles.p8" "$here/f256/tiles.out"
 one "$here/f256/bankdata.p8" "$here/f256/bankdata.out"
+one "$here/programs/wordindex.p8" "$here/expected/wordindex-f256.txt"
 for name in fardata farcomputed farlib; do
     awk -v want="-- C64, SuperCPU: $name," 'index($0, want) == 1 { on = 1; next } /^-- / { on = 0 } on { print tolower($0) }' \
         "$here/expected/farcheck.txt" | sed 's/ *$//' > "$work/$name.expected"

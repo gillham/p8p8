@@ -716,11 +716,55 @@ words is six instructions on a 65C02 and three on a 65816.
   mode for itself and back (`clc` / `xce` / `php` ... `plp` / `xce`): the
   library's own start runs before the program's switch, and an interrupt
   handler runs in whatever mode the machine's ROM calls it in.
-- **Interrupts.**  A subroutine that may run from an interrupt has no runs:
-  the X16's ROM calls those in emulation mode.
-- Not yet: word arrays (two byte arrays on this CPU family), anything through
-  a pointer, values that come from outside a run (a call's result), 16-bit
-  index registers, stack-relative addressing, block moves.
+- **A word index in an index register.**  `p[n]` with a word `n`, and
+  `@(address + n)`, are a 16-bit addition and then the access in the 6502's
+  code.  Where the program is in native mode all along (`rest`), the
+  addition is the CPU's: `rep #$10` / `ldy n` / `lda (p),y` / `sep #$10`,
+  the accumulator 8 bits wide as everywhere else, and `ldx n` /
+  `lda address,x` for an address.  `fuse_xindex` finds the pattern in the
+  IR (fetch the pointer, fetch the index, add, follow the sum, with the sum
+  used for nothing else), drops the instructions before the load or store
+  and marks it (scale 247); `xindex_access` writes it, bytes and words.
+  The conditions: the pointer is a variable in the zero page (one that is
+  followed asks for a place there) or the address is a number or a symbol;
+  the index is a `uword` variable, or that plus one; not in a subroutine
+  that may run from an interrupt.  An index that may be negative (a `word`)
+  and `p[n-1]` stay an addition: on this CPU a sum beyond `$ffff` is the
+  next bank, where the addition starts again at 0.  That is also the one
+  difference for a `uword` index: `p[n]` with `p + n` beyond `$ffff`
+  reaches into bank 1 here.  The index registers are 16 bits wide for
+  these few instructions only; an interrupt in between finds them so, and
+  the X16's ROM and the handlers of the library's `f256flat` and SNES
+  targets save and restore them whole.
+- **An address that a run worked out.**  When the one value that leaves a
+  run is followed by the instruction after it and wanted by nothing else
+  (`p[n * 2] = 0`), the run ends with `sta P8ZP_SCRATCH_W1`, 16 bits in
+  one instruction, in place of the two cells and the copy from there
+  (`wide_pointer_out`; the load or store is marked with scale 246).
+- **What the peephole passes know of this text.**  A run, and the code for
+  a word index, are text to them, and text used to mean "may read and
+  change anything": a store to the scratch pointer before a run was kept
+  as if the run read it, and a `cmp #0` as if it read the carry.  The
+  generator now says what such a piece reads on its way in
+  (`peep6502.raw_known`: the accumulator when a value comes into the run
+  there, the scratch pointer when one waits there, nothing else), and
+  that it names no cell; the backward pass and the carry's check go by
+  that.  The forward pass still forgets everything at such a piece.
+- **Measured** on an X16 with a 65816 (the emulator, jiffies): a sieve over
+  2000 flags through a pointer, 60 times, 168 as 65C02 code, 204 as 65816
+  code before these three and 140 now; a loop that copies 2000 bytes from
+  one pointer to another and sums them, 60 times, 134, 170 and 107.  Over
+  upstream's examples and the test programs (147 programs) the 65816 code
+  is 313,992 bytes for 315,140 before, and 315,461 as 65C02 code.  On an
+  F256K2 (`f256flat`, frames): the sieve of the measurement above 90 for
+  134, where the 65C02 code of `f256` takes 104.
+- **Interrupts.**  A subroutine that may run from an interrupt has no runs
+  and no 16-bit index: the X16's ROM calls those in emulation mode.
+- Not yet: word arrays (two byte arrays on this CPU family), values that
+  come from outside a run (a call's result), an index that is worked out
+  in an index register, stack-relative addressing.  Code that goes back
+  and forth between words and bytes still pays six cycles for each change
+  of width, which is why a run of two instructions is not taken.
 
 ## The 45GS02
 

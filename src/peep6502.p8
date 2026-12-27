@@ -277,6 +277,8 @@ peep6502 {
         active = enabled
         pooling = true
         own_name = 0
+        raw_needs = 255
+        raw_split = false
     }
 
     sub add_line(ubyte kind) -> long {
@@ -304,11 +306,32 @@ peep6502 {
 
     ; the buffer for text that is written as it is
     sub text() -> ^^buf.Buf {
-        if count == 0 or lkind[count - 1] != L_RAW {
+        if count == 0 or lkind[count - 1] != L_RAW or raw_split {
             long n = add_line(L_RAW)
             lval[n] = rawtext.len
+            lreg[n] = raw_needs
+            raw_split = false
         }
         return rawtext
+    }
+
+    ; What the text that is written from now on is known to do (the 65816's code for
+    ; 16-bit registers, which is text here): it is one piece that is run from its first
+    ; line to its last, names no cell, and reads on its way in only what the bits of
+    ; needs say (1 A, 2 X, 4 Y, 8 the flags, 16 and 32 the scratch pointer's bytes, 64
+    ; the carry).  255: nothing is known, which is how any other text is taken.  The
+    ; text starts a line of its own; raw_after says the same of the pieces that follow
+    ; until the next raw_known, without starting one.
+    ubyte raw_needs = 255
+    bool raw_split = false
+
+    sub raw_known(ubyte needs) {
+        raw_needs = needs
+        raw_split = true
+    }
+
+    sub raw_after(ubyte needs) {
+        raw_needs = needs
     }
 
     ; the registers that the call or return just written passes on: its arguments, or
@@ -1887,8 +1910,11 @@ peep6502 {
             }
             else if lkind[j] == L_LABEL
                 return true
-            else if lkind[j] == L_RAW
-                return false
+            else if lkind[j] == L_RAW {
+                ; (text that is known not to read it, raw_known: what comes after it may)
+                if lreg[j] == 255 or lreg[j] & 64 != 0
+                    return false
+            }
             j++
         }
         return false
@@ -3087,6 +3113,26 @@ peep6502 {
                 if lc
                     bits |= 64
                 ls.live = (bwseq << 8) | bits
+                continue
+            }
+            if lkind[i] == L_RAW and lreg[i] != 255 {
+                ; text of which it is known what it reads (raw_known): that, and what
+                ; the code after it needs; it names no cell
+                ubyte rn = lreg[i]
+                if rn & 1 != 0
+                    la = true
+                if rn & 2 != 0
+                    lx = true
+                if rn & 4 != 0
+                    ly = true
+                if rn & 8 != 0
+                    lnz = true
+                if rn & 16 != 0
+                    w1lo_live = true
+                if rn & 32 != 0
+                    w1hi_live = true
+                if rn & 64 != 0
+                    lc = true
                 continue
             }
             if lkind[i] != L_INS {
