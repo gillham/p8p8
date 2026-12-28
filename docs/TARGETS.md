@@ -191,6 +191,8 @@ serves both.
 | `startup_code_floats` | instructions before the call of `main.start`, in a program that uses floats |
 | `exit_code` | lines after the startup code: routines the library jumps to at the end |
 | `reset_address` | what is pushed as the return address of the program when the zero page is not kept (default `sys.reset_system`) |
+| `startup_first` | `true`: in a program that BASIC starts, the block `p8_sys_startup` is written right after the first instructions, before the program's blocks, and not where it comes among them.  For a machine with a ROM over memory that a long program reaches (`c64`: BASIC at `$a000`): the routines that switch the ROM out at the start and in at the end are then below it, whatever the program's length.  What the program returns to at its end must be there as well (`c64`: its `exit_code` and `reset_address`) |
+| `memtop_floats` | where a program that uses floats must end, when that is lower than `memtop` (`c64`: `$a000`, the BASIC ROM with the float routines stays in) |
 | `jsrfar_routine` | the routine for a call into another bank (default `<name>.x16jsrfar`) |
 | `far_portal` | far memory behind a register of the machine: its address (`rp6502`: `$ffe4`, the RIA's RW0).  A load or a store at that register is the byte at the address held in the two registers two bytes above it; the register between is a step that is added to the address after each access.  With `far_address_bits` it gives the program far memory on any CPU (`&ubyte X = $10200`, `@($10200)`): only the low 16 bits of a far address count |
 | `newline` | `lf`: `"\n"` in a string is a line feed (10); without the key it is a carriage return (13), as the Commodores have it.  (`rp6502`, whose console and files end a line with a line feed) |

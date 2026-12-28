@@ -2013,9 +2013,24 @@ gen6502 {
         ; The blocks come first, main before the others, right after the startup code as
         ; upstream has them: a library's jump table has its fixed place there, and a
         ; cartridge's main block sets the assembler's address around its header.
+        ; A machine with a ROM over memory that the program may reach (the C64's BASIC at
+        ; $a000) wants the block that switches the ROM out and in below it, whatever the
+        ; program's length: the target's "startup_first", for a program that BASIC starts.
+        ^^ir.Block first = 0
         ^^ir.Block bl = prog.blocks
+        if launcher_basic and target.is("startup_first", "true") {
+            while bl != 0 {
+                if strings.compare(bl.name, "p8_sys_startup") == 0 and bl.overlay == 0 {
+                    first = bl
+                    block_code(bl)
+                }
+                bl = bl.next
+            }
+            bl = prog.blocks
+        }
         while bl != 0 {
-            block_code(bl)
+            if bl != first
+                block_code(bl)
             bl = bl.next
         }
         overlay_thunks()
@@ -2128,6 +2143,11 @@ gen6502 {
         ; (a window in main memory: the program itself ends below it)
         if overlay_max != 0 and memtop > overlay_start and load_address < overlay_start
             memtop = overlay_start
+        ; (a program with floats keeps a ROM in for them, the C64's BASIC at $a000: it ends
+        ; below that, the target's "memtop_floats")
+        long floats_top = target.number("memtop_floats", 0)
+        if prog.floats and floats_top != 0 and memtop > floats_top and load_address < floats_top
+            memtop = floats_top
     }
 
     ; ---- -overlayinfo: what could go into an overlay ----

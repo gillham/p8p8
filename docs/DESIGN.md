@@ -342,6 +342,19 @@ needs nothing from the library, but a program can see the stack pointer
 C64 that left one pair of neighbours for words and pointers where there were
 three.
 
+**The startup block below the ROM.**  Blocks are written in the order
+upstream has them, main first, and the library's `p8_sys_startup` comes
+somewhere after the program's own.  On the C64 that put it beyond `$a000` in
+a long program: under the BASIC ROM, which is in when the program starts,
+comes back when `init_system` calls the Kernal's `IOINIT`, and is put back
+by `cleanup_at_exit` before it returns.  A target file with
+`startup_first = true` gets that block first, right after the startup code,
+in a program that BASIC starts (not in a cartridge, whose main block sets
+the assembler's address around its header).  The reset that a program
+without `basicsafe` ends in is with the startup code for the same reason
+(the C64's `exit_code` and `reset_address`), and a program with floats,
+for which BASIC stays in, must end below `memtop_floats`.
+
 **Tried and not better (2026-12-16).**  A library's demo for the C64 was
 1,250 bytes smaller with `%zeropage full` than with the default's 89
 bytes, and the question was whether a better choice of who gets the 89

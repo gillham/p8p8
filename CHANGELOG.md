@@ -75,6 +75,18 @@
   `word`) and `p[n-1]` are still an addition.
 
 ### Fixed
+
+- **C64: a program that reaches beyond `$a000` did not start.**  The library's
+  startup block came after the program's blocks, so in a program of more than
+  about 38 KB it was under the BASIC ROM, which is in when the program starts,
+  comes back in the middle of the startup (the Kernal's `IOINIT`) and is put
+  back at the end: the program hung at its start, or did not get back to BASIC.
+  The block is now written before the program's blocks, and so is the reset of
+  a program that used the zero page (`startup_first` in the target's file;
+  `make c64high`).  The reference compiler has the block at the end as well.
+- **C64: a program with floats that reaches beyond `$a000` is an error.**  The
+  BASIC ROM stays in for the float routines, so what is beyond that address
+  cannot run; such a program was built without a word (`memtop_floats`).
 - **Foenix F256: inverse text had the wrong colours.** `f256.inverse_mode`
   (`txt.rvs_on`) is the colour's two halves changed over; the library
   rotated them through the carry, so light blue on blue came out as `$2e`

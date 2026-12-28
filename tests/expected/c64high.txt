@@ -1,0 +1,8 @@
+back 100: the line is there and BASIC is back: yes
+back 38800: the line is there and BASIC is back: yes
+back 39500: the line is there and BASIC is back: yes
+back 41000: the line is there and BASIC is back: yes
+reset 100: the line was there at the reset, and BASIC is back after it: yes
+reset 38800: the line was there at the reset, and BASIC is back after it: yes
+reset 39500: the line was there at the reset, and BASIC is back after it: yes
+reset 41000: the line was there at the reset, and BASIC is back after it: yes
