@@ -76,6 +76,16 @@
 
 ### Fixed
 
+- **Picocomputer 6502: `textio`'s screen routines.**  The module still had the
+  C64's code for the screen and the cursor, which named things this machine's
+  library does not have: 18 of its subroutines did not assemble (`width`,
+  `height`, `plot`, `column`, `setchr` among them), and `clear_screen` and
+  `home` wrote PETSCII's codes.  What a terminal can do is there now, as ANSI
+  sequences (`clear_screen`, `home`, `plot`, `column`, `color`, `rvs_on`,
+  `rvs_off`, `setchr`, `setcc`; `width` and `height` give 80 and 30); what
+  needs screen memory or the cursor's place is gone, so the compiler says so
+  at the program's line (`lib/docs/rp6502_sdk.md`).
+
 - **C64: a program that reaches beyond `$a000` did not start.**  The library's
   startup block came after the program's blocks, so in a program of more than
   about 38 KB it was under the BASIC ROM, which is in when the program starts,
