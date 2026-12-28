@@ -1,5 +1,15 @@
 # Changes
 
+## Since 0.15.0
+
+### Fixed
+- **F256: a program starts in 80 by 60 and leaves 80 by 60.**  Nothing set
+  the screen mode at a program's start, although the library's variables
+  (`txt.width()`) and its document said 80 by 60: after a program that was
+  in 40 columns the next one was drawn for 80 columns on a screen of 40,
+  and SuperBASIC's prompt too.  The start and the end of a program now
+  clear the two doubling bits of `$d001`, for `f256` and `f256flat`.
+
 ## 0.15.0
 
 Level with upstream's master at 660915201 and the LLVM branch at 14c683091,
