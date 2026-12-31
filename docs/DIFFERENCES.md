@@ -119,20 +119,30 @@ as well (no `bbr`, `bbs`, `rmb`, `smb`), as upstream does.
 
 - **Errors.**  p8p8 reports the errors of upstream's that have been ported,
   with upstream's wording.  `tools/checkprobe.py` compares the two compilers
-  on 195 small invalid programs: they agree on 180 (against the LLVM
-  branch at 62101daa8).  In 9 of the others p8p8 rejects a program that
+  on 219 small invalid programs: they agree on 196 (against the LLVM
+  branch at 27c122221).  In 9 of the others p8p8 rejects a program that
   upstream lets through, because its optimizer removed the code first
-  (it rejects them too once the values are used).  In 6 upstream stops and
-  p8p8 does not: two of those are internal errors of upstream (an `inline`
-  subroutine that calls itself, `repeat` with a string as its count), two
+  (it rejects them too once the values are used).  In 14 upstream stops and
+  p8p8 does not: three of those are internal errors of upstream (an `inline`
+  subroutine that calls itself, `repeat` with a string as its count, a byte
+  variable cast to a pointer), two
   are errors of its constant folding that it does not give for the same
   operation on variables (`~` of a boolean constant, `&` of a float
-  constant), and two are in the list below.  Known programs that
+  constant), and nine are in the list below.  Known programs that
   upstream rejects and p8p8 accepts:
   - an `if` expression whose two values have types that cannot be assigned;
   - `unroll` with a count that is not constant;
   - `p^^ = array[i]` and `array[i] = p^^` for structs, where upstream asks
     for `&`;
+  - an element of a memory-mapped array of more than 256 bytes, with a
+    word as its index, in `swap()` or as one target of an assignment of
+    several values (upstream has the word index in a plain or an augmented
+    assignment only);
+  - `%option romable` in a program with floats, and on a 68000 machine
+    (upstream has no ROM programs there);
+  - a float field of a struct variable whose initial value is an address,
+    and a float constant cast to a pointer;
+  - `%ir` with an instruction that does not exist, for the virtual target;
   - a `long` parameter in one register (`long v @R0`), where upstream wants
     a pair (`@R0R1`);
   - a `for` loop over a `long` range with a step that is a variable, which

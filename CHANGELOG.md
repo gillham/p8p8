@@ -2,6 +2,28 @@
 
 ## Since 0.15.0
 
+Level with upstream's master at ee87dea64 and the LLVM branch at 27c122221.
+
+### Added
+- **The endian helpers on every target**: `sys.bswap16`, `sys.bswap32`,
+  `sys.read_le_uword`, `sys.read_be_uword`, `sys.read_le_long`,
+  `sys.read_be_long`, `sys.bswap16_array` and `sys.bswap32_array`, as in
+  upstream's library, also on the targets that are p8p8's own.
+- Upstream's `sysargs` module (C64, Commander X16) and its other library
+  changes: `strings.split` takes a pointer to the parts, the division
+  routines for constants in `math.asm`.
+
+### Changed
+- **Checks that upstream has gained**: `swap()` wants two values of the same
+  type, and not strings; a pointer is not compared with a `uword` where
+  pointers are wider than a word, without a cast; at most 16 return values,
+  and on a 6502 no more than fit in the registers; a `for` loop's variable
+  is not a struct field.  "repeat count cannot be negative" is worded as
+  upstream's.
+- **IR files are written as format 9**, upstream's current one; files of
+  format 8 and 9 are read.  p8p8 does not write the new indexed memory
+  reference.
+
 ### Fixed
 - **F256: a program starts in 80 by 60 and leaves 80 by 60.**  Nothing set
   the screen mode at a program's start, although the library's variables

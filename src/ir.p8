@@ -1479,7 +1479,7 @@ ir {
         text = b
         add("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<PROGRAM NAME=\"")
         add_name(p.name)
-        add("\" COMPILERVERSION=\"p8p8\" IRFORMAT=\"8\"")
+        add("\" COMPILERVERSION=\"p8p8\" IRFORMAT=\"9\"")
         ; (attributes of p8p8's own, for reading the file back as it was: upstream's reader
         ; passes them by.  The file has the variables by kind and only the registers that
         ; are left, so the order they were declared in and every register's type go here:

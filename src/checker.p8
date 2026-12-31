@@ -1008,7 +1008,7 @@ checker {
                     quad count
                     count_known, count = typer.const_eval(n.a)
                     if count_known and count < 0
-                        error(n.a, "repeat count can't be negative")
+                        error(n.a, "repeat count cannot be negative")
                     loop_body(n.b)
                 }
                 else
@@ -1032,8 +1032,13 @@ checker {
             }
             ast.N_ASM -> native_asm(n)
             ast.N_SWAP -> {
-                target(n.a, false)
-                target(n.b, false)
+                if n.a != 0 and n.b != 0 and (n.a.type == types.T_STR or n.b.type == types.T_STR)
+                    error(n, "cannot swap string values")
+                else {
+                    target(n.a, false)
+                    target(n.b, false)
+                    swap_types(n)
+                }
             }
             ast.N_ONGOTO -> {
                 expression(n.a)
@@ -2560,6 +2565,67 @@ checker {
             error(p, "a status flag is used multiple times in the parameters")
     }
 
+    ; what swap() exchanges: two values of one type, numbers, booleans, pointers or structs
+    sub swap_types(^^ast.Node n) {
+        if n.a == 0 or n.b == 0 or n.a.type == 0 or n.b.type == 0
+            return
+        if n.a.type != n.b.type {
+            begin_message("swap operands must have the same type, got ")
+            types.name_into(parser.scratch, n.a.type)
+            buf.add_str(parser.scratch, " and ")
+            types.name_into(parser.scratch, n.b.type)
+            error_scratch(n)
+        }
+        else if not (types.is_numeric_or_bool(n.a.type) or types.is_pointer(n.a.type) or types.is_struct(n.a.type)) {
+            begin_message("cannot swap values of type ")
+            types.name_into(parser.scratch, n.a.type)
+            error_scratch(n)
+        }
+    }
+
+    ; how many values a subroutine may return: 16 anywhere; on the 6502 the first is in
+    ; the CPU's registers and the others take the virtual registers from R15 down, a
+    ; long two of them (the first, when it is a long, has R14 and R15)
+    sub return_budget(^^ast.Node s) {
+        ^^ast.Node r = s.b
+        uword count = 0
+        while r != 0 {
+            count++
+            r = r.next
+        }
+        if count > 16 {
+            error(s, "cannot have more than 16 return values")
+            return
+        }
+        if count < 2 or not for_6502()
+            return
+        r = s.b
+        ubyte available = 16
+        if r.type == types.T_LONG
+            available = 14
+        uword index = 2
+        r = r.next
+        while r != 0 {
+            if r.type != types.T_FLOAT {
+                ubyte cost = 1
+                if r.type == types.T_LONG
+                    cost = 2
+                if cost > available {
+                    begin_message("too many return values for the 6502 target: return value #")
+                    buf.add_long(parser.scratch, index)
+                    buf.add_str(parser.scratch, " of type ")
+                    types.name_into(parser.scratch, r.type)
+                    buf.add_str(parser.scratch, " does not fit in the available return registers")
+                    error_scratch(s)
+                    return
+                }
+                available -= cost
+            }
+            index++
+            r = r.next
+        }
+    }
+
     sub return_types(^^ast.Node r) {
         while r != 0 {
             uword t = r.type
@@ -2585,6 +2651,7 @@ checker {
         }
         params(s.a)
         return_types(s.b)
+        return_budget(s)
         ^^symtab.Sym saved_sub = current_sub
         uword saved_depth = loop_depth
         uword saved_nesting = nesting
@@ -3052,6 +3119,8 @@ checker {
         bool ok
         quad v
         checks++
+        if n.a.kind != ast.N_IDENT or (lv != 0 and lv.kind == symtab.K_FIELD)
+            error(n.a, "for loop variable must be a variable, not a struct field")
         if via_opt == 0 and lv != 0 and lvt != 0 and lv.decl != 0 and lv.decl.kind == ast.N_FOR and lv.decl != n {
             ; the variable is an earlier loop's: this loop asks for the same type, which
             ; without one written is that of what it goes over
@@ -3690,6 +3759,28 @@ checker {
                 error(e.a, "invalid left operand type")
             if rt != 0 and types.is_struct(rt) and e.b.kind == ast.N_IDENT
                 error(e.b, "invalid right operand type")
+        }
+        if (op == token.T_EQ or op == token.T_NE or op == token.T_LT or op == token.T_LE or op == token.T_GT or op == token.T_GE)
+                and types.POINTER_SIZE > 2 and lt != 0 and rt != 0 {
+            ; an address has more bytes than a uword here: which of the two is meant has to be said
+            if types.is_pointer(lt) and rt == types.T_UWORD {
+                ok, v = typer.const_eval(e.b)
+                if not ok {
+                    begin_message("cannot compare ")
+                    types.name_into(parser.scratch, lt)
+                    buf.add_str(parser.scratch, " with uword on a 32-bit-pointer target; use an explicit typecast")
+                    error_scratch(e)
+                }
+            }
+            else if types.is_pointer(rt) and lt == types.T_UWORD {
+                ok, v = typer.const_eval(e.a)
+                if not ok {
+                    begin_message("cannot compare uword with ")
+                    types.name_into(parser.scratch, rt)
+                    buf.add_str(parser.scratch, " on a 32-bit-pointer target; use an explicit typecast")
+                    error_scratch(e)
+                }
+            }
         }
         if (op == token.T_EQ or op == token.T_NE or op == token.T_LT or op == token.T_LE or op == token.T_GT or op == token.T_GE)
                 and lt != 0 and rt != 0 and (lt == types.T_STR) != (rt == types.T_STR) {

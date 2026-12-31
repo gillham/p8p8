@@ -1,6 +1,8 @@
 ; Parses IR text, as found in %ir {{ }} blocks of the libraries, into IR
 ; instructions (ir.p8), so that a backend can lower it like generated
-; code.  The canonical text format of upstream's IRFORMAT 8 is accepted:
+; code.  The canonical text format of upstream's IRFORMAT 9 is accepted, except its
+; indexed memory reference ([rPtr.p+disp+rIdx.w*scale]) and loadp_dec/storep_dec, which no
+; library uses:
 ;
 ;     opcode[.type] operand,operand,...
 ;     _label:

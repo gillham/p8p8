@@ -1,5 +1,6 @@
 hello: tests/hello.p8
 syslib: lib/targets/llvm64/syslib.p8 (library)
+shared_llvm_endian_helpers: lib/common/shared_llvm_endian_helpers.p8 (library)
 prog8_math: lib/targets/llvm64/prog8_math.p8 (library)
 prog8_lib: lib/targets/llvm64/prog8_lib.p8 (library)
 textio: lib/targets/llvm64/textio.p8 (library)

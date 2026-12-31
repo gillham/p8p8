@@ -1,7 +1,7 @@
 ; Reads a whole IR file (.p8ir) into an IR program (ir.p8): the other
-; direction of ir.write.  The file is upstream's IRFORMAT 8:
+; direction of ir.write.  The file is upstream's IRFORMAT 9 (8 is read too):
 ;
-;     <PROGRAM NAME=.. COMPILERVERSION=.. IRFORMAT="8">
+;     <PROGRAM NAME=.. COMPILERVERSION=.. IRFORMAT="9">
 ;     <OPTIONS> compTarget=.. and the other options, a line each </OPTIONS>
 ;     <ASMSYMBOLS> </ASMSYMBOLS>
 ;     <VARS> the variables, a section for each kind, a line each </VARS>
@@ -320,8 +320,10 @@ irread {
         ^^ubyte madeby = attribute("COMPILERVERSION")
         own = madeby != 0 and strings.compare(madeby, "p8p8") == 0
         ^^ubyte irformat = attribute("IRFORMAT")
-        if irformat != 0 and strings.compare(irformat, "8") != 0
-            error("the file is not of IR format 8")
+        ; (format 9 is format 8 with one more form of memory reference, which this
+        ; compiler does not write)
+        if irformat != 0 and strings.compare(irformat, "8") != 0 and strings.compare(irformat, "9") != 0
+            error("the file is not of IR format 8 or 9")
         bool usesfloats = attribute_true("FLOATS")
         ^^ubyte varsaddress = attribute("VARSADDRESS")
         prog = ir.new_program(pname, "")
