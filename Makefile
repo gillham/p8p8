@@ -81,7 +81,7 @@ EXAMPLE	= tests/hello.p8
 
 CORPUS	= $(shell find -L lib/prog8lib lib/common lib/targets .prog8-reference/examples .prog8-reference/compiler/test -name '*.p8')
 
-.PHONY:	f256sound f256flatcmp f256flathw ovsmallcheck f256cmp analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep c64high unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
+.PHONY:	slatecmp f256sound f256flatcmp f256flathw ovsmallcheck f256cmp analyzecheck rpassets rp6502cmp plus4cmp plus4ramcmp depcheck zpkeep c64high unstable c64libcheck keycheck reucheck hostsdk zxcmp zxscreen zx128cmp zxoverlay m4overlay m65lib m65assets genesisports c64zp cbench fmtcheck genesiscmp genesissound snescmp snessound nescmp nescmpmmc1 entropycheck maccmp stcmp stscreen stargs stfloat amigafloat500 a2dos a2prodos doscmp dosexecmp dossoftcmp dosnofpucmp a2cmp ataricmp mapcheck coco3ramcmp m6809cmp cococmp cocoramcmp dragoncmp coco3cmp coco3screen cocosys z80bench z80sys trs80sys z80cmp z80ref trs80cmp trs80cmp3 trs80cmp4 trs80screen trs80dos quick816 emucmp816 emucmp64816 qemucmp qemucmpir amigacmp amigacmp500 amigacmpfloat coppercmp cross wasihost upstreamcheck conformance all check seed seedcheck install dist test corpus roundtrip programs clean run stats vmcmp nativecmp nativecmp32 nativecmp16 nativecmp16c64 hostcmp hostbootstrap buildall gfxcmp bootstrap emucmp emucmp64 irroundtrip
 
 all: $(OUT) $(P8P8)
 
@@ -893,6 +893,15 @@ rpassets:
 RP6502TESTS = $(filter-out %/convedge.p8 %/strlib.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/rp6502/*.p8) $(wildcard tests/overlay/*.p8)
 rp6502cmp:	$(P8P8)
 	@tests/rp6502cmp.sh $(P8P8) tests/hello.p8 $(RP6502TESTS)
+
+# make slatecmp: the Slate target against the host: the programs built for both, the
+# second started from a card in Slate's terminal in x16emu, and what they print compared;
+# every listing is looked through for page 0 reached by an absolute address
+# (tests/slatecmp.sh; SLATE_SRC and SLATE_EMU name Slate's checkout and the emulator
+# with its test patch)
+SLATETESTS = $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/slate/*.p8)
+slatecmp:	$(P8P8)
+	@tests/slatecmp.sh $(P8P8) tests/hello.p8 $(SLATETESTS)
 
 # make plus4cmp: the Plus/4 target against the C64: the programs built for both and run
 # in VICE without a window, the screens they leave compared (needs 64tass, xplus4 and

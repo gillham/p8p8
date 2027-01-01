@@ -3867,7 +3867,47 @@ main {
         return ".rp6502"
     }
 
+    ; A program for Slate (output_format = slate): the header at the start of the file,
+    ; which the library's startup.asm wrote, gets the file's size (the word at 14, its
+    ; high word at 34) and the checksum (the word at 16: it makes the sum of all the
+    ; file's words 0, an odd last byte counting as a word with 0 above it).
+    sub slate_app_file(^^ubyte name, ^^ubyte extension) {
+        ^^ubyte data
+        long size
+        data, size = ov_read(ov_output(name, extension))
+        if size < 40 or size > $2000 {
+            out.err()
+            out.puts("error: the program is ")
+            out.putl(size)
+            out.puts(" bytes; a program for Slate has one bank of 8192")
+            out.nl()
+            out.exit(1)
+        }
+        data[14] = (size & 255) as ubyte
+        data[15] = ((size >> 8) & 255) as ubyte
+        data[16] = 0
+        data[17] = 0
+        data[34] = 0
+        data[35] = 0
+        long total = 0
+        long k = 0
+        while k < size {
+            total += data[k]
+            if k + 1 < size
+                total += (data[k + 1] as long) << 8
+            k += 2
+        }
+        total = (0 - total) & $ffff
+        data[16] = (total & 255) as ubyte
+        data[17] = ((total >> 8) & 255) as ubyte
+        void io_platform.write_file(ov_path.data, data, size)
+    }
+
     sub snes_checksum_file(^^ubyte name, ^^ubyte extension) {
+        if target.format("slate") {
+            slate_app_file(name, extension)
+            return
+        }
         if target.number("snes_checksum_at", 0) == 0
             return
         ^^ubyte data

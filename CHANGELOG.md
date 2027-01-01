@@ -5,6 +5,16 @@
 Level with upstream's master at ee87dea64 and the LLVM branch at 27c122221.
 
 ### Added
+- **`-target slate`: programs for Slate,** the operating system for the
+  Commander X16 with a 65816 that replaces its ROM.  `p8c` writes the
+  system's `NAME.APP` itself, header and checksum included.  The program
+  runs in native mode in one RAM bank (8 KB); `%import slate` has the
+  system's calls (files, tasks, windows, the toolkit, low memory), and
+  `textio` writes to the program's output and reads its input.  A task's
+  direct page is not page 0 there: no variables go to the zero page, and
+  `tools/dpcheck.py` finds assembly that reaches page 0 by mistake.
+  `make slatecmp` runs the test programs under Slate in x16emu.
+  docs/SLATE.md.
 - **The endian helpers on every target**: `sys.bswap16`, `sys.bswap32`,
   `sys.read_le_uword`, `sys.read_be_uword`, `sys.read_le_long`,
   `sys.read_be_long`, `sys.bswap16_array` and `sys.bswap32_array`, as in

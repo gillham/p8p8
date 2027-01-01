@@ -4021,6 +4021,8 @@ gen6502 {
 
     bool wide_enabled = false
     bool wide_rest = false          ; the program stays in native mode (the target's native65816 = rest)
+    bool through_routine        ; a jump through a pointer goes through the library's prog8_far_through (the target's indirect_jump)
+    bool exit_native            ; the program ends in native mode too: the system it runs under is a 65816's (the target's exit_mode = native)
     ^^pointer whome = 0             ; per virtual register: the chunk that names it, or MANY
     ^^long wfirst = 0               ; the first and last instruction of that chunk that names it
     ^^long wlast = 0
@@ -4092,6 +4094,8 @@ gen6502 {
         wide_total = 0
         sys.memset(&wide_missed, sizeof(long) * 256, 0)
         wide_rest = target.is("native65816", "rest") and io_platform.env("P8P8_NATIVE_RUN") == 0
+        through_routine = target.is("indirect_jump", "routine")
+        exit_native = target.is("exit_mode", "native")
         long needed = ir.regcount as long + 1
         if needed > wcap {
             whome = mem.alloc(needed * sizeof(pointer))
@@ -8473,8 +8477,8 @@ gen6502 {
             ir.OP_JUMP -> jump_always(i.sym)
             ir.OP_JUMPI -> {
                 pointer_to_scratch(i.r1)
-                if cur_overlay != 0 and overlay_far
-                    ins("jmp", "prog8_far_through")
+                if (cur_overlay != 0 and overlay_far) or through_routine
+                    ins("jmp", "prog8_far_through")     ; (also where the direct page is not page 0: the target's indirect_jump)
                 else
                     ins("jmp", "(P8ZP_SCRATCH_W1)")
             }
@@ -8518,7 +8522,7 @@ gen6502 {
                 pointer_to_scratch(i.r1)
                 if cur_overlay != 0 and overlay_returns
                     ins("jsr", overlay_out(0))          ; (out of the overlay and back into it)
-                else if cur_overlay != 0 and overlay_far
+                else if (cur_overlay != 0 and overlay_far) or through_routine
                     ins("jsr", "prog8_far_through")        ; (the pointer is an address of the main bank; the name's prefix tells the peephole that the scratch pointer is read)
                 else {
                     ins("lda", "#>((+)-1)")
@@ -9346,7 +9350,7 @@ gen6502 {
                 if inlined != 0
                     asm_text(inlined.asmtext, inlined.asmlen)       ; its body, in place of the call
                 else {
-                    if wide_enabled and wide_rest and (starts_with(i.sym, "sys.exit") or starts_with(i.sym, "sys.reset_system") or starts_with(i.sym, "sys.poweroff_system")) {
+                    if wide_enabled and wide_rest and not exit_native and (starts_with(i.sym, "sys.exit") or starts_with(i.sym, "sys.reset_system") or starts_with(i.sym, "sys.poweroff_system")) {
                         ; the program ends here: the machine gets its CPU back in emulation mode
                         raw("    sec")
                         raw("    xce")

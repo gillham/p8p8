@@ -316,6 +316,13 @@ sprites, simple sound, the controllers, the clock, and the machine's 128 KB
 of RAM as far memory.  [docs/SNES.md](docs/SNES.md)
 has what is there, what is missing, and how to run one in MAME without a
 window.
+`-target slate` writes `name.app`: a program for Slate, an operating system
+for the Commander X16 with a 65816 that replaces the machine's ROM and shows
+windows.  The program runs in native mode in a RAM bank of its own and
+reaches the system by system calls (`%import slate`); `textio` writes to its
+output, which is the terminal's, a file or a pipe.  A beginning: programs of
+one bank, 8 KB.  [docs/SLATE.md](docs/SLATE.md) has what is there and what is
+planned.
 `-target genesis` writes `name.gen`: a cartridge for the Sega Genesis / Mega
 Drive, with the 68000 code generator, vasm and vlink.  A beginning as
 well: text, two layers of tiles, sprites, the controllers, sound from both
