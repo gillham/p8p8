@@ -35,6 +35,16 @@ Level with upstream's master at ee87dea64 and the LLVM branch at 27c122221.
   routines for constants in `math.asm`.
 
 ### Changed
+- **The 65816 in native mode: division and long arithmetic for 16-bit
+  registers.**  A program that stays in native mode (the Commander X16 with
+  `-cpu 65816`, the SNES, `f256flat`, Slate) gets its word division, long
+  multiplication, long division and `conv.str_l` from routines that use the
+  CPU's 16-bit registers (the library's `math816.asm`), with the arguments
+  and results of the 6502's.  Measured with `tests/slatebench` on the X16 in
+  x16emu: word division 46 % less time, signed 43 %, a loop with one long
+  multiplication 52 %, with a long division 62 %, a long to decimal text
+  82 %; the program is 172 bytes smaller.  An emulator is kinder to 16-bit
+  code than the machine: expect somewhat less there.
 - **Checks that upstream has gained**: `swap()` wants two values of the same
   type, and not strings; a pointer is not compared with a `uword` where
   pointers are wider than a word, without a cast; at most 16 return values,

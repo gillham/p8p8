@@ -49,8 +49,11 @@ print(f"""; The entries of Slate's runtime library in ROM: -target slate.  MADE 
 rt {{
     %option no_symbol_prefixing, ignore_unused
 """)
+taken = {name for name, slot, comment in entries}
 for name, value, comment in others:
     short = name[3:] if name.startswith("RT_") else name
+    # (a constant with the name of an entry without its RT_: the constant is F_NAME here)
+    if short in taken: short = "F_" + short
     print(f"    const uword {short} = ${value:04x}" + (f"    ; {comment}" if comment else ""))
 print()
 for name, slot, comment in entries:

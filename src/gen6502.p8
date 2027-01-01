@@ -133,6 +133,10 @@ gen6502 {
     sub read_aliases() {
         alias_count = 0
         ^^ubyte text = target.text("call_alias")
+        ; (a program that stays in the 65816's native mode: the library has division and
+        ; long arithmetic for 16-bit registers, math816.asm)
+        if text == 0 and wide_enabled and wide_rest
+            text = "prog8_math.divmod_uw_asm=prog8_math.n_divmod_uw_asm,prog8_math.divmod_w_asm=prog8_math.n_divmod_w_asm,prog8_math.multiply_longs=prog8_math.n_multiply_longs,prog8_math.div_longs=prog8_math.n_div_longs"
         if text == 0
             return
         long n = buf.cstr_len(text)
