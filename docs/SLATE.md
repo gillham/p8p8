@@ -144,8 +144,28 @@ is the draft the program was built for; a program that uses it says
 The module is made from Slate's `include/runtime.inc` by `tools/slatert.py`.
 `tools/slatertgen.py` makes the tests `tests/slate/rt_*.p8`, with what each
 entry must return worked out from its description and not taken from the
-ROM.  The library's own code (`textio`, the arithmetic) does not use the ROM
-yet.
+ROM.
+
+**A program through the ROM.**  With `runtime = 1` in its block `slateapp`
+(or `p8c -D p8_slate_runtime=1`, to try a program as it is) the library
+itself uses the ROM: `textio` writes through the ROM's output block and prints
+numbers with it, `conv` converts with it, and the multiplication and division
+of words and longs are the ROM's.  Bytes are multiplied and divided in the
+program as before: getting to 16-bit registers and back costs more than that
+saves.  The program then needs system version 6, and its start code compares
+the ROM's library with the draft it was built for: another one ends the
+program with "the ROM has another runtime library" and `slate.E_VERSION`.
+
+What it saves, in bytes of the `.app` (draft $8003): a program that prints
+numbers or calculates with words gets 15 to 25 % smaller (`tests/conformance/
+arith.p8` 3,803 to 3,054, `strlib.p8` 4,050 to 3,361, `tests/programs/
+divmix.p8` 1,188 to 891); one that only prints text gets 48 bytes larger
+(`hello` 293 to 341: the check and the output block's start).  In a program of
+several banks it is the main program, which is in every bank, that shrinks.
+
+Two things are not as without it: `conv.hex2uword` takes capital letters too,
+and dividing a signed word or a long by 0 gives -1 (all ones), where the
+library's own routines give no fixed value.
 
 ## Testing
 

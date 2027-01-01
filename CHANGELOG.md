@@ -22,6 +22,10 @@ Level with upstream's master at ee87dea64 and the LLVM branch at 27c122221.
   memory that the program asks the system for when it starts; p8c lists the
   places that depend on where that is, and the start code adjusts them.  The
   main program and each overlay have 4 KB for now.
+- **Slate: the system's runtime library in ROM** (a draft of Slate's).
+  `%import slate_rt` has its entries; with `runtime = 1` in the block
+  `slateapp` the library prints, converts and does word and long arithmetic
+  through it, which makes such programs 15 to 25 % smaller.
 - **The endian helpers on every target**: `sys.bswap16`, `sys.bswap32`,
   `sys.read_le_uword`, `sys.read_be_uword`, `sys.read_le_long`,
   `sys.read_be_long`, `sys.bswap16_array` and `sys.bswap32_array`, as in

@@ -3,6 +3,7 @@
 from Slate's include/runtime.inc:
 
     tools/slatert.py <Slate checkout>/include/runtime.inc > lib/targets/slate/slate_rt.p8
+    tools/slatert.py <Slate checkout>/include/runtime.inc asm > lib/targets/slate/runtime.asm
 
 The library is a draft while RT_DRAFT has its top bit set: its addresses may change
 with every ROM, and this file is made again then.  A program compares rt.version()
@@ -27,6 +28,15 @@ for line in lines:
         if m.group(1) not in ("RT_BASE",):
             others.append((m.group(1), number(m.group(2)), (m.group(3) or "").strip()))
 base = values["RT_BASE"]
+if sys.argv[2:] == ["asm"]:
+    # the same for the library's own assembly: lib/targets/slate/runtime.asm
+    print(f"; The entries of Slate's runtime library in ROM, for the library's assembly.  MADE BY")
+    print(f"; tools/slatert.py from Slate's include/runtime.inc (draft ${values['RT_DRAFT']:04x}); do not change it by hand.")
+    for name, value, comment in others:
+        print(f"{name} = ${value:04x}")
+    for name, slot, comment in entries:
+        print(f"RT_{name} = ${base + 3 * slot:04x}")
+    sys.exit(0)
 print(f"""; The entries of Slate's runtime library in ROM: -target slate.  MADE BY tools/slatert.py
 ; from Slate's include/runtime.inc (draft ${values['RT_DRAFT']:04x}); do not change it by hand.
 ;

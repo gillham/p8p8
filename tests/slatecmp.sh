@@ -16,6 +16,9 @@
 # A program that cannot be built for Slate (one for another machine, one with floats,
 # one of more than 8 KB) is counted and is not a failure.
 #
+# SLATECMP_OPTIONS: more options for p8c when it builds for Slate ("-D p8_slate_runtime=1":
+# every program through the runtime library in ROM).
+#
 # SLATE_SRC and SLATE_EMU say where Slate's checkout and the emulator with its test
 # patch are (see tools/slaterun.py).
 #
@@ -72,7 +75,7 @@ for f in "$@"; do
         onhost=no
     fi
     rm -f "$work/slate/$name.app"
-    if ! (cd "$work/slate" && "$OLDPWD/$p8c" -lib "$OLDPWD/$lib" -target slate -asmlist -out . "$OLDPWD/$f") > "$work/slate.err" 2>&1 || [ ! -f "$work/slate/$name.app" ]; then
+    if ! (cd "$work/slate" && "$OLDPWD/$p8c" -lib "$OLDPWD/$lib" -target slate $SLATECMP_OPTIONS -asmlist -out . "$OLDPWD/$f") > "$work/slate.err" 2>&1 || [ ! -f "$work/slate/$name.app" ]; then
         unbuilt=$((unbuilt + 1))
         [ -n "$SLATECMP_VERBOSE" ] && echo "not built: $f: $(grep -v warning "$work/slate.err" | head -1 | cut -c1-110)"
         continue

@@ -122,7 +122,67 @@ gen6502 {
     }
 
     ; one instruction: "    lda  operand"
+    ; The target's call_alias: "name=other,name=other".  An operand that is one of the
+    ; names, or goes on from it with "." or "+", is written with the other in its place:
+    ; a routine of the library, with the cells it takes its arguments in, that a target
+    ; has its own of (slate: word and long arithmetic through the system's ROM).
+    ^^ubyte[8] alias_from
+    ^^ubyte[8] alias_to
+    ubyte alias_count = 0
+
+    sub read_aliases() {
+        alias_count = 0
+        ^^ubyte text = target.text("call_alias")
+        if text == 0
+            return
+        long n = buf.cstr_len(text)
+        ^^ubyte copy = mem.alloc(n + 2)
+        mem.copy(text, copy, n + 1)
+        long p = 0
+        while copy[p] != 0 and alias_count < 8 {
+            while copy[p] == ' ' or copy[p] == ','
+                p++
+            if copy[p] == 0
+                break
+            alias_from[alias_count] = copy + p
+            while copy[p] != 0 and copy[p] != '='
+                p++
+            if copy[p] == 0
+                break
+            copy[p] = 0
+            p++
+            alias_to[alias_count] = copy + p
+            while copy[p] != 0 and copy[p] != ',' and copy[p] != ' '
+                p++
+            if copy[p] != 0 {
+                copy[p] = 0
+                p++
+            }
+            alias_count++
+        }
+    }
+
+    sub aliased(^^ubyte operand) -> ^^ubyte {
+        ubyte k
+        for k in 0 to alias_count - 1 {
+            ^^ubyte wanted = alias_from[k]
+            long n = buf.cstr_len(wanted)
+            if buf.bytes_equal(operand, wanted, n) and (operand[n] == 0 or operand[n] == '.' or operand[n] == '+') {
+                ^^ubyte other = alias_to[k]
+                long tn = buf.cstr_len(other)
+                long rest = buf.cstr_len(operand + n)
+                ^^ubyte made = mem.alloc(tn + rest + 2)
+                mem.copy(other, made, tn)
+                mem.copy(operand + n, made + tn, rest + 1)
+                return made
+            }
+        }
+        return operand
+    }
+
     sub ins(str mnemonic, ^^ubyte operand) {
+        if alias_count != 0 and operand != 0
+            operand = aliased(operand)
         if peep6502.active {
             peep6502.ins(mnemonic, operand)
             return
@@ -4096,6 +4156,7 @@ gen6502 {
         wide_rest = target.is("native65816", "rest") and io_platform.env("P8P8_NATIVE_RUN") == 0
         through_routine = target.is("indirect_jump", "routine")
         exit_native = target.is("exit_mode", "native")
+        read_aliases()
         long needed = ir.regcount as long + 1
         if needed > wcap {
             whome = mem.alloc(needed * sizeof(pointer))
