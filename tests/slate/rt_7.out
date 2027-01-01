@@ -1,0 +1,36 @@
+STR_LOWER [hi, you 2!] a=10
+STR_UPPER [HI, YOU 2!] a=10
+STR_LOWER [] a=0
+STR_UPPER [] a=0
+STR_LOWER [abcxyz[]{}@`] a=12
+STR_UPPER [ABCXYZ[]{}@`] a=12
+STR_TRIM [hello] a=5
+STR_TRIM [hello] a=5
+STR_TRIM [] a=0
+STR_TRIM [] a=0
+STR_TRIM [a b] a=3
+STR_PAD_LEFT [00042] a=5
+STR_PAD_RIGHT [42000] a=5
+STR_PAD_LEFT [hello] a=5
+STR_PAD_RIGHT [hello] a=5
+STR_PAD_LEFT [----] a=4
+STR_PAD_RIGHT [----] a=4
+STR_PAD_LEFT [ab] a=2
+STR_PAD_RIGHT [ab] a=2
+STR_TOKEN at=0 y=3 c=0
+STR_TOKEN at=2 y=3 c=0
+STR_TOKEN at=2 y=1 c=0
+STR_TOKEN c=1
+STR_TOKEN c=1
+STR_TOKEN at=0 y=4 c=0
+STR_MATCH c=0
+STR_MATCH c=0
+STR_MATCH c=1
+STR_MATCH c=0
+STR_MATCH c=1
+STR_MATCH c=0
+STR_MATCH c=1
+STR_MATCH c=0
+STR_MATCH c=0
+STR_MATCH c=1
+STR_MATCH c=0

@@ -127,6 +127,26 @@ beside the system's own 100.
 A program with a window waits for events with `slate.poll` and draws only in
 answer to them (`tests/slate/window.p8` is a small one).
 
+## The runtime library in ROM: `slate_rt` (a draft of Slate's)
+
+Slate has routines for all programs in a ROM bank that is selected when a
+program starts: arithmetic, numbers to text and back, memory, strings, and
+text output through a block.  It is a draft: the addresses may change with a
+ROM until Slate freezes a group.
+
+`%import slate_rt` has the entries as constants (`rt.MUL16`, `rt.U16_DEC`...)
+and `rt.entry(address, a)`, which calls one with 16-bit registers: X is
+`cx16.r10`, Y is `cx16.r11`, `r0`-`r7` are `cx16.r0`-`r7`, and all are as the
+library left them afterwards.  `rt.ready()` tells whether the ROM's library
+is the draft the program was built for; a program that uses it says
+`system = 6` in its block `slateapp`.
+
+The module is made from Slate's `include/runtime.inc` by `tools/slatert.py`.
+`tools/slatertgen.py` makes the tests `tests/slate/rt_*.p8`, with what each
+entry must return worked out from its description and not taken from the
+ROM.  The library's own code (`textio`, the arithmetic) does not use the ROM
+yet.
+
 ## Testing
 
 `make slatecmp` builds the test programs for the host and for Slate, starts

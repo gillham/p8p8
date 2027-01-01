@@ -1,0 +1,25 @@
+MUL16 a=18928 y=2 c=1
+MUL16 a=32768 y=32767 c=1
+MUL16 a=0 y=0 c=0
+MUL16 a=65025 y=0 c=0
+MUL16 a=1 y=65534 c=1
+MUL16 a=1 y=0 c=0
+SMUL16 a=-21 c=0
+SMUL16 a=24464 c=1
+SMUL16 a=-32768 c=1
+SMUL16 a=-32761 c=0
+SMUL16 a=-10000 c=0
+SMUL16 a=0 c=0
+UDIV16 a=7142 y=6 c=0
+UDIV16 a=0 y=5 c=0
+UDIV16 a=65535 y=0 c=0
+UDIV16 a=1 y=0 c=0
+UDIV16 a=0 y=0 c=0
+UDIV16 a=65535 y=0 c=1
+UDIV16 a=65535 y=0 c=1
+SDIV16 a=-3 y=-1 c=0
+SDIV16 a=-3 y=1 c=0
+SDIV16 a=3 y=-1 c=0
+SDIV16 a=3 y=1 c=0
+SDIV16 a=-32768 y=0 c=0
+SDIV16 a=-32768 y=0 c=0

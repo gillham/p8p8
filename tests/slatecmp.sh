@@ -94,8 +94,9 @@ for f in "$@"; do
     echo "$f" > "$work/slate/$name.src"
     if [ -f "${f%.p8}.in" ]; then
         # (a program that reads its input: by itself, with the file beside it)
+        alone=$name         # (run_batch goes through names of its own)
         run_batch
-        batch=$name
+        batch=$alone
         input="-i ${f%.p8}.in"
         run_batch
         input=

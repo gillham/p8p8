@@ -1,0 +1,9 @@
+short
+a line that is longer than the buffer of sixteen
+abcdefghijklmnopqrstuvwxyzabcdefghijklmn
+bytes no line end yet
+printed at once
+42 -42 [hello] x beef 00007|5    |hel|  hello|
+100000 -2147483648 100%
+kept 42+-42 false
+kept 42+-42 and thi true 9
