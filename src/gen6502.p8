@@ -10081,9 +10081,33 @@ gen6502 {
             fk++
         }
         struct_definitions()
+        if low_vars() != 0 {
+            ; (their bytes are here, in the program, and their addresses in the memory the
+            ; program asks for at its start and copies them to: the target's vars_relocated)
+            raw("p8_low_image:")
+            put("    .logical  ")
+            raw(low_vars())
+        }
         raw("; variables with initial values")
         data_values(0)
+        if low_vars() != 0 {
+            raw("  .dsection STRUCTINSTANCES")
+            raw("p8_low_data_end:")
+            raw("    .here")
+        }
         raw("")
+    }
+
+    ; The target's vars_relocated, in a program with overlays: the assembler symbol for
+    ; the start of memory that the program gets from the system when it starts (Slate:
+    ; low memory, which every bank of the program sees).  All variables and the strings
+    ; and arrays of the main program are there.  The address is not known when the
+    ; program is built: it is assembled at several and adjusts itself (main.p8 makes the
+    ; list of places).  0 without the key, or in a program without overlays.
+    sub low_vars() -> ^^ubyte {
+        if overlay_max == 0
+            return 0
+        return target.text("vars_relocated")
     }
 
     ; the variables with initial values that are in this part of the program: 0 is main
@@ -10278,7 +10302,8 @@ gen6502 {
         raw("prog8_fp_temp  .fill  5")
         raw("    .send BSS")
         raw("")
-        raw("  .dsection STRUCTINSTANCES")
+        if low_vars() == 0
+            raw("  .dsection STRUCTINSTANCES")
         raw("")
         raw("; bss sections")
         ; Where the variables without an initial value go: after the program, or with
@@ -10312,6 +10337,19 @@ gen6502 {
             vars_end = $ffff
             if memtop > 0
                 vars_end = memtop
+        }
+        if low_vars() != 0 {
+            raw("PROG8_VARSHIGH_RAMBANK = 1")
+            raw("prog8_program_end:")
+            raw("  * = p8_low_data_end")
+            raw("  .dsection BSS_NOCLEAR")
+            raw("prog8_bss_section_start:")
+            raw("  .dsection BSS")
+            raw("  .dsection BSS_SLABS")
+            raw("prog8_bss_section_size = * - prog8_bss_section_start")
+            raw("p8_low_end:")
+            raw("")
+            return
         }
         if overlay_max != 0 and vars_start >= 0 and vars_start < overlay_end and vars_end >= overlay_start
             error("the memory chosen for the variables (-varshigh, -varsgolden or -varsaddress) is where this machine's overlays are brought in; choose another place, or -nooverlays", 0)

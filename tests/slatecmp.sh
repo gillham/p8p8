@@ -72,7 +72,7 @@ for f in "$@"; do
         onhost=no
     fi
     rm -f "$work/slate/$name.app"
-    if ! (cd "$work/slate" && "$OLDPWD/$p8c" -lib "$OLDPWD/$lib" -target slate -asmlist -o "$name.app" "$OLDPWD/$f") > "$work/slate.err" 2>&1 || [ ! -f "$work/slate/$name.app" ]; then
+    if ! (cd "$work/slate" && "$OLDPWD/$p8c" -lib "$OLDPWD/$lib" -target slate -asmlist -out . "$OLDPWD/$f") > "$work/slate.err" 2>&1 || [ ! -f "$work/slate/$name.app" ]; then
         unbuilt=$((unbuilt + 1))
         [ -n "$SLATECMP_VERBOSE" ] && echo "not built: $f: $(grep -v warning "$work/slate.err" | head -1 | cut -c1-110)"
         continue

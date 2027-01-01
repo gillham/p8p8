@@ -12,9 +12,9 @@ The file is the system's `NAME.APP`: copy it to the card and start it with
 `run HELLO.APP` in Slate's shell, or from the filer.  p8c writes the whole
 file, header included; no tool of Slate's is needed.
 
-This is the first stage: **a program of one bank**, 8 KB for its code, its
-data and its variables.  p8c stops with an error at a larger one.  Programs of
-several banks are planned (see the end).
+A program without overlays is **one bank**: 8 KB for its code, its data and
+its variables, and p8c stops with an error at a larger one.  A program with
+overlays has **several banks**; that part is an experiment (see below).
 
 ## What a program is
 
@@ -50,7 +50,8 @@ A task's direct page is its own, somewhere in low memory, and **not page 0**.
 So:
 
 - No variable of the program is put in the zero page (`@zp` and `@requirezp`
-  have no place to go), and `cx16.r0`-`r15` are in the program's bank.
+  have no place to go).  `cx16.r0`-`r15` are in the direct page, at
+  `$28`-`$47`: their address is not one that can be kept in a pointer.
 - The library's scratch cells (`P8ZP_SCRATCH_...`) are in the direct page at
   `$20`-`$27`.  In assembly of your own, use them only with the direct page's
   addressing modes (`lda P8ZP_SCRATCH_W1`, `lda (P8ZP_SCRATCH_W1),y`): the
@@ -58,8 +59,9 @@ So:
   absolute address in page 0, which is the kernel's memory.
   `tools/dpcheck.py` finds such instructions in a listing (`p8c -asmlist`).
 - `$00`-`$0f` of the direct page are the arguments of system calls and
-  `$10`-`$1f` the system's scratch.  `$28`-`$7f` are free for a program's own
-  assembly; `$80`-`$ff` hold the argument string at the start.
+  `$10`-`$1f` the system's scratch.  `$48`-`$4f` are the library's, for calls
+  between banks.  `$50`-`$7f` are free for a program's own assembly;
+  `$80`-`$ff` hold the argument string at the start.
 - The stack is the task's too, 768 bytes, and not page 1.
 
 ## Text: `textio`
@@ -134,14 +136,73 @@ Slate's test patch: `SLATE_SRC` and `SLATE_EMU` name them.
 `tools/slaterun.py program.app ...` runs programs the same way and prints
 their output.
 
+## Several banks (experimental)
+
+A block or a subroutine with `%overlay n` (docs/OVERLAYS.md has the language's
+side) is in bank `n` of the program, 1 to 15.  The system loads all banks and
+shows one at a time at `$a000`.
+
+```
+p8c -target slate -out build game.p8      # build/game.app, all banks in it
+```
+
+**What is where.**
+
+- Every bank begins with the whole main program: everything that is not in
+  an overlay, the library included.  The overlay's own code follows at the
+  window, `$b000`.  So the main program and the library are there whichever
+  bank is chosen and are called with a plain `jsr`, from anywhere.
+- The split is fixed for now: the main program has up to 4 KB and each
+  overlay up to 4 KB (`overlay_window_start` in the target file; a target file
+  of your own can move it).  p8c says by how much either is too large.
+- All variables, and the main program's strings and arrays, are in **low
+  memory** that every bank sees.  The program asks the system for it when it
+  starts (`SHL_SWI_MEMORY`), so such a program needs system version 5, which
+  p8c writes into the header.  There is little of that memory for all
+  programs together: `-meminfo` is not there yet for this, the assembler's
+  symbols `p8_low_base` and `p8_low_end` in the listing tell how much a
+  program takes.
+- A string or an array of a block with `%option overlay_data` stays in its
+  overlay, as on the other machines.
+
+**How it starts.**  Nobody knows at build time where the low memory will be.
+p8c assembles every bank three times, with that memory at three addresses,
+and lists the bytes that differ: each is the high byte of an address in it
+(the memory is whole pages, so low bytes never change).  The list is behind
+each bank's code, one byte for each place.  The start code, in the first page
+of every bank, gets the memory, adds the right page to each listed byte in
+every bank, copies the initial values, and goes on to `main.start`.  A
+program whose memory the system cannot give prints "not enough low memory"
+and ends with `slate.E_MEMORY`.
+
+p8c stops at an expression with the address of a variable that is more than
+"address plus a constant" (`>variable * 2` in assembly of your own): such a
+byte cannot be adjusted.
+
+**What a call costs.**  A call into an overlay, from the main program or from
+another overlay, goes through a few instructions in the main program that
+put the bank that is there on the stack, choose the overlay's and come back:
+about 50 cycles more than a plain call for an ordinary subroutine (80 for an
+`asmsub`, whose flags are kept both ways).  Calls out of an overlay into the
+main program or the library cost nothing more.
+
+**Limits of the experiment.**
+
+- The main program is in every bank, so the file grows by its size for each
+  overlay, and a large main program must still fit its 4 KB; code belongs in
+  overlays.
+- An overlay number that no block uses still is a bank.
+- Assembly of your own that keeps the address of a variable in a table of
+  low and high bytes works (the high bytes are listed); arithmetic on high
+  bytes does not.
+- `-ovsmall`, `-meminfo` and `-map` have not been tried with this.
+
 ## Not there yet
 
-- **Programs of several banks.**  The plan, agreed with Slate: overlays are
-  more banks at `$a000`; what more than one bank needs (variables, strings
-  that cross banks) is in low memory that the program asks the system for at
-  its start (`slate.memory_get`) and then adjusts its own code to, from a list
-  of the places that p8c writes; the routines that several banks call are in
-  each of them at the same address.
-- Routines in Slate's ROM for what the library does itself now (printing
-  numbers, for one), as system calls.
+- Routines in Slate's ROM for what the library does itself now (numbers to
+  text, multiplication and division, strings): Slate is drafting a runtime
+  library in a ROM bank that programs call with a plain `jsr`.  It also
+  removes most of what is copied into every bank.
+- Only what several banks use in low memory, and the main program in one
+  bank only.
 - `diskio`, floats.

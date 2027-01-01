@@ -3194,6 +3194,8 @@ main {
         ; whether they are there already.  The overlays are assembled first for that.)
         uword overlay_id = 0
         repeat {
+            if target.format("slate")
+                break               ; (slate_overlays assembles each bank itself, three times)
             if n == 0 or gen6502.overlay_used(n) {
                 buf.clear(cmd)
                 buf.add_bytes(cmd, ov_front.data, ov_front.len)
@@ -3222,6 +3224,10 @@ main {
         }
         if target.format("pgz") {
             pgz_overlays(name)
+            return
+        }
+        if target.format("slate") {
+            slate_overlays(name)
             return
         }
         if target.image_size() != 0 {
@@ -3879,15 +3885,20 @@ main {
             out.err()
             out.puts("error: the program is ")
             out.putl(size)
-            out.puts(" bytes; a program for Slate has one bank of 8192")
+            out.puts(" bytes; a program for Slate without overlays has one bank of 8192")
             out.nl()
             out.exit(1)
         }
+        slate_finish(data, size)
+        void io_platform.write_file(ov_path.data, data, size)
+    }
+
+    sub slate_finish(^^ubyte data, long size) {
         data[14] = (size & 255) as ubyte
         data[15] = ((size >> 8) & 255) as ubyte
         data[16] = 0
         data[17] = 0
-        data[34] = 0
+        data[34] = ((size >> 16) & 255) as ubyte
         data[35] = 0
         long total = 0
         long k = 0
@@ -3900,7 +3911,175 @@ main {
         total = (0 - total) & $ffff
         data[16] = (total & 255) as ubyte
         data[17] = ((total >> 8) & 255) as ubyte
-        void io_platform.write_file(ov_path.data, data, size)
+    }
+
+    ; A program with overlays for Slate (experimental).  The file has a bank of 8 KB for
+    ; the main program and one for each overlay number up to the highest; all of them
+    ; are at $a000 when the program runs, one at a time.  Every bank begins with the
+    ; same main program (the assembler's file of an overlay has it in front of the
+    ; overlay, which is in the window behind it), so code there goes on running when it
+    ; chooses another bank.
+    ;
+    ; The variables are in memory that the program asks the system for when it starts,
+    ; at an address nobody knows now.  Every bank is therefore assembled three times,
+    ; with that memory at three addresses (whole pages): a byte that differs is the high
+    ; byte of an address in it, and is listed.  The list is behind the bank's code, a
+    ; byte for each place: how far it is from the one before (255: go on 254 without
+    ; one there, 0: the end); its address is the word at offset 72 of the bank.  The
+    ; library's start code adds the page that the system gave to each of them
+    ; (lib/targets/slate/overlay_banks.asm).
+    const long SLATE_BANK = $2000
+    ^^ubyte[3] slate_builds
+    long[3] slate_sizes
+    long[3] slate_bases = [$6200, $6300, $9500]
+
+    sub slate_overlays(^^ubyte name) {
+        ubyte banks = gen6502.overlay_max + 1
+        long window = gen6502.overlay_start - gen6502.load_address
+        long whole = (banks as long) * SLATE_BANK
+        ^^ubyte image = mem.alloc(whole + 2)
+        long k = 0
+        while k < whole {
+            image[k] = 0
+            k++
+        }
+        long last_end = 0
+        long first_size = 0
+        ubyte n
+        for n in 0 to gen6502.overlay_max {
+            long bank_at = (n as long) * SLATE_BANK
+            ^^ubyte bank = image + bank_at
+            if n != 0 and not gen6502.overlay_used(n) {
+                ; (a number without an overlay: the main program is there too, since the
+                ; start code visits every bank)
+                mem.copy(image, bank, first_size)
+                last_end = bank_at + first_size
+                continue
+            }
+            ubyte pass
+            for pass in 0 to 2 {
+                buf.clear(cmd)
+                buf.add_bytes(cmd, ov_front.data, ov_front.len)
+                buf.add_str(cmd, " -D prog8_overlay=")
+                buf.add_long(cmd, n)
+                buf.add_str(cmd, " -D p8_overlay_id=0 -D p8_low_base=")
+                buf.add_long(cmd, slate_bases[pass])
+                buf.add_str(cmd, " --output ")
+                add_output(name, ov_extension(".ov", n))
+                buf.add_byte(cmd, ' ')
+                add_output(name, ".asm")
+                run_cmd("building the program")
+                ^^ubyte built_data
+                long built_size
+                built_data, built_size = ov_read(ov_output(name, ov_extension(".ov", n)))
+                slate_builds[pass] = built_data
+                slate_sizes[pass] = built_size
+            }
+            io_platform.delete_file(ov_path.data)
+            long size = slate_sizes[0]
+            if slate_sizes[1] != size or slate_sizes[2] != size {
+                out.err()
+                out.puts("error: the program's size depends on where its variables are")
+                out.nl()
+                out.exit(1)
+            }
+            if n == 0 and size > window {
+                out.err()
+                out.puts("error: the main program is ")
+                out.putl(size)
+                out.puts(" bytes, and the overlays begin ")
+                out.putl(window)
+                out.puts(" bytes into the bank (overlay_window_start)")
+                out.nl()
+                out.exit(1)
+            }
+            ; the list of places, behind the code (the main program's: where the window begins)
+            long list = size
+            if n == 0
+                list = window
+            long at = list
+            long before = -1
+            ^^ubyte build0 = slate_builds[0]
+            ^^ubyte build1 = slate_builds[1]
+            ^^ubyte build2 = slate_builds[2]
+            k = -1
+            repeat {
+                k++
+                if k >= size
+                    break
+                ubyte a = build0[k]
+                ubyte b = build1[k]
+                ubyte c = build2[k]
+                if a == b and a == c
+                    continue
+                if b != a + 1 or c != a + $33 {
+                    out.err()
+                    out.puts("error: the program computes with the address of a variable in a way that cannot be adjusted when the program starts (more than the address plus a constant); at ")
+                    out.putl(gen6502.load_address + k)
+                    if n != 0 {
+                        out.puts(" of overlay ")
+                        out.putl(n)
+                    }
+                    out.nl()
+                    out.exit(1)
+                }
+                long step = k - before
+                before = k
+                while step > 254 {
+                    if at < SLATE_BANK
+                        bank[at] = 255
+                    at++
+                    step -= 254
+                }
+                if at < SLATE_BANK
+                    bank[at] = step as ubyte
+                at++
+            }
+            at++            ; (the 0 at the end)
+            if at > SLATE_BANK {
+                out.err()
+                if n == 0
+                    out.puts("error: the main program")
+                else {
+                    out.puts("error: overlay ")
+                    out.putl(n)
+                }
+                out.puts(" with its list of addresses is ")
+                out.putl(at - SLATE_BANK)
+                out.puts(" bytes too large for its bank")
+                out.nl()
+                out.exit(1)
+            }
+            mem.copy(build0, bank, size)
+            bank[72] = ((gen6502.load_address + list) & 255) as ubyte
+            bank[73] = ((gen6502.load_address + list) >> 8) as ubyte
+            bank[12] = banks
+            bank[13] = 0
+            if n == 0
+                first_size = at
+            ov_sizes[n] = size
+            if n != 0
+                ov_sizes[n] = size - window
+            last_end = bank_at + at
+        }
+        ; (an unused number's copy of the main program was made before the counts were
+        ; in it: the same for all)
+        for n in 1 to gen6502.overlay_max {
+            if not gen6502.overlay_used(n)
+                mem.copy(image, image + (n as long) * SLATE_BANK, first_size)
+        }
+        while last_end > 0 and image[last_end - 1] == 0
+            last_end--
+        slate_finish(image, last_end)
+        ov_file_size = last_end
+        ov_loader_size = first_size
+        if not io_platform.write_file(ov_output(name, ".app"), image, last_end) {
+            out.err()
+            out.puts("cannot write ")
+            out.puts(ov_path.data)
+            out.nl()
+            out.exit(1)
+        }
     }
 
     sub snes_checksum_file(^^ubyte name, ^^ubyte extension) {

@@ -899,7 +899,7 @@ rp6502cmp:	$(P8P8)
 # every listing is looked through for page 0 reached by an absolute address
 # (tests/slatecmp.sh; SLATE_SRC and SLATE_EMU name Slate's checkout and the emulator
 # with its test patch)
-SLATETESTS = $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/slate/*.p8)
+SLATETESTS = $(filter-out %/convedge.p8 %/strlib.p8 %/rangecast.p8,$(wildcard tests/programs/*.p8 tests/conformance/*.p8)) $(wildcard tests/slate/*.p8) $(wildcard tests/overlay/*.p8)
 slatecmp:	$(P8P8)
 	@tests/slatecmp.sh $(P8P8) tests/hello.p8 $(SLATETESTS)
 

@@ -15,6 +15,13 @@ Level with upstream's master at ee87dea64 and the LLVM branch at 27c122221.
   `tools/dpcheck.py` finds assembly that reaches page 0 by mistake.
   `make slatecmp` runs the test programs under Slate in x16emu.
   docs/SLATE.md.
+- **Slate: programs of several banks (experimental).**  A block with
+  `%overlay n` is in bank n of the program's file.  Every bank has the main
+  program and the library in front of the overlay, so only a call into an
+  overlay changes the bank (about 50 cycles).  The variables are in low
+  memory that the program asks the system for when it starts; p8c lists the
+  places that depend on where that is, and the start code adjusts them.  The
+  main program and each overlay have 4 KB for now.
 - **The endian helpers on every target**: `sys.bswap16`, `sys.bswap32`,
   `sys.read_le_uword`, `sys.read_be_uword`, `sys.read_le_long`,
   `sys.read_be_long`, `sys.bswap16_array` and `sys.bswap32_array`, as in
